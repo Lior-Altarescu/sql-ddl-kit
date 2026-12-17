@@ -423,7 +423,7 @@ Allow network access for Docker images and checksum-verified SQL fixtures.
 | `npm run test:matrix` | Run all 12 integration suites against disposable Docker databases |
 | `npm run test:matrix -- paths large` | Run just the JSON path and Zabbix suites |
 
-GitHub Actions runs these checks on pushes, pull requests, manual dispatch
+GitHub Actions runs these checks on pushes to main, pull requests, manual dispatch
 and a weekly schedule. The weekly job raises endurance to 50,000 requests
 per dialect. Package checks cover Node 22, 24 and 26. Coverage and performance
 checks use Node 26. The workflow has read-only repository access and does
