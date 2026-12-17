@@ -29,3 +29,14 @@ secrets.*
 *.dump
 *.sql.gz
 *.log
+
+# Local test, coverage and editor output
+coverage/
+.nyc_output/
+*.tsbuildinfo
+*.cpuprofile
+*.heapprofile
+*.heapsnapshot
+.vscode/
+.idea/
+.DS_Store

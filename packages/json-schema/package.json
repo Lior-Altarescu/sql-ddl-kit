@@ -1,0 +1,46 @@
+{
+  "name": "sql-ddl-kit-json-schema",
+  "version": "0.1.0",
+  "private": false,
+  "homepage": "https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/packages/json-schema#readme",
+  "bugs": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues",
+  "keywords": ["sql", "ddl", "json-schema", "mysql", "postgresql", "typescript", "validation"],
+  "description": "Generate JSON Schema for MySQL and PostgreSQL rows, inserts and updates from SQL DDL and migrations.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lior-Altarescu/sql-ddl-kit.git",
+    "directory": "packages/json-schema"
+  },
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
+  "dependencies": {
+    "sql-ddl-kit": "^0.1.2"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.js",
+    "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include='dist/**/*.js' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/*.test.js",
+    "test:live": "npm run build && node test/live.js",
+    "test:package": "node test/package.js",
+    "bench": "node test/benchmark.js"
+  },
+  "devDependencies": {
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1"
+  }
+}

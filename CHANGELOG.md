@@ -2,6 +2,14 @@
 
 During the 0.x series, breaking API changes will be called out here and targeted at minor releases.
 
+## sql-ddl-kit-json-schema 0.1.0 — 2026-12-17
+
+- Generate Draft 2020-12 and Draft 7 schemas for reads, inserts and partial updates from MySQL and PostgreSQL DDL.
+- Replay migrations, translate supported CHECK constraints and preserve exact numeric values with string serialization.
+- Support nested relationships, JSON path hints, PostgreSQL domains and extension catalogs. Report unsupported conversions and bounded expansions through diagnostics.
+
+The generator is a separate package. The core parser remains at 0.1.2.
+
 ## 0.1.2 — 2026-12-17
 
 - Report missing expression operands at the offending token, including malformed CASE branches and trailing function commas.

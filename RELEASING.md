@@ -28,3 +28,9 @@ After push CI succeeds, manually dispatch `publish.yml` on main with the approve
 ## Cost controls
 
 Use public repositories, standard GitHub-hosted Linux runners, no uploaded build artifacts or Actions caches, and public npm packages. The workflows skip private repositories. Do not enable paid runners or paid add-ons for these checks.
+
+## JSON Schema package
+
+The generator depends on a published compatible core version. Run `npm run pack:json-schema` and `npm run test:json-schema:live` before authorizing a release. Dispatch only a specifically approved version. Keep the root private.
+
+Use the separate [JSON Schema workflow](.github/workflows/publish-json-schema.yml) with the same protected environment. Its npm trust configuration is independent of the core package. After confirming ownership and publisher registration are available, run `npm trust github sql-ddl-kit-json-schema --repo=Lior-Altarescu/sql-ddl-kit --file=publish-json-schema.yml --env=npm-production --allow-publish`. If registration requires a published package, bootstrap the approved scanned tarball using owner authentication. Confirm a green main run and verify the registry signature, provenance where available and installed examples before tagging.

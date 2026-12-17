@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+const cwd = mkdtempSync(join(tmpdir(), "schema-consumer-"));
+try {
+  const npm = (args, dir = cwd) =>
+    execFileSync(process.execPath, [process.env.npm_execpath, ...args], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+  const [pack] = Object.values(
+    JSON.parse(
+      npm(
+        ["pack", "--ignore-scripts", "--json", "--pack-destination", cwd],
+        process.cwd(),
+      ),
+    ),
+  );
+  for (const file of pack.files)
+    assert.match(
+      file.path,
+      /^(dist\/[a-z-]+\.(js|d\.ts)|README\.md|LICENSE|package\.json)$/,
+    );
+  writeFileSync(join(cwd, "package.json"), '{"private":true,"type":"module"}');
+  npm([
+    "install",
+    "--ignore-scripts",
+    "--no-fund",
+    "--no-audit",
+    "./" + pack.filename,
+  ]);
+  const dir = join(cwd, "node_modules", pack.name);
+  const readme = readFileSync(join(dir, "README.md"), "utf8");
+  const samples = [
+    ...readme.matchAll(/```js\n([^]*?)```\s*```json\n([^]*?)```/g),
+  ];
+  assert.equal(samples.length, 2);
+  for (const [, js, out] of samples)
+    assert.deepEqual(
+      JSON.parse(
+        execFileSync(process.execPath, ["--input-type=module", "-e", js], {
+          cwd,
+        }),
+      ),
+      JSON.parse(out),
+    );
+  writeFileSync(
+    join(cwd, "consumer.mts"),
+    `import {generateJsonSchema,type Options,type Result} from 'sql-ddl-kit-json-schema'
+ const options:Options={dialect:'mysql',mode:'insert'}
+ const r:Result=generateJsonSchema('CREATE TABLE t(id INT)', options)
+ console.log(r.schemas.t.properties.id)`,
+  );
+  execFileSync(
+    process.execPath,
+    [
+      resolve("../../node_modules/typescript/bin/tsc"),
+      "--noEmit",
+      "--strict",
+      "--target",
+      "ES2022",
+      "--module",
+      "NodeNext",
+      "consumer.mts",
+    ],
+    { cwd, stdio: "inherit" },
+  );
+  console.log(
+    pack.filename,
+    pack.size,
+    "bytes,",
+    pack.files.length,
+    "files. Both README outputs and strict TypeScript consumer passed.",
+  );
+} finally {
+  rmSync(cwd, { recursive: true, force: true });
+}

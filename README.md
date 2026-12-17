@@ -11,7 +11,7 @@
 
 **Which index depends on a JSON key?** SQL DDL Kit parses MySQL and PostgreSQL table definitions, replays migrations in memory and traces dependencies through generated expressions. It runs offline with zero runtime dependencies.
 
-[Quick start](#quick-start) · [Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance)
+[Quick start](#quick-start) · [JSON Schema](#json-schema-generator) · [Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance)
 
 ## Quick start
 
@@ -180,8 +180,20 @@ npm run test:docs
 
 The [core workspace](packages/core) contains the parser, CLI and database fixtures. See [contributing](CONTRIBUTING.md) for local secret protection and [verification](packages/core/VERIFICATION.md) for Docker prerequisites.
 
+## JSON Schema generator
+
+Install [sql-ddl-kit-json-schema](packages/json-schema/README.md) separately to turn MySQL and PostgreSQL migrations into JSON Schema Draft 2020-12 or Draft 7. The generator installs the parser automatically.
+
+```sh
+npm install sql-ddl-kit-json-schema
+```
+
+Choose `select` for complete rows, `insert` for create requests or `update` for partial changes. The MySQL example excludes a database-generated SHA-256 hash from requests. The PostgreSQL example translates an enum, an array and a CHECK added by a migration.
+
+From a repository checkout, run `npm ci` followed by `npm run test:json-schema` for conversion and package tests or `npm run test:json-schema:live` for Docker comparisons.
+
 ## Roadmap
 
-Priorities for the 0.x series include expanding differential tests, improving expression inference and exploring JSON Schema generation as a separate package. These are proposed directions. Track shipped behavior in the [changelog](CHANGELOG.md).
+Priorities for the 0.x series include expanding differential tests and improving expression inference. These are proposed directions. Track shipped behavior in the [changelog](CHANGELOG.md).
 
 [Report a vulnerability privately](SECURITY.md) · [Compatibility policy](packages/core/COMPATIBILITY.md) · [MIT license](LICENSE)
