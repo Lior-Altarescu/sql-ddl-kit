@@ -1,0 +1,314 @@
+[
+  {
+    "kind": "CreateTable",
+    "name": [
+      "editions"
+    ],
+    "columns": [
+      {
+        "kind": "Column",
+        "name": "id",
+        "dataType": {
+          "kind": "DataType",
+          "name": "INT",
+          "builtIn": true,
+          "arguments": [],
+          "modifiers": [],
+          "dimensions": [],
+          "start": {
+            "offset": 32,
+            "line": 2,
+            "column": 8
+          },
+          "end": {
+            "offset": 35,
+            "line": 2,
+            "column": 11
+          }
+        },
+        "constraints": [
+          {
+            "kind": "AutoIncrement",
+            "start": {
+              "offset": 36,
+              "line": 2,
+              "column": 12
+            },
+            "end": {
+              "offset": 50,
+              "line": 2,
+              "column": 26
+            }
+          },
+          {
+            "kind": "PrimaryKey",
+            "columns": [
+              "id"
+            ],
+            "start": {
+              "offset": 51,
+              "line": 2,
+              "column": 27
+            },
+            "end": {
+              "offset": 62,
+              "line": 2,
+              "column": 38
+            }
+          }
+        ],
+        "start": {
+          "offset": 29,
+          "line": 2,
+          "column": 5
+        },
+        "end": {
+          "offset": 62,
+          "line": 2,
+          "column": 38
+        }
+      },
+      {
+        "kind": "Column",
+        "name": "metadata",
+        "dataType": {
+          "kind": "DataType",
+          "name": "JSON",
+          "builtIn": true,
+          "arguments": [],
+          "modifiers": [],
+          "dimensions": [],
+          "start": {
+            "offset": 77,
+            "line": 3,
+            "column": 14
+          },
+          "end": {
+            "offset": 81,
+            "line": 3,
+            "column": 18
+          }
+        },
+        "constraints": [
+          {
+            "kind": "NotNull",
+            "start": {
+              "offset": 82,
+              "line": 3,
+              "column": 19
+            },
+            "end": {
+              "offset": 90,
+              "line": 3,
+              "column": 27
+            }
+          }
+        ],
+        "start": {
+          "offset": 68,
+          "line": 3,
+          "column": 5
+        },
+        "end": {
+          "offset": 90,
+          "line": 3,
+          "column": 27
+        }
+      },
+      {
+        "kind": "Column",
+        "name": "edition_code",
+        "dataType": {
+          "kind": "DataType",
+          "name": "CHAR",
+          "builtIn": true,
+          "arguments": [
+            "64"
+          ],
+          "modifiers": [],
+          "dimensions": [],
+          "start": {
+            "offset": 105,
+            "line": 4,
+            "column": 14
+          },
+          "end": {
+            "offset": 113,
+            "line": 4,
+            "column": 22
+          }
+        },
+        "constraints": [
+          {
+            "kind": "Generated",
+            "expression": "SHA2(LOWER(metadata ->> '$.path'), 256)",
+            "tree": {
+              "kind": "Call",
+              "name": [
+                "SHA2"
+              ],
+              "args": [
+                {
+                  "kind": "Call",
+                  "name": [
+                    "LOWER"
+                  ],
+                  "args": [
+                    {
+                      "kind": "Binary",
+                      "operator": "->>",
+                      "left": {
+                        "kind": "Reference",
+                        "name": [
+                          "metadata"
+                        ],
+                        "quoted": false,
+                        "start": {
+                          "offset": 155,
+                          "line": 5,
+                          "column": 20
+                        },
+                        "end": {
+                          "offset": 163,
+                          "line": 5,
+                          "column": 28
+                        }
+                      },
+                      "right": {
+                        "kind": "Literal",
+                        "text": "'$.path'",
+                        "start": {
+                          "offset": 168,
+                          "line": 5,
+                          "column": 33
+                        },
+                        "end": {
+                          "offset": 176,
+                          "line": 5,
+                          "column": 41
+                        }
+                      },
+                      "start": {
+                        "offset": 155,
+                        "line": 5,
+                        "column": 20
+                      },
+                      "end": {
+                        "offset": 176,
+                        "line": 5,
+                        "column": 41
+                      },
+                      "jsonPaths": [
+                        {
+                          "kind": "JsonPath",
+                          "raw": "$.path",
+                          "segments": [
+                            {
+                              "kind": "Root"
+                            },
+                            {
+                              "kind": "Property",
+                              "name": "path"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "start": {
+                    "offset": 149,
+                    "line": 5,
+                    "column": 14
+                  },
+                  "end": {
+                    "offset": 177,
+                    "line": 5,
+                    "column": 42
+                  }
+                },
+                {
+                  "kind": "Literal",
+                  "text": "256",
+                  "start": {
+                    "offset": 179,
+                    "line": 5,
+                    "column": 44
+                  },
+                  "end": {
+                    "offset": 182,
+                    "line": 5,
+                    "column": 47
+                  }
+                }
+              ],
+              "start": {
+                "offset": 144,
+                "line": 5,
+                "column": 9
+              },
+              "end": {
+                "offset": 183,
+                "line": 5,
+                "column": 48
+              }
+            },
+            "storage": "virtual",
+            "start": {
+              "offset": 114,
+              "line": 4,
+              "column": 23
+            },
+            "end": {
+              "offset": 197,
+              "line": 6,
+              "column": 14
+            }
+          }
+        ],
+        "start": {
+          "offset": 96,
+          "line": 4,
+          "column": 5
+        },
+        "end": {
+          "offset": 197,
+          "line": 6,
+          "column": 14
+        }
+      }
+    ],
+    "constraints": [
+      {
+        "kind": "Index",
+        "unique": false,
+        "indexName": "idx_edition_code",
+        "columns": [
+          "edition_code"
+        ],
+        "start": {
+          "offset": 203,
+          "line": 7,
+          "column": 5
+        },
+        "end": {
+          "offset": 232,
+          "line": 7,
+          "column": 34
+        }
+      }
+    ],
+    "temporary": false,
+    "ifNotExists": false,
+    "options": {},
+    "start": {
+      "offset": 0,
+      "line": 1,
+      "column": 1
+    },
+    "end": {
+      "offset": 234,
+      "line": 8,
+      "column": 2
+    }
+  }
+]

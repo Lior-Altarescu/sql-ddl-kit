@@ -1,0 +1,451 @@
+import { partitionSQL } from "./parser/partitions.js";
+import type {
+  IndexPart,
+  Statement,
+  Column,
+  Constraint,
+  DataType,
+  AlterAction,
+} from "./ast.js";
+import type { Expression } from "./parser/expression.js";
+import { resolveDialect, type Target } from "./dialects/index.js";
+export function generate(
+  statements: readonly Statement[],
+  target: Target,
+): string {
+  const d = resolveDialect(target),
+    q = d.identifierQuote;
+  const id = (name: string) => q + name.replaceAll(q, q + q) + q;
+  const path = (names: string[]) => names.map(id).join(".");
+  const keys = (names: string[]) => "(" + names.map(id).join(", ") + ")";
+  const exists = (yes: boolean) => (yes ? " IF EXISTS" : "");
+  const absent = (yes: boolean) => (yes ? " IF NOT EXISTS" : "");
+  const opt = (v: string | null) => (v ? " " + v : "");
+  function type(t: DataType) {
+    const args = t.arguments.length ? "(" + t.arguments.join(", ") + ")" : "";
+    const mods = t.modifiers
+      .filter((m) => !/^COLLATE /i.test(m))
+      .map(opt)
+      .join("");
+    const collate = t.modifiers
+      .filter((m) => /^COLLATE /i.test(m))
+      .map(opt)
+      .join("");
+    const dims = t.dimensions.map((n) => "[" + n + "]").join("");
+    return (
+      t.name +
+      (/^interval$/i.test(t.name) ? mods + args : args + mods) +
+      dims +
+      collate
+    );
+  }
+  function expr(e: Expression): string {
+    switch (e.kind) {
+      case "Case":
+        return (
+          "CASE" +
+          (e.subject ? " " + expr(e.subject) : "") +
+          e.branches
+            .map((b) => " WHEN " + expr(b.when) + " THEN " + expr(b.then))
+            .join("") +
+          (e.otherwise ? " ELSE " + expr(e.otherwise) : "") +
+          " END"
+        );
+      case "Collate":
+        return expr(e.operand) + " COLLATE " + path(e.collation);
+      case "Subscript":
+        return expr(e.operand) + "[" + expr(e.index) + "]";
+      case "Parameter":
+      case "Literal":
+        return e.text;
+      case "Reference":
+        return !e.quoted &&
+          e.name.length === 1 &&
+          /^(current_(date|time|timestamp|user)|localtime|localtimestamp|session_user|user|value)$/i.test(
+            e.name[0],
+          )
+          ? e.name[0]
+          : path(e.name);
+      case "Call":
+        if (e.usingCharset)
+          return (
+            "CONVERT(" + expr(e.args[0]) + " USING " + id(e.usingCharset) + ")"
+          );
+        if (e.extractField)
+          return "EXTRACT(" + e.extractField + " FROM " + expr(e.args[0]) + ")";
+        return (
+          e.name
+            .map((n) =>
+              (d.identifierQuote === "`"
+                ? /^[a-z_][a-z0-9_$]*$/i
+                : /^[a-z_][a-z0-9_$]*$/
+              ).test(n)
+                ? n
+                : id(n),
+            )
+            .join(".") +
+          "(" +
+          e.args.map(expr).join(", ") +
+          ")"
+        );
+      case "Unary":
+        return e.operator + " " + expr(e.operand);
+      case "Binary":
+        return (
+          expr(e.left) +
+          " " +
+          e.operator +
+          " " +
+          (e.operator.endsWith("BETWEEN") && e.right.kind === "List"
+            ? e.right.items.map(expr).join(" AND ")
+            : expr(e.right))
+        );
+      case "List":
+      case "Group":
+        return "(" + e.items.map(expr).join(", ") + ")";
+      case "Array":
+        return "ARRAY[" + e.items.map(expr).join(", ") + "]";
+      case "Cast":
+        return (
+          "CAST(" +
+          expr(e.operand) +
+          " AS " +
+          type(e.dataType) +
+          (e.array ? " ARRAY" : "") +
+          ")"
+        );
+    }
+  }
+  function indexParts(parts: IndexPart[]) {
+    return parts
+      .map(
+        (c) =>
+          (c.name === null
+            ? expr(c.expression)
+            : id(c.name) + (c.prefix ? "(" + c.prefix + ")" : "")) +
+          (c.operatorClass ? " " + path(c.operatorClass) : "") +
+          opt(c.order),
+      )
+      .join(", ");
+  }
+  function constraint(c: Constraint, inline = false): string {
+    const prefix = c.name ? "CONSTRAINT " + id(c.name) + " " : "";
+    function body(c: Constraint): string {
+      switch (c.kind) {
+        case "Index":
+          return (
+            (c.unique ? "UNIQUE " : "") +
+            "INDEX " +
+            (c.indexName ? id(c.indexName) + " " : "") +
+            (c.parts ? "(" + indexParts(c.parts) + ")" : keys(c.columns))
+          );
+        case "Comment":
+          return "COMMENT " + c.text;
+        case "OnUpdate":
+          return "ON UPDATE " + expr(c.tree);
+        case "PrimaryKey":
+        case "Unique":
+          return (
+            (c.kind === "Unique" ? "UNIQUE" : "PRIMARY KEY") +
+            (inline ? "" : " " + keys(c.columns))
+          );
+        case "ForeignKey":
+          return (
+            (inline ? "" : "FOREIGN KEY " + keys(c.columns) + " ") +
+            "REFERENCES " +
+            path(c.table) +
+            (c.references.length ? keys(c.references) : "") +
+            opt(c.actions)
+          );
+        case "Default":
+          return "DEFAULT " + expr(c.tree);
+        case "Check":
+          return (
+            "CHECK (" +
+            expr(c.tree) +
+            ")" +
+            (c.enforced === undefined
+              ? ""
+              : c.enforced
+                ? " ENFORCED"
+                : " NOT ENFORCED")
+          );
+        case "Generated":
+          return "GENERATED ALWAYS AS (" + expr(c.tree) + ")" + opt(c.storage);
+        case "Identity":
+          return (
+            "GENERATED " +
+            c.generation.toUpperCase() +
+            " AS IDENTITY" +
+            (c.options ? " (" + c.options + ")" : "")
+          );
+        case "AutoIncrement":
+          return "AUTO_INCREMENT";
+        case "Null":
+          return "NULL";
+        case "NotNull":
+          return "NOT NULL";
+      }
+    }
+    return prefix + body(c) + (c.notValid ? " NOT VALID" : "");
+  }
+  const column = (c: Column) =>
+    [
+      id(c.name),
+      type(c.dataType),
+      ...c.constraints.map((k) => constraint(k, true)),
+    ].join(" ");
+  function action(a: AlterAction): string {
+    function definition(
+      action: Extract<
+        AlterAction,
+        { kind: "ChangeColumn" | "AddColumn" | "ModifyColumn" }
+      >,
+    ) {
+      const p = action.position;
+      return (
+        column(action.column) +
+        (!p ? "" : "first" in p ? " FIRST" : " AFTER " + id(p.after))
+      );
+    }
+    switch (a.kind) {
+      case "ChangeColumn":
+        return "CHANGE COLUMN " + id(a.name) + " " + definition(a);
+      case "RenameIndex":
+      case "RenameConstraint":
+        return (
+          "RENAME " +
+          (a.kind === "RenameIndex" ? "INDEX " : "CONSTRAINT ") +
+          id(a.name) +
+          " TO " +
+          id(a.to)
+        );
+      case "ValidateConstraint":
+        return "VALIDATE CONSTRAINT " + id(a.name);
+      case "SetSchema":
+        return "SET SCHEMA " + id(a.schema);
+      case "DropKey":
+        return (
+          "DROP " + a.key + (a.key === "PRIMARY KEY" ? "" : " " + id(a.name))
+        );
+      case "DropExpression":
+      case "DropIdentity":
+        return (
+          "ALTER COLUMN " +
+          id(a.name) +
+          " DROP " +
+          (a.kind === "DropExpression" ? "EXPRESSION" : "IDENTITY") +
+          exists(a.ifExists)
+        );
+      case "AddColumn":
+        return "ADD COLUMN" + absent(a.ifNotExists) + " " + definition(a);
+      case "ModifyColumn":
+        return "MODIFY COLUMN " + definition(a);
+      case "AddConstraint":
+        return "ADD " + constraint(a.constraint);
+      case "DropColumn":
+      case "DropConstraint":
+        return (
+          (a.kind === "DropColumn" ? "DROP COLUMN" : "DROP CONSTRAINT") +
+          exists(a.ifExists) +
+          " " +
+          id(a.name) +
+          opt(a.behavior)
+        );
+      case "RenameColumn":
+        return "RENAME COLUMN " + id(a.name) + " TO " + id(a.to);
+      case "RenameTable":
+        return "RENAME TO " + path(a.to);
+      case "AlterType":
+        return (
+          "ALTER COLUMN " +
+          id(a.name) +
+          " TYPE " +
+          type(a.dataType) +
+          (a.using ? " USING " + expr(a.using) : "")
+        );
+      case "SetDefault":
+        return "ALTER COLUMN " + id(a.name) + " SET DEFAULT " + expr(a.tree);
+      case "SetNotNull":
+      case "DropNotNull":
+      case "DropDefault":
+        return (
+          "ALTER COLUMN " +
+          id(a.name) +
+          " " +
+          {
+            SetNotNull: "SET NOT NULL",
+            DropNotNull: "DROP NOT NULL",
+            DropDefault: "DROP DEFAULT",
+          }[a.kind]
+        );
+    }
+  }
+  const partitions = partitionSQL(id, expr);
+  function statement(s: Statement): string {
+    switch (s.kind) {
+      case "SetSession":
+        return s.sql;
+      case "CreateTable":
+        return (
+          "CREATE " +
+          (s.temporary ? "TEMPORARY " : "") +
+          "TABLE" +
+          absent(s.ifNotExists) +
+          " " +
+          path(s.name) +
+          (s.partitionOf
+            ? " PARTITION OF " +
+              path(s.partitionOf.parent) +
+              " " +
+              partitions.child(s.partitionOf.bound)
+            : " (" +
+              [
+                ...s.columns.map(column),
+                ...s.constraints.map((c) => constraint(c)),
+              ].join(", ") +
+              ")") +
+          Object.entries(s.options)
+            .map(([k, v]) => " " + k + "=" + v)
+            .join("") +
+          (s.partitionBy ? partitions.by(s.partitionBy) : "")
+        );
+      case "DropTable":
+        return (
+          "DROP " +
+          (s.temporary ? "TEMPORARY " : "") +
+          "TABLE" +
+          exists(s.ifExists) +
+          " " +
+          s.names.map(path).join(", ") +
+          opt(s.behavior)
+        );
+      case "AlterTable":
+        return (
+          "ALTER TABLE" +
+          exists(s.ifExists) +
+          (s.only ? " ONLY" : "") +
+          " " +
+          path(s.name) +
+          " " +
+          s.actions.map(action).join(", ")
+        );
+      case "CreateExtension":
+        return (
+          "CREATE EXTENSION" +
+          absent(s.ifNotExists) +
+          " " +
+          id(s.name) +
+          (s.schema ? " SCHEMA " + id(s.schema) : "") +
+          (s.version ? " VERSION " + s.version : "") +
+          (s.cascade ? " CASCADE" : "")
+        );
+      case "DropExtension":
+        return (
+          "DROP EXTENSION" +
+          exists(s.ifExists) +
+          " " +
+          id(s.name) +
+          opt(s.behavior)
+        );
+      case "CreateIndex":
+        return (
+          "CREATE " +
+          (s.unique ? "UNIQUE " : s.fulltext ? "FULLTEXT " : "") +
+          "INDEX" +
+          absent(s.ifNotExists) +
+          (s.name.length ? " " + path(s.name) : "") +
+          " ON " +
+          path(s.table) +
+          (s.method ? " USING " + id(s.method) : "") +
+          " (" +
+          indexParts(s.columns) +
+          ")" +
+          (s.options
+            ? " WITH (" +
+              s.options.map((o) => id(o.name) + " = " + o.value).join(", ") +
+              ")"
+            : "") +
+          (s.where ? " WHERE " + expr(s.where) : "")
+        );
+      case "DropIndex":
+        return (
+          "DROP INDEX" +
+          exists(s.ifExists) +
+          " " +
+          path(s.name) +
+          (s.table ? " ON " + path(s.table) : "")
+        );
+      case "CreateDomain":
+        return [
+          "CREATE DOMAIN",
+          path(s.name),
+          "AS",
+          type(s.dataType),
+          ...s.constraints.map((c) => constraint(c, true)),
+        ].join(" ");
+      case "CreateSequence":
+        return [
+          "CREATE SEQUENCE" + absent(s.ifNotExists),
+          path(s.name),
+          ...s.options,
+        ].join(" ");
+      case "CreateView":
+        return (
+          "CREATE " +
+          (s.replace ? "OR REPLACE " : "") +
+          "VIEW " +
+          path(s.name) +
+          " AS SELECT " +
+          (s.columns.length ? s.columns.map(path).join(", ") : "*") +
+          " FROM " +
+          path(s.from) +
+          (s.where ? " WHERE " + expr(s.where) : "")
+        );
+      case "DropView":
+      case "DropSequence":
+      case "DropDomain":
+        return (
+          "DROP " +
+          s.kind.slice(4).toUpperCase() +
+          exists(s.ifExists) +
+          " " +
+          path(s.name) +
+          opt(s.behavior ?? null)
+        );
+      case "CreateEnum":
+        return (
+          "CREATE TYPE " +
+          path(s.name) +
+          " AS ENUM (" +
+          s.values.join(", ") +
+          ")"
+        );
+      case "DropType":
+        return "DROP TYPE" + exists(s.ifExists) + " " + path(s.name);
+      case "Truncate":
+        return (
+          "TRUNCATE TABLE " +
+          s.names.map(path).join(", ") +
+          (s.identity ? " " + s.identity + " IDENTITY" : "") +
+          opt(s.behavior)
+        );
+      case "RenameTable":
+        return "RENAME TABLE " + path(s.name) + " TO " + path(s.to);
+      case "CreateSchema":
+      case "CreateDatabase":
+      case "DropSchema":
+      case "DropDatabase":
+        return (
+          s.kind.replace(/([a-z])([A-Z])/g, "$1 $2").toUpperCase() +
+          (s.kind.startsWith("Drop")
+            ? exists(s.conditional)
+            : absent(s.conditional)) +
+          " " +
+          id(s.name) +
+          opt(s.behavior ?? null)
+        );
+    }
+  }
+  return statements.map((s) => statement(s) + ";").join("\n");
+}

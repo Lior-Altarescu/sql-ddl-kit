@@ -1,0 +1,52 @@
+import { postgresType } from "./postgresql-types.js";
+import type { Stream } from "../parser/stream.js";
+export const postgresql = {
+  renameTable: false,
+  dropIndexOn: false,
+  conditionalDatabase: false,
+  modifyColumn: false,
+  multipleTruncate: true,
+  indexConditions: true,
+  fulltextIndex: false,
+  postgresExtensions: true,
+  arrayCast: false,
+  indexMethods: true,
+  partialIndex: true,
+  enumTypes: true,
+  alterColumnType: true,
+  distinctFrom: true,
+  inlineIndexes: false,
+  columnAttributes: false,
+  strictColumnConstraints: true,
+  domains: true,
+  sequences: true,
+  versions: ["18", "19"] as const,
+  identifierQuote: '"',
+  normalizeIdentifier: (text: string) =>
+    text.replace(/[A-Z]/g, (c) => c.toLowerCase()),
+  nestedComments: true,
+  dashCommentWithoutSpace: true,
+  dollarStrings: true,
+  escapeStrings: true,
+  typeCasts: true,
+  optionalReferenceColumns: true,
+  identity: true,
+  alterIfExists: true,
+  dropColumnBehavior: true,
+  optionalRenameColumn: true,
+  shortTemp: true,
+  emptyTable: true,
+  hashComments: false,
+  executableComments: false,
+  backslashEscapes: false,
+  uniqueKey: false,
+  autoIncrement: false,
+  shorthandGenerated: false,
+  dropTemporary: false,
+  readType: postgresType,
+  tableOptions(_stream: Stream): Record<string, string> {
+    const options: Record<string, string> = {};
+
+    return options;
+  },
+};

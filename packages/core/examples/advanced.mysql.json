@@ -1,0 +1,422 @@
+{
+  "advanced": {
+    "kind": "Call",
+    "name": [
+      "JSON_EXTRACT"
+    ],
+    "args": [
+      {
+        "kind": "Reference",
+        "name": [
+          "j"
+        ],
+        "quoted": false,
+        "start": {
+          "offset": 13,
+          "line": 1,
+          "column": 14
+        },
+        "end": {
+          "offset": 14,
+          "line": 1,
+          "column": 15
+        }
+      },
+      {
+        "kind": "Literal",
+        "text": "'$.nums[1 to last - 1]'",
+        "start": {
+          "offset": 16,
+          "line": 1,
+          "column": 17
+        },
+        "end": {
+          "offset": 39,
+          "line": 1,
+          "column": 40
+        }
+      }
+    ],
+    "start": {
+      "offset": 0,
+      "line": 1,
+      "column": 1
+    },
+    "end": {
+      "offset": 40,
+      "line": 1,
+      "column": 41
+    },
+    "jsonPaths": [
+      {
+        "kind": "JsonPath",
+        "raw": "$.nums[1 to last - 1]",
+        "segments": [
+          {
+            "kind": "Root"
+          },
+          {
+            "kind": "Property",
+            "name": "nums"
+          },
+          {
+            "kind": "Range",
+            "from": {
+              "kind": "ArrayIndex",
+              "index": 1
+            },
+            "to": {
+              "kind": "FromEnd",
+              "offset": 1
+            }
+          }
+        ]
+      }
+    ]
+  },
+  "ddl": "CREATE TABLE metrics(j JSON, k VARCHAR(20), label VARCHAR(80) GENERATED ALWAYS AS (UPPER(REPLACE(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(j, CONCAT('$.', k))), 'none'), 'd', 'x'))) STORED); CREATE INDEX by_label ON metrics(label);",
+  "generated": {
+    "kind": "Call",
+    "name": [
+      "UPPER"
+    ],
+    "args": [
+      {
+        "kind": "Call",
+        "name": [
+          "REPLACE"
+        ],
+        "args": [
+          {
+            "kind": "Call",
+            "name": [
+              "COALESCE"
+            ],
+            "args": [
+              {
+                "kind": "Call",
+                "name": [
+                  "JSON_UNQUOTE"
+                ],
+                "args": [
+                  {
+                    "kind": "Call",
+                    "name": [
+                      "JSON_EXTRACT"
+                    ],
+                    "args": [
+                      {
+                        "kind": "Reference",
+                        "name": [
+                          "j"
+                        ],
+                        "quoted": false,
+                        "start": {
+                          "offset": 132,
+                          "line": 1,
+                          "column": 133
+                        },
+                        "end": {
+                          "offset": 133,
+                          "line": 1,
+                          "column": 134
+                        }
+                      },
+                      {
+                        "kind": "Call",
+                        "name": [
+                          "CONCAT"
+                        ],
+                        "args": [
+                          {
+                            "kind": "Literal",
+                            "text": "'$.'",
+                            "start": {
+                              "offset": 142,
+                              "line": 1,
+                              "column": 143
+                            },
+                            "end": {
+                              "offset": 146,
+                              "line": 1,
+                              "column": 147
+                            }
+                          },
+                          {
+                            "kind": "Reference",
+                            "name": [
+                              "k"
+                            ],
+                            "quoted": false,
+                            "start": {
+                              "offset": 148,
+                              "line": 1,
+                              "column": 149
+                            },
+                            "end": {
+                              "offset": 149,
+                              "line": 1,
+                              "column": 150
+                            }
+                          }
+                        ],
+                        "start": {
+                          "offset": 135,
+                          "line": 1,
+                          "column": 136
+                        },
+                        "end": {
+                          "offset": 150,
+                          "line": 1,
+                          "column": 151
+                        }
+                      }
+                    ],
+                    "start": {
+                      "offset": 119,
+                      "line": 1,
+                      "column": 120
+                    },
+                    "end": {
+                      "offset": 151,
+                      "line": 1,
+                      "column": 152
+                    },
+                    "dynamicPaths": [
+                      {
+                        "kind": "DynamicJsonPath",
+                        "format": "path",
+                        "argument": 1
+                      }
+                    ]
+                  }
+                ],
+                "start": {
+                  "offset": 106,
+                  "line": 1,
+                  "column": 107
+                },
+                "end": {
+                  "offset": 152,
+                  "line": 1,
+                  "column": 153
+                }
+              },
+              {
+                "kind": "Literal",
+                "text": "'none'",
+                "start": {
+                  "offset": 154,
+                  "line": 1,
+                  "column": 155
+                },
+                "end": {
+                  "offset": 160,
+                  "line": 1,
+                  "column": 161
+                }
+              }
+            ],
+            "start": {
+              "offset": 97,
+              "line": 1,
+              "column": 98
+            },
+            "end": {
+              "offset": 161,
+              "line": 1,
+              "column": 162
+            }
+          },
+          {
+            "kind": "Literal",
+            "text": "'d'",
+            "start": {
+              "offset": 163,
+              "line": 1,
+              "column": 164
+            },
+            "end": {
+              "offset": 166,
+              "line": 1,
+              "column": 167
+            }
+          },
+          {
+            "kind": "Literal",
+            "text": "'x'",
+            "start": {
+              "offset": 168,
+              "line": 1,
+              "column": 169
+            },
+            "end": {
+              "offset": 171,
+              "line": 1,
+              "column": 172
+            }
+          }
+        ],
+        "start": {
+          "offset": 89,
+          "line": 1,
+          "column": 90
+        },
+        "end": {
+          "offset": 172,
+          "line": 1,
+          "column": 173
+        }
+      }
+    ],
+    "start": {
+      "offset": 83,
+      "line": 1,
+      "column": 84
+    },
+    "end": {
+      "offset": 173,
+      "line": 1,
+      "column": 174
+    }
+  },
+  "graph": {
+    "nodes": [
+      {
+        "id": 0,
+        "table": [
+          "metrics"
+        ],
+        "name": "j",
+        "kind": "Column"
+      },
+      {
+        "id": 1,
+        "table": [
+          "metrics"
+        ],
+        "name": "k",
+        "kind": "Column"
+      },
+      {
+        "id": 2,
+        "table": [
+          "metrics"
+        ],
+        "name": "label",
+        "kind": "Column"
+      },
+      {
+        "id": 3,
+        "table": [
+          "metrics"
+        ],
+        "name": "UPPER",
+        "kind": "Call"
+      },
+      {
+        "id": 4,
+        "table": [
+          "metrics"
+        ],
+        "name": "REPLACE",
+        "kind": "Call"
+      },
+      {
+        "id": 5,
+        "table": [
+          "metrics"
+        ],
+        "name": "COALESCE",
+        "kind": "Call"
+      },
+      {
+        "id": 6,
+        "table": [
+          "metrics"
+        ],
+        "name": "JSON_UNQUOTE",
+        "kind": "Call"
+      },
+      {
+        "id": 7,
+        "table": [
+          "metrics"
+        ],
+        "name": "JSON_EXTRACT",
+        "kind": "Call"
+      },
+      {
+        "id": 8,
+        "table": [
+          "metrics"
+        ],
+        "name": "dynamic path",
+        "kind": "DynamicJsonPath",
+        "path": {
+          "kind": "DynamicJsonPath",
+          "format": "path",
+          "argument": 1
+        }
+      },
+      {
+        "id": 9,
+        "table": [
+          "metrics"
+        ],
+        "name": "CONCAT",
+        "kind": "Call"
+      },
+      {
+        "id": 10,
+        "table": [
+          "metrics"
+        ],
+        "name": "by_label",
+        "kind": "Index"
+      }
+    ],
+    "edges": [
+      {
+        "from": 3,
+        "to": 2
+      },
+      {
+        "from": 4,
+        "to": 3
+      },
+      {
+        "from": 5,
+        "to": 4
+      },
+      {
+        "from": 6,
+        "to": 5
+      },
+      {
+        "from": 7,
+        "to": 6
+      },
+      {
+        "from": 9,
+        "to": 8
+      },
+      {
+        "from": 1,
+        "to": 9
+      },
+      {
+        "from": 8,
+        "to": 7
+      },
+      {
+        "from": 0,
+        "to": 8
+      },
+      {
+        "from": 2,
+        "to": 10
+      }
+    ]
+  }
+}

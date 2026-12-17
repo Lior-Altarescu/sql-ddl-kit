@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tgz
+
+.env
+.env.*
+*.catalog.json
+!packages/core/examples/postgres-19.catalog.json

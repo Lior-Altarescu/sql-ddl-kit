@@ -1,0 +1,73 @@
+{
+  "name": "ddlkit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Parse, generate and validate MySQL and PostgreSQL schema DDL and migrations offline.",
+  "keywords": [
+    "sql",
+    "ddl",
+    "parser",
+    "mysql",
+    "postgresql",
+    "schema",
+    "migrations",
+    "pgvector"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "type": "module",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "sideEffects": false,
+  "bin": {
+    "ddl-pg-catalog": "bin/pg-catalog.js"
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "bin/pg-catalog.js",
+    "API.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.js",
+    "prepack": "npm run clean && npm run build",
+    "test:servers": "npm test && bash test/servers.sh",
+    "bench": "npm run build && node test/benchmark.js",
+    "test:real": "npm test && bash test/servers.sh --real",
+    "test:complex": "npm test && bash test/servers.sh --complex",
+    "test:paths": "npm test && bash test/servers.sh --paths",
+    "test:semantic": "npm test && bash test/servers.sh --semantic",
+    "test:inference": "npm test && bash test/servers.sh --inference",
+    "test:settings": "npm test && bash test/servers.sh --settings",
+    "test:catalog": "npm test && bash test/servers.sh --catalog",
+    "coverage:catalog": "npm run build && node --test --experimental-test-coverage --test-coverage-include=dist/catalog.js --test-coverage-include=dist/semantic/domains.js --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/catalog.test.js test/domains.test.js",
+    "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include=\"dist/**/*.js\" --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/*.test.js",
+    "test:postgis": "npm test && bash test/servers.sh --postgis",
+    "test:commerce": "npm test && bash test/servers.sh --commerce",
+    "test:advanced": "npm test && bash test/servers.sh --advanced",
+    "test:migrations": "npm test && bash test/servers.sh --migrations",
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "bench:real": "npm run build && node test/benchmark.js --real",
+    "test:large": "npm run build && bash test/servers.sh --large",
+    "test:package": "node test/package.js",
+    "release:check": "npm run coverage && node test/api-compat.js && npm run test:package",
+    "test:matrix": "npm run build && bash test/matrix.sh",
+    "test:endurance": "npm run build && node test/endurance.js",
+    "test:performance": "npm run build && node test/benchmark.js --check",
+    "test:compat": "npm run build && node test/api-compat.js",
+    "compat:snapshot": "npm run build && node test/api-compat.js --snapshot",
+    "test:production": "npm run release:check && npm run test:performance && npm run test:endurance && npm run test:matrix"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lior-Altarescu/ddlkit.git",
+    "directory": "packages/core"
+  }
+}

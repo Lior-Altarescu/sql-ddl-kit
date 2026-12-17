@@ -1,0 +1,42 @@
+{
+  "name": "ddlkit-workspace",
+  "private": true,
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build --workspace=ddlkit",
+    "test": "npm run test --workspace=ddlkit",
+    "test:servers": "npm run test:servers --workspace=ddlkit",
+    "bench": "npm run bench --workspace=ddlkit",
+    "test:real": "npm run test:real --workspace=ddlkit",
+    "test:complex": "npm run test:complex --workspace=ddlkit",
+    "test:paths": "npm run test:paths --workspace=ddlkit",
+    "test:semantic": "npm run test:semantic --workspace=ddlkit",
+    "test:inference": "npm run test:inference --workspace=ddlkit",
+    "test:settings": "npm run test:settings --workspace=ddlkit",
+    "test:catalog": "npm run test:catalog --workspace=ddlkit",
+    "coverage:catalog": "npm run coverage:catalog --workspace=ddlkit",
+    "coverage": "npm run coverage --workspace=ddlkit",
+    "test:postgis": "npm run test:postgis --workspace=ddlkit",
+    "test:commerce": "npm run test:commerce --workspace=ddlkit",
+    "test:advanced": "npm run test:advanced --workspace=ddlkit",
+    "test:migrations": "npm run test:migrations --workspace=ddlkit",
+    "clean": "npm run clean --workspace=ddlkit",
+    "bench:real": "npm run bench:real --workspace=ddlkit",
+    "test:large": "npm run test:large --workspace=ddlkit",
+    "test:package": "npm run test:package --workspace=ddlkit",
+    "release:check": "npm run release:check --workspace=ddlkit",
+    "test:matrix": "npm run test:matrix --workspace=ddlkit --",
+    "test:endurance": "npm run test:endurance --workspace=ddlkit",
+    "test:performance": "npm run test:performance --workspace=ddlkit",
+    "test:compat": "npm run test:compat --workspace=ddlkit",
+    "compat:snapshot": "npm run compat:snapshot --workspace=ddlkit",
+    "test:production": "npm run test:production --workspace=ddlkit",
+    "pack:core": "npm pack --workspace=ddlkit"
+  },
+  "devDependencies": {
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3"
+  }
+}

@@ -1,0 +1,252 @@
+{
+  "editions": {
+    "dialect": "postgresql",
+    "version": "19",
+    "valid": true,
+    "complete": true,
+    "expressions": [
+      {
+        "table": "editions",
+        "column": "edition_code",
+        "context": "generated",
+        "type": "text",
+        "destination": "character",
+        "conversion": "implicit",
+        "tree": {
+          "kind": "Call",
+          "name": "encode",
+          "start": {
+            "offset": 204,
+            "line": 6,
+            "column": 9
+          },
+          "end": {
+            "offset": 263,
+            "line": 6,
+            "column": 68
+          },
+          "type": "text",
+          "children": [
+            {
+              "kind": "Call",
+              "name": "digest",
+              "start": {
+                "offset": 211,
+                "line": 6,
+                "column": 16
+              },
+              "end": {
+                "offset": 255,
+                "line": 6,
+                "column": 60
+              },
+              "type": "bytea",
+              "children": [
+                {
+                  "kind": "Call",
+                  "name": "lower",
+                  "start": {
+                    "offset": 218,
+                    "line": 6,
+                    "column": 23
+                  },
+                  "end": {
+                    "offset": 244,
+                    "line": 6,
+                    "column": 49
+                  },
+                  "type": "text",
+                  "children": [
+                    {
+                      "kind": "Binary",
+                      "operator": "->>",
+                      "start": {
+                        "offset": 224,
+                        "line": 6,
+                        "column": 29
+                      },
+                      "end": {
+                        "offset": 243,
+                        "line": 6,
+                        "column": 48
+                      },
+                      "type": "text",
+                      "children": [
+                        {
+                          "kind": "Reference",
+                          "name": "metadata",
+                          "start": {
+                            "offset": 224,
+                            "line": 6,
+                            "column": 29
+                          },
+                          "end": {
+                            "offset": 232,
+                            "line": 6,
+                            "column": 37
+                          },
+                          "type": "jsonb",
+                          "children": []
+                        },
+                        {
+                          "kind": "Literal",
+                          "text": "'path'",
+                          "start": {
+                            "offset": 237,
+                            "line": 6,
+                            "column": 42
+                          },
+                          "end": {
+                            "offset": 243,
+                            "line": 6,
+                            "column": 48
+                          },
+                          "type": "unknown",
+                          "children": [],
+                          "length": 4,
+                          "convertedTo": "text"
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "kind": "Literal",
+                  "text": "'sha256'",
+                  "start": {
+                    "offset": 246,
+                    "line": 6,
+                    "column": 51
+                  },
+                  "end": {
+                    "offset": 254,
+                    "line": 6,
+                    "column": 59
+                  },
+                  "type": "unknown",
+                  "children": [],
+                  "length": 6,
+                  "convertedTo": "text"
+                }
+              ],
+              "length": 32
+            },
+            {
+              "kind": "Literal",
+              "text": "'hex'",
+              "start": {
+                "offset": 257,
+                "line": 6,
+                "column": 62
+              },
+              "end": {
+                "offset": 262,
+                "line": 6,
+                "column": 67
+              },
+              "type": "unknown",
+              "children": [],
+              "length": 3,
+              "convertedTo": "text"
+            }
+          ],
+          "length": 64
+        },
+        "risks": [],
+        "destinationSize": {
+          "length": 64
+        }
+      }
+    ],
+    "diagnostics": []
+  },
+  "conversionExample": {
+    "expr": "abs(n + $1)",
+    "dialect": "postgresql",
+    "version": "19",
+    "valid": true,
+    "complete": true,
+    "diagnostics": [],
+    "context": "expression",
+    "type": "numeric",
+    "destination": "smallint",
+    "conversion": "assignment",
+    "tree": {
+      "kind": "Call",
+      "name": "abs",
+      "start": {
+        "offset": 0,
+        "line": 1,
+        "column": 1
+      },
+      "end": {
+        "offset": 11,
+        "line": 1,
+        "column": 12
+      },
+      "type": "numeric",
+      "children": [
+        {
+          "kind": "Binary",
+          "operator": "+",
+          "start": {
+            "offset": 4,
+            "line": 1,
+            "column": 5
+          },
+          "end": {
+            "offset": 10,
+            "line": 1,
+            "column": 11
+          },
+          "type": "numeric",
+          "children": [
+            {
+              "kind": "Reference",
+              "name": "n",
+              "start": {
+                "offset": 4,
+                "line": 1,
+                "column": 5
+              },
+              "end": {
+                "offset": 5,
+                "line": 1,
+                "column": 6
+              },
+              "type": "integer",
+              "children": [],
+              "precision": 10,
+              "scale": 0,
+              "convertedTo": "numeric"
+            },
+            {
+              "kind": "Parameter",
+              "text": "$1",
+              "start": {
+                "offset": 8,
+                "line": 1,
+                "column": 9
+              },
+              "end": {
+                "offset": 10,
+                "line": 1,
+                "column": 11
+              },
+              "type": "numeric",
+              "children": []
+            }
+          ]
+        }
+      ]
+    },
+    "risks": [
+      "rounding",
+      "overflow"
+    ],
+    "destinationSize": {
+      "precision": 5,
+      "scale": 0
+    }
+  }
+}

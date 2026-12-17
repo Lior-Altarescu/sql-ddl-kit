@@ -1,0 +1,247 @@
+{
+  "editions": {
+    "dialect": "mysql",
+    "version": "26.10",
+    "valid": true,
+    "complete": true,
+    "expressions": [
+      {
+        "table": "editions",
+        "column": "edition_code",
+        "context": "generated",
+        "type": "varchar",
+        "destination": "char",
+        "conversion": "implicit",
+        "tree": {
+          "kind": "Call",
+          "name": "SHA2",
+          "start": {
+            "offset": 144,
+            "line": 5,
+            "column": 9
+          },
+          "end": {
+            "offset": 183,
+            "line": 5,
+            "column": 48
+          },
+          "type": "varchar",
+          "children": [
+            {
+              "kind": "Call",
+              "name": "LOWER",
+              "start": {
+                "offset": 149,
+                "line": 5,
+                "column": 14
+              },
+              "end": {
+                "offset": 177,
+                "line": 5,
+                "column": 42
+              },
+              "type": "longtext",
+              "children": [
+                {
+                  "kind": "Binary",
+                  "operator": "->>",
+                  "start": {
+                    "offset": 155,
+                    "line": 5,
+                    "column": 20
+                  },
+                  "end": {
+                    "offset": 176,
+                    "line": 5,
+                    "column": 41
+                  },
+                  "type": "longtext",
+                  "children": [
+                    {
+                      "kind": "Reference",
+                      "name": "metadata",
+                      "start": {
+                        "offset": 155,
+                        "line": 5,
+                        "column": 20
+                      },
+                      "end": {
+                        "offset": 163,
+                        "line": 5,
+                        "column": 28
+                      },
+                      "type": "json",
+                      "children": []
+                    },
+                    {
+                      "kind": "Literal",
+                      "text": "'$.path'",
+                      "start": {
+                        "offset": 168,
+                        "line": 5,
+                        "column": 33
+                      },
+                      "end": {
+                        "offset": 176,
+                        "line": 5,
+                        "column": 41
+                      },
+                      "type": "varchar",
+                      "children": [],
+                      "length": 6
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "kind": "Literal",
+              "text": "256",
+              "start": {
+                "offset": 179,
+                "line": 5,
+                "column": 44
+              },
+              "end": {
+                "offset": 182,
+                "line": 5,
+                "column": 47
+              },
+              "type": "int",
+              "children": [],
+              "precision": 3,
+              "scale": 0
+            }
+          ],
+          "length": 64
+        },
+        "risks": [],
+        "destinationSize": {
+          "length": 64
+        }
+      }
+    ],
+    "diagnostics": []
+  },
+  "conversionExample": {
+    "expr": "SHA2(LOWER(metadata ->> '$.path'),256)",
+    "dialect": "mysql",
+    "version": "26.10",
+    "valid": true,
+    "complete": true,
+    "diagnostics": [],
+    "context": "expression",
+    "type": "varchar",
+    "destination": "char",
+    "conversion": "implicit",
+    "tree": {
+      "kind": "Call",
+      "name": "SHA2",
+      "start": {
+        "offset": 0,
+        "line": 1,
+        "column": 1
+      },
+      "end": {
+        "offset": 38,
+        "line": 1,
+        "column": 39
+      },
+      "type": "varchar",
+      "children": [
+        {
+          "kind": "Call",
+          "name": "LOWER",
+          "start": {
+            "offset": 5,
+            "line": 1,
+            "column": 6
+          },
+          "end": {
+            "offset": 33,
+            "line": 1,
+            "column": 34
+          },
+          "type": "longtext",
+          "children": [
+            {
+              "kind": "Binary",
+              "operator": "->>",
+              "start": {
+                "offset": 11,
+                "line": 1,
+                "column": 12
+              },
+              "end": {
+                "offset": 32,
+                "line": 1,
+                "column": 33
+              },
+              "type": "longtext",
+              "children": [
+                {
+                  "kind": "Reference",
+                  "name": "metadata",
+                  "start": {
+                    "offset": 11,
+                    "line": 1,
+                    "column": 12
+                  },
+                  "end": {
+                    "offset": 19,
+                    "line": 1,
+                    "column": 20
+                  },
+                  "type": "json",
+                  "children": []
+                },
+                {
+                  "kind": "Literal",
+                  "text": "'$.path'",
+                  "start": {
+                    "offset": 24,
+                    "line": 1,
+                    "column": 25
+                  },
+                  "end": {
+                    "offset": 32,
+                    "line": 1,
+                    "column": 33
+                  },
+                  "type": "varchar",
+                  "children": [],
+                  "length": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "Literal",
+          "text": "256",
+          "start": {
+            "offset": 34,
+            "line": 1,
+            "column": 35
+          },
+          "end": {
+            "offset": 37,
+            "line": 1,
+            "column": 38
+          },
+          "type": "int",
+          "children": [],
+          "precision": 3,
+          "scale": 0
+        }
+      ],
+      "length": 64
+    },
+    "risks": [
+      "truncation"
+    ],
+    "destinationSize": {
+      "length": 32
+    }
+  }
+}

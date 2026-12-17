@@ -1,0 +1,112 @@
+{
+  "dialect": "mysql",
+  "version": "26.10",
+  "valid": true,
+  "complete": true,
+  "columns": [
+    {
+      "table": [
+        "ledger"
+      ],
+      "name": "amount",
+      "type": "int",
+      "unsigned": true
+    },
+    {
+      "table": [
+        "ledger"
+      ],
+      "name": "delta",
+      "type": "bigint",
+      "unsigned": false
+    },
+    {
+      "table": [
+        "ledger"
+      ],
+      "name": "title",
+      "type": "varchar",
+      "charset": "utf8mb4",
+      "collation": "utf8mb4_bin",
+      "coercibility": 2
+    }
+  ],
+  "expressions": [
+    {
+      "table": "ledger",
+      "column": "delta",
+      "context": "generated",
+      "type": "bigint",
+      "destination": "bigint",
+      "conversion": "exact",
+      "tree": {
+        "kind": "Binary",
+        "operator": "-",
+        "unsigned": false,
+        "start": {
+          "offset": 137,
+          "line": 5,
+          "column": 22
+        },
+        "end": {
+          "offset": 147,
+          "line": 5,
+          "column": 32
+        },
+        "type": "bigint",
+        "children": [
+          {
+            "kind": "Reference",
+            "name": "amount",
+            "type": "int",
+            "unsigned": true,
+            "start": {
+              "offset": 137,
+              "line": 5,
+              "column": 22
+            },
+            "end": {
+              "offset": 143,
+              "line": 5,
+              "column": 28
+            },
+            "children": [],
+            "precision": 10,
+            "scale": 0,
+            "convertedTo": "bigint"
+          },
+          {
+            "kind": "Literal",
+            "text": "1",
+            "unsigned": false,
+            "start": {
+              "offset": 146,
+              "line": 5,
+              "column": 31
+            },
+            "end": {
+              "offset": 147,
+              "line": 5,
+              "column": 32
+            },
+            "type": "int",
+            "children": [],
+            "precision": 1,
+            "scale": 0,
+            "convertedTo": "bigint"
+          }
+        ]
+      },
+      "risks": [],
+      "destinationSize": {
+        "precision": 19,
+        "scale": 0
+      },
+      "destinationAttributes": {
+        "type": "bigint",
+        "unsigned": false
+      }
+    }
+  ],
+  "diagnostics": []
+}

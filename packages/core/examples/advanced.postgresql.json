@@ -1,0 +1,403 @@
+{
+  "advanced": {
+    "kind": "Call",
+    "name": [
+      "jsonb_path_query_array"
+    ],
+    "args": [
+      {
+        "kind": "Reference",
+        "name": [
+          "j"
+        ],
+        "quoted": false,
+        "start": {
+          "offset": 23,
+          "line": 1,
+          "column": 24
+        },
+        "end": {
+          "offset": 24,
+          "line": 1,
+          "column": 25
+        }
+      },
+      {
+        "kind": "Literal",
+        "text": "'$.items[*] ? (@.price * 2 >= $min && @.price < 10).price'",
+        "start": {
+          "offset": 26,
+          "line": 1,
+          "column": 27
+        },
+        "end": {
+          "offset": 84,
+          "line": 1,
+          "column": 85
+        }
+      },
+      {
+        "kind": "Literal",
+        "text": "'{\"min\":10}'",
+        "start": {
+          "offset": 86,
+          "line": 1,
+          "column": 87
+        },
+        "end": {
+          "offset": 98,
+          "line": 1,
+          "column": 99
+        }
+      }
+    ],
+    "start": {
+      "offset": 0,
+      "line": 1,
+      "column": 1
+    },
+    "end": {
+      "offset": 99,
+      "line": 1,
+      "column": 100
+    },
+    "jsonPaths": [
+      {
+        "kind": "JsonPath",
+        "raw": "$.items[*] ? (@.price * 2 >= $min && @.price < 10).price",
+        "segments": [
+          {
+            "kind": "Root"
+          },
+          {
+            "kind": "Property",
+            "name": "items"
+          },
+          {
+            "kind": "Wildcard",
+            "on": "array"
+          },
+          {
+            "kind": "Filter",
+            "predicate": {
+              "kind": "Binary",
+              "operator": "&&",
+              "left": {
+                "kind": "Binary",
+                "operator": ">=",
+                "left": {
+                  "kind": "Binary",
+                  "operator": "*",
+                  "left": {
+                    "kind": "Access",
+                    "segments": [
+                      {
+                        "kind": "Current"
+                      },
+                      {
+                        "kind": "Property",
+                        "name": "price"
+                      }
+                    ]
+                  },
+                  "right": {
+                    "kind": "Literal",
+                    "text": "2"
+                  }
+                },
+                "right": {
+                  "kind": "Access",
+                  "segments": [
+                    {
+                      "kind": "Variable",
+                      "name": "min"
+                    }
+                  ]
+                }
+              },
+              "right": {
+                "kind": "Binary",
+                "operator": "<",
+                "left": {
+                  "kind": "Access",
+                  "segments": [
+                    {
+                      "kind": "Current"
+                    },
+                    {
+                      "kind": "Property",
+                      "name": "price"
+                    }
+                  ]
+                },
+                "right": {
+                  "kind": "Literal",
+                  "text": "10"
+                }
+              }
+            }
+          },
+          {
+            "kind": "Property",
+            "name": "price"
+          }
+        ]
+      }
+    ]
+  },
+  "ddl": "CREATE TABLE metrics(j JSONB, k VARCHAR(20), label VARCHAR(80) GENERATED ALWAYS AS (UPPER(REPLACE(COALESCE(j ->> k, 'none'), 'd', 'x'))) STORED); CREATE INDEX by_label ON metrics(label);",
+  "generated": {
+    "kind": "Call",
+    "name": [
+      "upper"
+    ],
+    "args": [
+      {
+        "kind": "Call",
+        "name": [
+          "replace"
+        ],
+        "args": [
+          {
+            "kind": "Call",
+            "name": [
+              "coalesce"
+            ],
+            "args": [
+              {
+                "kind": "Binary",
+                "operator": "->>",
+                "left": {
+                  "kind": "Reference",
+                  "name": [
+                    "j"
+                  ],
+                  "quoted": false,
+                  "start": {
+                    "offset": 107,
+                    "line": 1,
+                    "column": 108
+                  },
+                  "end": {
+                    "offset": 108,
+                    "line": 1,
+                    "column": 109
+                  }
+                },
+                "right": {
+                  "kind": "Reference",
+                  "name": [
+                    "k"
+                  ],
+                  "quoted": false,
+                  "start": {
+                    "offset": 113,
+                    "line": 1,
+                    "column": 114
+                  },
+                  "end": {
+                    "offset": 114,
+                    "line": 1,
+                    "column": 115
+                  }
+                },
+                "start": {
+                  "offset": 107,
+                  "line": 1,
+                  "column": 108
+                },
+                "end": {
+                  "offset": 114,
+                  "line": 1,
+                  "column": 115
+                },
+                "dynamicPaths": [
+                  {
+                    "kind": "DynamicJsonPath",
+                    "format": "key",
+                    "argument": 1
+                  }
+                ]
+              },
+              {
+                "kind": "Literal",
+                "text": "'none'",
+                "start": {
+                  "offset": 116,
+                  "line": 1,
+                  "column": 117
+                },
+                "end": {
+                  "offset": 122,
+                  "line": 1,
+                  "column": 123
+                }
+              }
+            ],
+            "start": {
+              "offset": 98,
+              "line": 1,
+              "column": 99
+            },
+            "end": {
+              "offset": 123,
+              "line": 1,
+              "column": 124
+            }
+          },
+          {
+            "kind": "Literal",
+            "text": "'d'",
+            "start": {
+              "offset": 125,
+              "line": 1,
+              "column": 126
+            },
+            "end": {
+              "offset": 128,
+              "line": 1,
+              "column": 129
+            }
+          },
+          {
+            "kind": "Literal",
+            "text": "'x'",
+            "start": {
+              "offset": 130,
+              "line": 1,
+              "column": 131
+            },
+            "end": {
+              "offset": 133,
+              "line": 1,
+              "column": 134
+            }
+          }
+        ],
+        "start": {
+          "offset": 90,
+          "line": 1,
+          "column": 91
+        },
+        "end": {
+          "offset": 134,
+          "line": 1,
+          "column": 135
+        }
+      }
+    ],
+    "start": {
+      "offset": 84,
+      "line": 1,
+      "column": 85
+    },
+    "end": {
+      "offset": 135,
+      "line": 1,
+      "column": 136
+    }
+  },
+  "graph": {
+    "nodes": [
+      {
+        "id": 0,
+        "table": [
+          "metrics"
+        ],
+        "name": "j",
+        "kind": "Column"
+      },
+      {
+        "id": 1,
+        "table": [
+          "metrics"
+        ],
+        "name": "k",
+        "kind": "Column"
+      },
+      {
+        "id": 2,
+        "table": [
+          "metrics"
+        ],
+        "name": "label",
+        "kind": "Column"
+      },
+      {
+        "id": 3,
+        "table": [
+          "metrics"
+        ],
+        "name": "upper",
+        "kind": "Call"
+      },
+      {
+        "id": 4,
+        "table": [
+          "metrics"
+        ],
+        "name": "replace",
+        "kind": "Call"
+      },
+      {
+        "id": 5,
+        "table": [
+          "metrics"
+        ],
+        "name": "coalesce",
+        "kind": "Call"
+      },
+      {
+        "id": 6,
+        "table": [
+          "metrics"
+        ],
+        "name": "dynamic key",
+        "kind": "DynamicJsonPath",
+        "path": {
+          "kind": "DynamicJsonPath",
+          "format": "key",
+          "argument": 1
+        }
+      },
+      {
+        "id": 7,
+        "table": [
+          "metrics"
+        ],
+        "name": "by_label",
+        "kind": "Index"
+      }
+    ],
+    "edges": [
+      {
+        "from": 3,
+        "to": 2
+      },
+      {
+        "from": 4,
+        "to": 3
+      },
+      {
+        "from": 5,
+        "to": 4
+      },
+      {
+        "from": 1,
+        "to": 6
+      },
+      {
+        "from": 6,
+        "to": 5
+      },
+      {
+        "from": 0,
+        "to": 6
+      },
+      {
+        "from": 2,
+        "to": 7
+      }
+    ]
+  }
+}

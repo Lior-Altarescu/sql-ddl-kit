@@ -1,0 +1,87 @@
+[
+  {
+    "sql": "CREATE TABLE editions (s TEXT, h CHAR(32) AS (MD5(s)) STORED)",
+    "result": {
+      "dialect": "mysql",
+      "version": "9.7",
+      "valid": false,
+      "complete": true,
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "DISALLOWED_GENERATED_FUNCTION",
+          "message": "md5 is disallowed by MySQL",
+          "context": "generated",
+          "table": "editions",
+          "column": "h",
+          "function": "md5",
+          "start": {
+            "offset": 47,
+            "line": 1,
+            "column": 48
+          },
+          "end": {
+            "offset": 53,
+            "line": 1,
+            "column": 54
+          }
+        }
+      ]
+    },
+    "signatures": [
+      {
+        "name": "md5",
+        "kind": "scalar",
+        "generated": "disallowed",
+        "minArgs": 1,
+        "maxArgs": 1
+      }
+    ]
+  },
+  {
+    "sql": "CREATE TABLE editions (s TEXT, h TEXT GENERATED ALWAYS AS (concat(s, 'x')) STORED)",
+    "result": {
+      "dialect": "postgresql",
+      "version": "19",
+      "valid": false,
+      "complete": true,
+      "diagnostics": [
+        {
+          "severity": "error",
+          "code": "DISALLOWED_GENERATED_FUNCTION",
+          "message": "concat is not immutable",
+          "context": "generated",
+          "table": "editions",
+          "column": "h",
+          "function": "concat",
+          "start": {
+            "offset": 60,
+            "line": 1,
+            "column": 61
+          },
+          "end": {
+            "offset": 74,
+            "line": 1,
+            "column": 75
+          }
+        }
+      ]
+    },
+    "signatures": [
+      {
+        "name": "concat",
+        "kind": "scalar",
+        "volatility": "stable",
+        "returnsSet": false,
+        "generated": "disallowed",
+        "minArgs": 1,
+        "maxArgs": null,
+        "parameters": [
+          "\"any\""
+        ],
+        "returns": "text",
+        "variadic": "\"any\""
+      }
+    ]
+  }
+]

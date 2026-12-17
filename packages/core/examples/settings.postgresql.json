@@ -1,0 +1,87 @@
+{
+  "dialect": "postgresql",
+  "version": "19",
+  "valid": true,
+  "complete": true,
+  "columns": [
+    {
+      "table": [
+        "addresses"
+      ],
+      "name": "code",
+      "type": "postal_code",
+      "charset": "UTF8",
+      "collation": "default",
+      "coercibility": 2,
+      "extension": "ddl_postal"
+    },
+    {
+      "table": [
+        "addresses"
+      ],
+      "name": "label",
+      "type": "text",
+      "charset": "UTF8",
+      "collation": "default",
+      "coercibility": 2
+    }
+  ],
+  "expressions": [
+    {
+      "table": "addresses",
+      "column": "label",
+      "context": "generated",
+      "type": "text",
+      "destination": "text",
+      "conversion": "exact",
+      "tree": {
+        "kind": "Call",
+        "name": "postal_label",
+        "charset": "UTF8",
+        "collation": "default",
+        "coercibility": 2,
+        "start": {
+          "offset": 117,
+          "line": 5,
+          "column": 37
+        },
+        "end": {
+          "offset": 135,
+          "line": 5,
+          "column": 55
+        },
+        "type": "text",
+        "children": [
+          {
+            "kind": "Reference",
+            "name": "code",
+            "type": "postal_code",
+            "charset": "UTF8",
+            "collation": "default",
+            "coercibility": 2,
+            "start": {
+              "offset": 130,
+              "line": 5,
+              "column": 50
+            },
+            "end": {
+              "offset": 134,
+              "line": 5,
+              "column": 54
+            },
+            "children": []
+          }
+        ]
+      },
+      "risks": [],
+      "destinationSize": {},
+      "destinationAttributes": {
+        "type": "text",
+        "charset": "UTF8",
+        "collation": "default",
+        "coercibility": 2
+      }
+    }
+  ],
+  "diagnostics": []
+}

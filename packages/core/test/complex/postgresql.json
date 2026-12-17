@@ -1,0 +1,23 @@
+{
+  "postgresql-v1.0-schema.sql": "055669f05af41b074991cbb59af80e41a24ce2ed9634e8e4f1d496378b3107b7",
+  "postgresql-v1.1-index.sql": "1ede44f1145005fb6039cede2f251f67ac0dec5d5397098933549a28e285685d",
+  "postgresql-v1.2-advanced_visibility.sql": "5859dccb137d0653a43966d8959f8caa500604852023872caf359485871301b7",
+  "postgresql-v1.3-add_build_ids_search_attribute.sql": "02068546eb2c559d9e59dd421d656ac75782dbbad80092c705b98368645e198b",
+  "postgresql-v1.3-add_history_size_bytes.sql": "cecdcf38fb7b7ad4d76a7605f8a5960f5a3e364914eeacd466d2780b9ea70224",
+  "postgresql-v1.4-add_execution_duration.sql": "83e16fcf7569a37c6fdf91e78b19428dbe910c985001a07e9ee1a98e7aeab478",
+  "postgresql-v1.4-add_parent_workflow_info.sql": "27397af6c23d3697a12c571ef10cf502e80505cf5ceb2883e32cf735adafc663",
+  "postgresql-v1.4-add_state_transition_count.sql": "d54fff6c52e78c5714d347d6b1e4d92526038ff8979be08429c206d4b8cdcd17",
+  "postgresql-v1.5-add_root_workflow_info.sql": "b9c01515993d26a1de0b426e9585855f7aaa26fc516741661eefa7482f17053b",
+  "postgresql-v1.6-fix_root_workflow_info.sql": "e26ffe2ff7a64950d6a3d8499c59d9ba58967fa34fa197955167f8e746ca7bde",
+  "postgresql-v1.7-add_pause_info_search_attribute.sql": "2dfd982aa4deed6a53829c48df5f6bcf527ed0368705ea32ed893b0a349d2341",
+  "postgresql-v1.8-add_deployment_search_attributes.sql": "e54135486e1d24e6525d953eb1084e6ed3e3c9d88fbe608e2fc32aa5c8888a58",
+  "postgresql-v1.9-add_version_column.sql": "004062f42a0ed1727828be6a30fdf87bebf2a452fce5f3cb4aaf2f8ef8ca1ec0",
+  "postgresql-v1.10-add_temporal_reported_columns.sql": "028e029040f551b8b8e9e7a9d5d3bb29643f55ff77f01b16960acb6b930d4596",
+  "postgresql-v1.11-add_chasm_search_attributes.sql": "9b2846f2fd8c958748664f70a13bc592b6242531138da579e875eb05312af960",
+  "postgresql-v1.12-add_low_cardinality_keyword.sql": "8b5a5b76f7324285c21b54c8eecc473190163fc50bebb6f0d6203cd11a1edf7c",
+  "postgresql-v1.13-add_used_deployment_versions_search_attribute.sql": "77dc1088aa135c8dfdf6554ddf183d2d2ccd66c5eafdde954a5680e04a3300e8",
+  "hnsw_halfvec.sql": "200f8374b336497d3c28cc092f1efccb0617e7bb9bc3737c19277b341dfb0949",
+  "hnsw_sparsevec.sql": "16467cf13c4ef367a90659c4eae0e84c86f7a95ae71ea07c805cc2ef4ea2d8db",
+  "hnsw_vector.sql": "c99ccbae1a6d69bae81cb84c20037137ddc1b4b6253dfca5723cbe9d267e3b80",
+  "ivfflat_vector.sql": "c94387ea886bef7ebf3fedaeef861cd0dcc4ed42534838d5e33223d134a742a0"
+}

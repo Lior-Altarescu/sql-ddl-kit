@@ -1,0 +1,107 @@
+{
+  "nodes": [
+    {
+      "id": 0,
+      "table": [
+        "editions"
+      ],
+      "name": "id",
+      "kind": "Column"
+    },
+    {
+      "id": 1,
+      "table": [
+        "editions"
+      ],
+      "name": "metadata",
+      "kind": "Column"
+    },
+    {
+      "id": 2,
+      "table": [
+        "editions"
+      ],
+      "name": "edition_code",
+      "kind": "Column"
+    },
+    {
+      "id": 3,
+      "table": [
+        "editions"
+      ],
+      "name": "SHA2",
+      "kind": "Call"
+    },
+    {
+      "id": 4,
+      "table": [
+        "editions"
+      ],
+      "name": "LOWER",
+      "kind": "Call"
+    },
+    {
+      "id": 5,
+      "table": [
+        "editions"
+      ],
+      "name": "$.path",
+      "kind": "JsonPath",
+      "path": {
+        "kind": "JsonPath",
+        "raw": "$.path",
+        "segments": [
+          {
+            "kind": "Root"
+          },
+          {
+            "kind": "Property",
+            "name": "path"
+          }
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "table": [
+        "editions"
+      ],
+      "name": "PrimaryKey",
+      "kind": "PrimaryKey"
+    },
+    {
+      "id": 7,
+      "table": [
+        "editions"
+      ],
+      "name": "idx_edition_code",
+      "kind": "Index"
+    }
+  ],
+  "edges": [
+    {
+      "from": 3,
+      "to": 2
+    },
+    {
+      "from": 4,
+      "to": 3
+    },
+    {
+      "from": 5,
+      "to": 4
+    },
+    {
+      "from": 1,
+      "to": 5
+    },
+    {
+      "from": 0,
+      "to": 6
+    },
+    {
+      "from": 2,
+      "to": 7
+    }
+  ]
+}

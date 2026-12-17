@@ -1,0 +1,372 @@
+[
+  {
+    "kind": "CreateExtension",
+    "name": "pgcrypto",
+    "ifNotExists": true,
+    "cascade": false,
+    "start": {
+      "offset": 0,
+      "line": 1,
+      "column": 1
+    },
+    "end": {
+      "offset": 39,
+      "line": 1,
+      "column": 40
+    }
+  },
+  {
+    "kind": "CreateTable",
+    "name": [
+      "editions"
+    ],
+    "columns": [
+      {
+        "kind": "Column",
+        "name": "id",
+        "dataType": {
+          "kind": "DataType",
+          "name": "INT",
+          "builtIn": true,
+          "arguments": [],
+          "modifiers": [],
+          "dimensions": [],
+          "start": {
+            "offset": 73,
+            "line": 3,
+            "column": 8
+          },
+          "end": {
+            "offset": 76,
+            "line": 3,
+            "column": 11
+          }
+        },
+        "constraints": [
+          {
+            "kind": "Identity",
+            "generation": "by default",
+            "options": "",
+            "start": {
+              "offset": 77,
+              "line": 3,
+              "column": 12
+            },
+            "end": {
+              "offset": 109,
+              "line": 3,
+              "column": 44
+            }
+          },
+          {
+            "kind": "PrimaryKey",
+            "columns": [
+              "id"
+            ],
+            "start": {
+              "offset": 110,
+              "line": 3,
+              "column": 45
+            },
+            "end": {
+              "offset": 121,
+              "line": 3,
+              "column": 56
+            }
+          }
+        ],
+        "start": {
+          "offset": 70,
+          "line": 3,
+          "column": 5
+        },
+        "end": {
+          "offset": 121,
+          "line": 3,
+          "column": 56
+        }
+      },
+      {
+        "kind": "Column",
+        "name": "metadata",
+        "dataType": {
+          "kind": "DataType",
+          "name": "JSONB",
+          "builtIn": true,
+          "arguments": [],
+          "modifiers": [],
+          "dimensions": [],
+          "start": {
+            "offset": 136,
+            "line": 4,
+            "column": 14
+          },
+          "end": {
+            "offset": 141,
+            "line": 4,
+            "column": 19
+          }
+        },
+        "constraints": [
+          {
+            "kind": "NotNull",
+            "start": {
+              "offset": 142,
+              "line": 4,
+              "column": 20
+            },
+            "end": {
+              "offset": 150,
+              "line": 4,
+              "column": 28
+            }
+          }
+        ],
+        "start": {
+          "offset": 127,
+          "line": 4,
+          "column": 5
+        },
+        "end": {
+          "offset": 150,
+          "line": 4,
+          "column": 28
+        }
+      },
+      {
+        "kind": "Column",
+        "name": "edition_code",
+        "dataType": {
+          "kind": "DataType",
+          "name": "CHAR",
+          "builtIn": true,
+          "arguments": [
+            "64"
+          ],
+          "modifiers": [],
+          "dimensions": [],
+          "start": {
+            "offset": 165,
+            "line": 5,
+            "column": 14
+          },
+          "end": {
+            "offset": 173,
+            "line": 5,
+            "column": 22
+          }
+        },
+        "constraints": [
+          {
+            "kind": "Generated",
+            "expression": "encode(digest(lower(metadata ->> 'path'), 'sha256'), 'hex')",
+            "tree": {
+              "kind": "Call",
+              "name": [
+                "encode"
+              ],
+              "args": [
+                {
+                  "kind": "Call",
+                  "name": [
+                    "digest"
+                  ],
+                  "args": [
+                    {
+                      "kind": "Call",
+                      "name": [
+                        "lower"
+                      ],
+                      "args": [
+                        {
+                          "kind": "Binary",
+                          "operator": "->>",
+                          "left": {
+                            "kind": "Reference",
+                            "name": [
+                              "metadata"
+                            ],
+                            "quoted": false,
+                            "start": {
+                              "offset": 224,
+                              "line": 6,
+                              "column": 29
+                            },
+                            "end": {
+                              "offset": 232,
+                              "line": 6,
+                              "column": 37
+                            }
+                          },
+                          "right": {
+                            "kind": "Literal",
+                            "text": "'path'",
+                            "start": {
+                              "offset": 237,
+                              "line": 6,
+                              "column": 42
+                            },
+                            "end": {
+                              "offset": 243,
+                              "line": 6,
+                              "column": 48
+                            }
+                          },
+                          "start": {
+                            "offset": 224,
+                            "line": 6,
+                            "column": 29
+                          },
+                          "end": {
+                            "offset": 243,
+                            "line": 6,
+                            "column": 48
+                          },
+                          "jsonPaths": [
+                            {
+                              "kind": "JsonPath",
+                              "raw": "path",
+                              "segments": [
+                                {
+                                  "kind": "Root"
+                                },
+                                {
+                                  "kind": "Property",
+                                  "name": "path"
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "start": {
+                        "offset": 218,
+                        "line": 6,
+                        "column": 23
+                      },
+                      "end": {
+                        "offset": 244,
+                        "line": 6,
+                        "column": 49
+                      }
+                    },
+                    {
+                      "kind": "Literal",
+                      "text": "'sha256'",
+                      "start": {
+                        "offset": 246,
+                        "line": 6,
+                        "column": 51
+                      },
+                      "end": {
+                        "offset": 254,
+                        "line": 6,
+                        "column": 59
+                      }
+                    }
+                  ],
+                  "start": {
+                    "offset": 211,
+                    "line": 6,
+                    "column": 16
+                  },
+                  "end": {
+                    "offset": 255,
+                    "line": 6,
+                    "column": 60
+                  }
+                },
+                {
+                  "kind": "Literal",
+                  "text": "'hex'",
+                  "start": {
+                    "offset": 257,
+                    "line": 6,
+                    "column": 62
+                  },
+                  "end": {
+                    "offset": 262,
+                    "line": 6,
+                    "column": 67
+                  }
+                }
+              ],
+              "start": {
+                "offset": 204,
+                "line": 6,
+                "column": 9
+              },
+              "end": {
+                "offset": 263,
+                "line": 6,
+                "column": 68
+              }
+            },
+            "storage": "stored",
+            "start": {
+              "offset": 174,
+              "line": 5,
+              "column": 23
+            },
+            "end": {
+              "offset": 276,
+              "line": 7,
+              "column": 13
+            }
+          }
+        ],
+        "start": {
+          "offset": 156,
+          "line": 5,
+          "column": 5
+        },
+        "end": {
+          "offset": 276,
+          "line": 7,
+          "column": 13
+        }
+      }
+    ],
+    "constraints": [],
+    "temporary": false,
+    "ifNotExists": false,
+    "options": {},
+    "start": {
+      "offset": 41,
+      "line": 2,
+      "column": 1
+    },
+    "end": {
+      "offset": 278,
+      "line": 8,
+      "column": 2
+    }
+  },
+  {
+    "kind": "CreateIndex",
+    "name": [
+      "idx_edition_code"
+    ],
+    "table": [
+      "editions"
+    ],
+    "unique": false,
+    "columns": [
+      {
+        "name": "edition_code",
+        "order": null
+      }
+    ],
+    "ifNotExists": false,
+    "start": {
+      "offset": 280,
+      "line": 9,
+      "column": 1
+    },
+    "end": {
+      "offset": 329,
+      "line": 9,
+      "column": 50
+    }
+  }
+]

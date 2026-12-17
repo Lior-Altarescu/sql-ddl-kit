@@ -1,0 +1,19 @@
+{
+  "mysql-v1.0-schema.sql": "ed2487880e99eef2ea16ea7e3214e24a531b4f18234fda393ba2a87c001af333",
+  "mysql-v1.1-index.sql": "1ede44f1145005fb6039cede2f251f67ac0dec5d5397098933549a28e285685d",
+  "mysql-v1.2-advanced_visibility.sql": "d42aee0ca9dc9d7d02dab68997b87b614ef6e31a981db9151a9828d817e005b6",
+  "mysql-v1.3-add_build_ids_search_attribute.sql": "9b4e52883c1350f1e9c20e0dad9d48e22d78db18499c8c596416a9d45f8a6ba7",
+  "mysql-v1.3-add_history_size_bytes.sql": "93d4be5935e862dfe27a23676b6ddce8392dc6c757e252f20c0e026af78ff54b",
+  "mysql-v1.4-add_execution_duration.sql": "0b38eb9c1fc74d59a0e2c460c3a95a2ad9cc58f2d877d34366513f3b79fd74b5",
+  "mysql-v1.4-add_parent_workflow_info.sql": "3881f0845a701154b60b8ce90265f2c531b9ceb86590878874f0128012adaded",
+  "mysql-v1.4-add_state_transition_count.sql": "4600a8298c3da34d16bfc55a9d65ff057debc5987558349c3cb08e691176bc6c",
+  "mysql-v1.5-add_root_workflow_info.sql": "6a6af9e8ced9f3ee5a2d215c41d16f46cf06a6d0f15f6e7e9fd753a9e4ed2a7e",
+  "mysql-v1.6-fix_root_workflow_info.sql": "cc1cd98e4be0598e3252ba0598e163d58adf67366c63648792e7ddf0420a1c75",
+  "mysql-v1.7-add_pause_info_search_attribute.sql": "2b79b285bc708047ab499e45d9a85564ce0f8dda189c60a540b72a65023abca1",
+  "mysql-v1.8-add_deployment_search_attributes.sql": "13b4a232a5feb43bdea78e8c60f69594a42c4bb72b78c9f058caae5a02e20afd",
+  "mysql-v1.9-add_version_column.sql": "f95e460497816ca9cd53cd03f97a270fa0cb2323e527ac88813e4af402312911",
+  "mysql-v1.10-add_temporal_reported_problems.sql": "1996417626a7d76d115e579e13ecca4dd7e5da52ac9a7ab88bc9e79d0bcc175e",
+  "mysql-v1.11-add_chasm_search_attributes.sql": "b2ed1e3841482a8e8d57335e641a3960c91735482e508b2e3a13f0eeee5c67e2",
+  "mysql-v1.12-add_low_cardinality_keyword.sql": "f96cee721d0287eab6b104def285fc8da317beeef00f2acb0e1d07705f4eb41e",
+  "mysql-v1.13-add_used_deployment_versions_search_attribute.sql": "15ad2614fbb906273973f35eb19947aaf2a8081ab807efbc2af07c7b5e8093d8"
+}
