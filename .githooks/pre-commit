@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export PATH="$HOME/.local/bin:$PATH"
+if ! command -v gitleaks >/dev/null; then
+  echo "Commit blocked. Install Gitleaks first (see CONTRIBUTING.md)." >&2
+  exit 1
+fi
+# Check the staged ignore rules, even when a file was force-added.
+rules=$(mktemp)
+trap 'rm -f "$rules"' EXIT
+git show :.gitignore >"$rules"
+ignored=$(git ls-files --cached --ignored --exclude-from="$rules")
+if [[ -n $ignored ]]; then
+  echo "Commit blocked. Unstage ignored files. Inspect with git ls-files -ci --exclude-from=.gitignore" >&2
+  exit 1
+fi
+gitleaks git --staged --redact --no-banner .

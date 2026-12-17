@@ -24,3 +24,26 @@ The last command checks library coverage, public API compatibility and an offlin
 The database matrix uses Docker and Bash. Downloaded fixtures require curl and some require dpkg-deb. Use synthetic examples without customer data, credentials or production catalog exports. Include source and checksum information for new external fixtures.
 
 Keep the core free of runtime dependencies. Use the existing formatting style and include test commands and results in the pull request. For performance changes, record the Node version, workload size and before/after results from the same machine.
+
+## Local secret protection
+
+Review `.githooks/pre-commit` before enabling it. The hook requires Bash and
+Gitleaks. On Linux x64 or WSL, the following installs a checksum-verified
+Gitleaks binary under `~/.local/bin`. On other platforms install Gitleaks v8
+on your PATH and skip the first line.
+
+```sh
+bash scripts/install-gitleaks.sh
+git config --local core.hooksPath .githooks
+bash scripts/test-hook.sh
+```
+
+If you already use custom hooks, integrate the scanner into your existing
+pre-commit hook instead of replacing your hooks path. Git does not install
+hooks automatically on clone. The hook rejects ignored files in the index
+and scans staged changes with redaction. Review staged changes with
+`git diff --cached`. If a real credential was exposed, revoke it immediately.
+
+Run `npm run security:check` for the dependency audit, isolated hook tests and
+a scan of the built npm tarball. Both this check and `npm run pack:core`
+need Gitleaks and Bash. The hook test also uses OpenSSL to create fake data.

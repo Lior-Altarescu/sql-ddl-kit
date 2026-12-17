@@ -178,7 +178,7 @@ Run these commands from the repository root after `npm ci`.
 | `npm run test:performance` | Fixed-workload CPU and memory budgets with confirmation on a fresh process |
 | `npm run test:endurance` | Repeated valid and malformed requests with retained-memory checks |
 | `npm run test:production` | Release, performance, endurance and database checks in sequence |
-| `npm run pack:core` | Build a local tarball without publishing |
+| `npm run pack:core` | Build and scan a local tarball with [Gitleaks](CONTRIBUTING.md#local-secret-protection) without publishing |
 
 The full matrix needs Bash, Docker, curl, dpkg-deb and network access for images and checksum-verified fixtures. For a parser change, add a minimal failing input, assert the resulting structure or positioned diagnostic, then check the relevant dialect against a real server.
 

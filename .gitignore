@@ -6,3 +6,26 @@ dist/
 .env.*
 *.catalog.json
 !packages/core/examples/postgres-19.catalog.json
+
+# Local credentials and database connection files
+.npmrc
+.npmrc.*
+.netrc
+.pgpass
+.pg_service.conf
+.my.cnf
+.mylogin.cnf
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa
+id_ed25519
+credentials.json
+service-account*.json
+secrets.*
+.secrets/
+*.dump
+*.sql.gz
+*.log

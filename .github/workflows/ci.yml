@@ -50,6 +50,11 @@ jobs:
       - run: npm ci
       - if: matrix.node == 26
         run: npm run release:check
+      - if: matrix.node == 26
+        name: Audit dependencies and scan the npm archive
+        run: |
+          bash scripts/install-gitleaks.sh
+          npm run security:check
       - if: matrix.node != 26
         run: npm test && npm run test:package && node packages/core/test/api-compat.js
 

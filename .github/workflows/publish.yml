@@ -41,4 +41,9 @@ jobs:
           JS
       - run: npm ci
       - run: npm run release:check
-      - run: npm publish --workspace=ddlkit --access public --provenance
+      - run: bash scripts/install-gitleaks.sh
+      - run: npm run security:check
+      - name: Publish the scanned tarball
+        env:
+          APPROVED_VERSION: ${{ inputs.version }}
+        run: npm publish "./ddlkit-$APPROVED_VERSION.tgz" --ignore-scripts --access public --provenance

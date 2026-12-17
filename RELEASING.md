@@ -6,7 +6,7 @@ DDLKit is an unpublished preview. Repository visibility and npm publication are 
 
 1. Verify the package name and registry ownership. A registry 404 does not reserve a name. Use a free npm account with two-factor authentication for public packages.
 2. Confirm [production checks](https://github.com/Lior-Altarescu/ddlkit/actions/workflows/ci.yml) passed on the intended commit. Review the changelog, compatibility impact and license.
-3. Run `npm ci`, `npm run release:check` and `npm run pack:core`. Inspect the tarball contents, packaged metadata and license. Confirm no private manifests or development files are included.
+3. Follow the [scanner setup](CONTRIBUTING.md#local-secret-protection). Run `npm ci`, `npm run release:check` and `npm run security:check`. Inspect the tarball contents, packaged metadata and license. Confirm no private manifests or development files are included.
 4. Keep `packages/core/package.json` private until explicit release approval. Only then set the core private flag to false in a reviewed change, align the version and lockfile, and repeat the checks.
 
 ## npm account setup

@@ -33,7 +33,8 @@
     "test:compat": "npm run test:compat --workspace=ddlkit",
     "compat:snapshot": "npm run compat:snapshot --workspace=ddlkit",
     "test:production": "npm run test:production --workspace=ddlkit",
-    "pack:core": "npm pack --workspace=ddlkit"
+    "pack:core": "bash scripts/pack-core.sh",
+    "security:check": "npm audit --audit-level=low && bash scripts/test-hook.sh && npm run pack:core"
   },
   "devDependencies": {
     "prettier": "^3.10.3",
