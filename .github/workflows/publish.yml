@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   publish:
-    if: github.repository == 'Lior-Altarescu/ddlkit' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    if: github.repository == 'Lior-Altarescu/sql-ddl-kit' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -36,8 +36,8 @@ jobs:
         run: |
           node <<'JS'
           const pkg = require('./packages/core/package.json');
-          if (pkg.private !== false || pkg.name !== 'ddlkit' || pkg.version !== process.env.APPROVED_VERSION)
-            throw new Error('Expected an explicitly unlocked ddlkit package at the approved version');
+          if (pkg.private !== false || pkg.name !== 'sql-ddl-kit' || pkg.version !== process.env.APPROVED_VERSION)
+            throw new Error('Expected an explicitly unlocked sql-ddl-kit package at the approved version');
           JS
       - run: npm ci
       - run: npm run release:check
@@ -46,4 +46,4 @@ jobs:
       - name: Publish the scanned tarball
         env:
           APPROVED_VERSION: ${{ inputs.version }}
-        run: npm publish "./ddlkit-$APPROVED_VERSION.tgz" --ignore-scripts --access public --provenance
+        run: npm publish "./sql-ddl-kit-$APPROVED_VERSION.tgz" --ignore-scripts --access public --provenance

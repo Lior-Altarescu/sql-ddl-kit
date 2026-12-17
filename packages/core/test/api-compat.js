@@ -9,7 +9,7 @@ import {
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
-import * as api from "ddlkit";
+import * as api from "sql-ddl-kit";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const baseline = join(here, "api-compat-baseline");
@@ -25,7 +25,7 @@ const options = {
   noEmit: true,
 };
 const current = ts.resolveModuleName(
-  "ddlkit",
+  "sql-ddl-kit",
   fixtures,
   options,
   ts.sys,

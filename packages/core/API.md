@@ -1,11 +1,11 @@
 # Public API
 
-Use named ESM imports from `ddlkit`. The package root exports the runtime API and TypeScript types. Internal files under `dist/` can change between releases.
+Use named ESM imports from `sql-ddl-kit`. The package root exports the runtime API and TypeScript types. Internal files under `dist/` can change between releases.
 
 ## Trace an indexed JSON value
 
 ```js
-import { buildSchema, validateSchema } from "ddlkit";
+import { buildSchema, validateSchema } from "sql-ddl-kit";
 
 const mysql = { dialect: "mysql", version: "26.10" };
 const sql = `CREATE TABLE editions (
@@ -37,7 +37,7 @@ Pass a `Target` to each parser call. Pin the version for reproducible results. O
 | `MysqlTarget` | `"mysql"` | `"9.7"`, `"26.7"`, `"26.10"` |
 | `PostgresTarget` | `"postgresql"` | `"18"`, `"19"` |
 
-In TypeScript, use `const pg = { dialect: "postgresql", version: "19" } satisfies PostgresTarget` with `import type { PostgresTarget } from "ddlkit"`. See `MysqlSettings` and `PostgresSettings` for dialect options.
+In TypeScript, use `const pg = { dialect: "postgresql", version: "19" } satisfies PostgresTarget` with `import type { PostgresTarget } from "sql-ddl-kit"`. See `MysqlSettings` and `PostgresSettings` for dialect options.
 
 The SQL lexer accepts optional nonnegative safe integers `maxInputLength` (UTF-16 code units including comments) and `maxTokens` (SQL tokens across the input). Both default to unlimited. These bounds do not cap memory or elapsed time.
 
@@ -92,7 +92,7 @@ Invalid SQL syntax or an exceeded lexer limit can throw `SqlSyntaxError`. Its `p
 `discoverPostgresCatalog(client)` runs `postgresCatalogSQL` using a supplied `PostgresCatalogClient`. Its async `query(sql)` must return a first row with a `manifest` field containing an object or JSON string. The caller owns the connection.
 
 ```js
-import { discoverPostgresCatalog, postgresTarget } from "ddlkit";
+import { discoverPostgresCatalog, postgresTarget } from "sql-ddl-kit";
 
 export async function capture(client) {
   const manifest = await discoverPostgresCatalog(client);

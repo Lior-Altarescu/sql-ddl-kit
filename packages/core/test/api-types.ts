@@ -23,7 +23,7 @@ import {
   type Schema,
   type Statement,
   type ValidationResult,
-} from "ddlkit";
+} from "sql-ddl-kit";
 
 const mysql = { dialect: "mysql", version: "26.10" } satisfies MysqlTarget;
 const pg = { dialect: "postgresql", version: "19" } satisfies PostgresTarget;

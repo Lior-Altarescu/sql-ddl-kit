@@ -1,33 +1,33 @@
-# DDLKit
+# SQL DDL Kit
 
-[![Production checks](https://github.com/Lior-Altarescu/ddlkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lior-Altarescu/ddlkit/actions/workflows/ci.yml)
+[![Production checks](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml)
 [![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Node 22+](https://img.shields.io/badge/node-%E2%89%A522-417E38.svg)](packages/core/package.json)
 
-**Trace a JSON field through a generated column to its index. Replay a migration. Check the result against a specific MySQL or PostgreSQL version.** DDLKit does all three from SQL text, without opening a database connection.
+**Trace a JSON field through a generated column to its index. Replay a migration. Check the result against a specific MySQL or PostgreSQL version.** SQL DDL Kit does all three from SQL text, without opening a database connection.
 
 [Quick start](#quick-start) · [API reference](packages/core/API.md) · [Dialect support](packages/core/README.md#tested-scope) · [Verification](packages/core/VERIFICATION.md) · [Limits](#where-the-model-stops)
 
 | Package | Runtime | Format | Runtime dependencies | Status |
 | --- | --- | --- | --- | --- |
-| [`ddlkit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | [0.1.0 preview](https://github.com/Lior-Altarescu/ddlkit/releases/tag/v0.1.0) |
+| [`sql-ddl-kit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | [0.1.0 preview](https://github.com/Lior-Altarescu/sql-ddl-kit/releases/tag/sql-ddl-kit-v0.1.0) |
 
 ## Quick start
 
-Install the verified [GitHub release](https://github.com/Lior-Altarescu/ddlkit/releases/tag/v0.1.0) in a Node.js 22+ project. npm registry publication is pending.
+Install the verified [GitHub release](https://github.com/Lior-Altarescu/sql-ddl-kit/releases/tag/sql-ddl-kit-v0.1.0) in a Node.js 22+ project. npm registry publication is pending.
 
 ```bash
-base=https://github.com/Lior-Altarescu/ddlkit/releases/download/v0.1.0
-curl -fsSLO "$base/ddlkit-0.1.0.tgz"
+base=https://github.com/Lior-Altarescu/sql-ddl-kit/releases/download/sql-ddl-kit-v0.1.0
+curl -fsSLO "$base/sql-ddl-kit-0.1.0.tgz"
 curl -fsSLO "$base/SHA256SUMS"
-sha256sum -c SHA256SUMS && npm install ./ddlkit-0.1.0.tgz
+sha256sum -c SHA256SUMS && npm install ./sql-ddl-kit-0.1.0.tgz
 ```
 
 For a source checkout, use Node 26 for the full development toolchain.
 
 ```bash
-git clone https://github.com/Lior-Altarescu/ddlkit.git
-cd ddlkit
+git clone https://github.com/Lior-Altarescu/sql-ddl-kit.git
+cd sql-ddl-kit
 npm ci
 npm run build
 ```
@@ -39,7 +39,7 @@ Save the following as `example.mjs` in the repository root and run `node example
 The index below mentions only `edition_code`. A change to the structure of `metadata` can still change every indexed value.
 
 ```js
-import { buildSchema, validateSchema } from "ddlkit";
+import { buildSchema, validateSchema } from "sql-ddl-kit";
 
 const mysql = { dialect: "mysql", version: "26.10" };
 const sql = `
@@ -82,7 +82,7 @@ Inspect the [full MySQL AST](packages/core/examples/editions.ast.json), [depende
 `parse` preserves the statements in execution order. `buildSchema` applies supported changes to an initially empty in-memory schema. Include the starting DDL before the migrations.
 
 ```js
-import { parse, generate, buildSchema } from "ddlkit";
+import { parse, generate, buildSchema } from "sql-ddl-kit";
 
 const pg = { dialect: "postgresql", version: "19" };
 const migration = `
@@ -105,7 +105,7 @@ console.log(buildSchema(regenerated, pg).indexes.length);
 // 1
 ```
 
-Generation renders the supplied statements in the selected dialect. Whitespace and comments can change. DDLKit does not execute the SQL, compare two schemas or invent a migration between them.
+Generation renders the supplied statements in the selected dialect. Whitespace and comments can change. SQL DDL Kit does not execute the SQL, compare two schemas or invent a migration between them.
 
 ## Choosing an API
 
@@ -147,7 +147,7 @@ Only discovery needs a connection. Load the manifest in a later offline process.
 
 ```js
 import { readFileSync } from "node:fs";
-import { postgresTarget, parse } from "ddlkit";
+import { postgresTarget, parse } from "sql-ddl-kit";
 
 const manifest = JSON.parse(readFileSync("postgres.catalog.json", "utf8"));
 const target = postgresTarget(manifest);
@@ -202,4 +202,4 @@ The full matrix needs Bash, Docker, curl, dpkg-deb and network access for images
 
 [Contributing](CONTRIBUTING.md) · [Security reports](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
-DDLKit is an early 0.x release. Pin your version and check the changelog before upgrading.
+SQL DDL Kit is an early 0.x release. Pin your version and check the changelog before upgrading.

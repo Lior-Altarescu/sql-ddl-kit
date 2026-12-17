@@ -5,7 +5,7 @@ about: Report a mismatch with a database or a public API
 For security issues, use the private reporting link in SECURITY.md.
 
 ### Environment
-DDLKit version or commit, Node version, database version, SQL mode and relevant extensions
+SQL DDL Kit version or commit, Node version, database version, SQL mode and relevant extensions
 
 ### Minimal reproduction
 Include synthetic SQL and the public API call. Remove secrets and private catalog details.

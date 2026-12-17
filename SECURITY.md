@@ -2,7 +2,7 @@
 
 During preview, security fixes target the latest 0.x release and the current main branch.
 
-Use [GitHub private vulnerability reporting](https://github.com/Lior-Altarescu/ddlkit/security/advisories/new) to report a suspected vulnerability. Keep exploit details out of public issues and pull requests.
+Use [GitHub private vulnerability reporting](https://github.com/Lior-Altarescu/sql-ddl-kit/security/advisories/new) to report a suspected vulnerability. Keep exploit details out of public issues and pull requests.
 
 Include the affected commit, Node version, dialect and target version. Provide the smallest synthetic input that reproduces the issue, the observed impact and any resource limits in effect. Remove credentials, private schema names and real data.
 

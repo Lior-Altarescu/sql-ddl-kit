@@ -1,4 +1,4 @@
-# Contributing to DDLKit
+# Contributing to SQL DDL Kit
 
 Start with a minimal SQL example and the target database version. For a behavior change, describe the result a developer would see through a public API. For security issues, use [private reporting](SECURITY.md).
 

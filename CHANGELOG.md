@@ -4,6 +4,8 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 ## 0.1.0 — 2026-12-17
 
+The npm package is named `sql-ddl-kit`. The earlier GitHub-only preview used the name `ddlkit`. Change your import specifier to `sql-ddl-kit`. The runtime API is unchanged.
+
 ### Added
 
 - MySQL and PostgreSQL DDL parsing, structured expressions, JSON paths and SQL generation.

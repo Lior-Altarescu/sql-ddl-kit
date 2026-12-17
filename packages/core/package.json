@@ -1,5 +1,5 @@
 {
-  "name": "ddlkit",
+  "name": "sql-ddl-kit",
   "version": "0.1.0",
   "private": false,
   "description": "Parse, generate and validate MySQL and PostgreSQL schema DDL and migrations offline.",
@@ -67,13 +67,13 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Lior-Altarescu/ddlkit.git",
+    "url": "git+https://github.com/Lior-Altarescu/sql-ddl-kit.git",
     "directory": "packages/core"
   },
   "license": "MIT",
-  "homepage": "https://github.com/Lior-Altarescu/ddlkit#readme",
+  "homepage": "https://github.com/Lior-Altarescu/sql-ddl-kit#readme",
   "bugs": {
-    "url": "https://github.com/Lior-Altarescu/ddlkit/issues"
+    "url": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues"
   },
   "publishConfig": {
     "access": "public",

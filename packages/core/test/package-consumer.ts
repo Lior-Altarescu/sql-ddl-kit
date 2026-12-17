@@ -4,7 +4,7 @@ import {
   validateSchema,
   type Statement,
   type Target,
-} from "ddlkit";
+} from "sql-ddl-kit";
 
 const cases: [Target, string][] = [
   [

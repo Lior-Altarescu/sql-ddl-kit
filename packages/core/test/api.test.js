@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import * as api from "ddlkit";
+import * as api from "sql-ddl-kit";
 
 const mysql = { dialect: "mysql", version: "26.10" };
 const pg = { dialect: "postgresql", version: "19" };
