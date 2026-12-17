@@ -13,6 +13,15 @@
 
 [Quick start](#quick-start) · [JSON Schema](#json-schema-generator) · [Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance)
 
+## Choose a package
+
+| Task | Install |
+|---|---|
+| Parse DDL, replay migrations or trace dependencies | [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) |
+| Generate JSON Schema for database rows, inserts or updates | [sql-ddl-kit-json-schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) |
+
+The generator includes the parser as a dependency. If you already use `buildSchema`, pass the model to `fromSchema` to avoid parsing twice. See the [validation example](packages/json-schema/README.md#validate-an-insert-with-ajv) for a complete request check.
+
 ## Quick start
 
 Install in a Node.js 22+ project. The package ships ESM and TypeScript declarations.

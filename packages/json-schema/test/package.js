@@ -34,7 +34,7 @@ try {
   const dir = join(cwd, "node_modules", pack.name);
   const readme = readFileSync(join(dir, "README.md"), "utf8");
   const samples = [
-    ...readme.matchAll(/```js\n([^]*?)```\s*```json\n([^]*?)```/g),
+    ...readme.matchAll(/```js\n((?:(?!```)[^])*?)```\s*```json\n([^]*?)```/g),
   ];
   assert.equal(samples.length, 2);
   for (const [, js, out] of samples)

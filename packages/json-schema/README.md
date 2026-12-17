@@ -48,6 +48,22 @@ console.log(JSON.stringify(result.schemas.editions));
 
 The boolean schema `true` accepts every JSON value, including JSON null. The key must exist. Map JSON null to the JSON literal in the database driver if the SQL column forbids SQL NULL. Accessing `$.path` does not require the stored document to contain that property.
 
+## Validate an insert with Ajv
+
+Install the optional validator with `npm install ajv@8`. Append this code to the MySQL example above. Compile once at startup and reuse the validator for each request.
+
+```js
+import Ajv2020 from "ajv/dist/2020.js";
+
+const validate = new Ajv2020().compile(result.schemas.editions);
+console.log(validate({ metadata: { path: "/reports/q1" } })); // true
+console.log(validate({})); // false — metadata is required
+console.log(validate({ metadata: {}, edition_code: "manual" })); // false — generated column
+console.log(validate.errors?.[0]?.keyword); // additionalProperties
+```
+
+An empty metadata object also passes. If your API requires a string at `metadata.path`, add that rule to the metadata schema before compiling. The database still enforces unique indexes and foreign keys.
+
 ## PostgreSQL migrations
 
 Reuse an existing sql-ddl-kit model by calling `fromSchema` with the same dialect, version and catalog settings. This example applies a migration before generating a schema.
