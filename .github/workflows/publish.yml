@@ -41,6 +41,7 @@ jobs:
           JS
       - run: npm ci
       - run: npm run release:check
+      - run: node scripts/check-docs.mjs
       - run: bash scripts/install-gitleaks.sh
       - run: npm run security:check
       - name: Publish the scanned tarball

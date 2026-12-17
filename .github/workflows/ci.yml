@@ -51,6 +51,12 @@ jobs:
       - if: matrix.node == 26
         run: npm run release:check
       - if: matrix.node == 26
+        name: Check documentation examples, API and links
+        run: npm run test:docs
+      - if: matrix.node == 26
+        name: Verify parser comparison
+        run: bash scripts/comparison/run.sh
+      - if: matrix.node == 26
         name: Audit dependencies and scan the npm archive
         run: |
           bash scripts/install-gitleaks.sh

@@ -87,6 +87,7 @@ Invalid SQL syntax or an exceeded lexer limit can throw `SqlSyntaxError`. Its `p
 - `getFunctions(target, name?)` lists registered function signatures, optionally filtered by name.
 - `getCollations(target)` returns `MysqlCollation[]` or `PostgresCollation[]`. Discovered PostgreSQL entries can include schema, visibility and determinism.
 - `getExtensionTypes(pg)` returns `RegisteredExtensionType[]` for the PostgreSQL target.
+- `postgresTarget(manifest)` validates a decoded catalog and builds an offline PostgreSQL target.
 - `checkDomainValue(domain, value)` checks a scalar or null against supported domain constraints. Inspect `violations` and `unresolved` when `valid` is false or null.
 
 `discoverPostgresCatalog(client)` runs `postgresCatalogSQL` using a supplied `PostgresCatalogClient`. Its async `query(sql)` must return a first row with a `manifest` field containing an object or JSON string. The caller owns the connection.

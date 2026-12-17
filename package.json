@@ -7,6 +7,7 @@
   "scripts": {
     "build": "npm run build --workspace=sql-ddl-kit",
     "test": "npm run test --workspace=sql-ddl-kit",
+    "test:docs": "npm run build && node scripts/check-docs.mjs",
     "test:servers": "npm run test:servers --workspace=sql-ddl-kit",
     "bench": "npm run bench --workspace=sql-ddl-kit",
     "test:real": "npm run test:real --workspace=sql-ddl-kit",

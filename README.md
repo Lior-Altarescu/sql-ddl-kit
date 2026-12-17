@@ -1,45 +1,37 @@
+![SQL DDL Kit — MySQL, PostgreSQL and TypeScript](docs/assets/banner.svg)
+
+[![npm version](https://img.shields.io/npm/v/sql-ddl-kit?color=087e70)](https://www.npmjs.com/package/sql-ddl-kit)
+[![Production checks](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml)
+[![Node.js](https://img.shields.io/node/v/sql-ddl-kit)](packages/core/package.json)
+[![Package size](https://img.shields.io/npm/unpacked-size/sql-ddl-kit)](packages/core/PERFORMANCE.md)
+[![Runtime dependencies](https://img.shields.io/badge/runtime_deps-0-087e70)](packages/core/package.json)
+[![MIT license](https://img.shields.io/npm/l/sql-ddl-kit)](LICENSE)
+
 # SQL DDL Kit
 
-[![Production checks](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml)
-[![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-[![Node 22+](https://img.shields.io/badge/node-%E2%89%A522-417E38.svg)](packages/core/package.json)
+**Which index depends on a JSON key?** SQL DDL Kit parses MySQL and PostgreSQL table definitions, replays migrations in memory and traces dependencies through generated expressions. It runs offline with zero runtime dependencies.
 
-**Trace a JSON field through a generated column to its index. Replay a migration. Check the result against a specific MySQL or PostgreSQL version.** SQL DDL Kit does all three from SQL text, without opening a database connection.
-
-[Quick start](#quick-start) · [API reference](packages/core/API.md) · [Dialect support](packages/core/README.md#tested-scope) · [Verification](packages/core/VERIFICATION.md) · [Limits](#where-the-model-stops)
-
-| Package | Runtime | Format | Runtime dependencies | Status |
-| --- | --- | --- | --- | --- |
-| [`sql-ddl-kit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | [0.1.0 preview](https://github.com/Lior-Altarescu/sql-ddl-kit/releases/tag/sql-ddl-kit-v0.1.0) |
+[Quick start](#quick-start) · [Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance)
 
 ## Quick start
 
-Install the ESM package from [npm](https://www.npmjs.com/package/sql-ddl-kit) in a Node.js 22+ project.
+Install in a Node.js 22+ project. The package ships ESM and TypeScript declarations.
 
-```bash
+```sh
 npm install sql-ddl-kit
 ```
 
-For a source checkout, use Node 26 for the full development toolchain.
+### Trace a JSON key to its index
 
-```bash
-git clone https://github.com/Lior-Altarescu/sql-ddl-kit.git
-cd sql-ddl-kit
-npm ci
-npm run build
-```
+A migration will rename the JSON key `path` to `uri`. The index definition only mentions `edition_code`. Which expression needs to change so the index still holds the intended hash?
 
-Save the following as `example.mjs` in the repository root and run `node example.mjs`.
-
-### Which index depends on a JSON key?
-
-The index below mentions only `edition_code`. A change to the structure of `metadata` can still change every indexed value.
+Save this as `trace.mjs` and run `node trace.mjs`.
 
 ```js
-import { buildSchema, validateSchema } from "sql-ddl-kit";
+import { buildSchema } from "sql-ddl-kit";
 
 const mysql = { dialect: "mysql", version: "26.10" };
-const sql = `
+const schema = buildSchema(`
   CREATE TABLE editions (
     id INT AUTO_INCREMENT PRIMARY KEY,
     metadata JSON NOT NULL,
@@ -48,155 +40,148 @@ const sql = `
     ) VIRTUAL,
     INDEX idx_edition_code (edition_code)
   );
-`;
+`, mysql);
 
-const report = validateSchema(sql, mysql);
-if (report.valid !== true) throw new Error(JSON.stringify(report.diagnostics));
+const graph = schema.dependencyGraph;
+const source = graph.column("editions", "metadata");
+if (!source) throw new Error("Missing editions.metadata");
 
-const { dependencyGraph: graph } = buildSchema(sql, mysql);
-const column = graph.column("editions", "metadata");
-if (!column) throw new Error("Missing editions.metadata");
+const impact = graph.dependentsOf(source.id).map(({ kind, name }) => ({ kind, name }));
+console.log(JSON.stringify(impact));
+```
 
-console.log(graph.dependentsOf(column.id).map(node => node.name));
-// [ '$.path', 'LOWER', 'SHA2', 'edition_code', 'idx_edition_code' ]
+```json
+[
+  { "kind": "JsonPath", "name": "$.path" },
+  { "kind": "Call", "name": "LOWER" },
+  { "kind": "Call", "name": "SHA2" },
+  { "kind": "Column", "name": "edition_code" },
+  { "kind": "Index", "name": "idx_edition_code" }
+]
 ```
 
 ```mermaid
 flowchart LR
-  A["editions.metadata · JSON"] --> B["$.path"]
-  B --> C["LOWER()"]
-  C --> D["SHA2(…, 256)"]
-  D --> E["edition_code · CHAR(64)"]
-  E --> F["idx_edition_code"]
+  source["metadata"] --> path["$.path"] --> lower["LOWER"] --> hash["SHA2"] --> col["edition_code"] --> idx["idx_edition_code"]
 ```
 
-Edges run from a dependency to its consumer. Use `dependentsOf` to trace the impact of changing a source and `dependenciesOf` to walk back from a consumer. Both traverse indirect links. Node IDs are local to one graph.
+Update the extraction inside `edition_code` and verify the indexed values after backfilling the JSON editions. The graph identifies structural dependencies. It cannot tell you which rows have a missing key.
 
-Inspect the [full MySQL AST](packages/core/examples/editions.ast.json), [dependency graph](packages/core/examples/editions.dependencies.json) or [PostgreSQL equivalent](packages/core/examples/editions.postgresql.ast.json).
+[Inspect the full AST](packages/core/examples/editions.ast.json) · [See the graph data](packages/core/examples/editions.dependencies.json) · [Trace dependencies in both directions](docs/dependency-graph.md)
 
-### What does the schema look like after a migration?
+## What survives a PostgreSQL migration?
 
-`parse` preserves the statements in execution order. `buildSchema` applies supported changes to an initially empty in-memory schema. Include the starting DDL before the migrations.
+Replay the starting schema and changes together. The AST preserves the steps. The resulting schema shows the final names and indexes.
 
 ```js
-import { parse, generate, buildSchema } from "sql-ddl-kit";
+import { buildSchema, parse } from "sql-ddl-kit";
 
 const pg = { dialect: "postgresql", version: "19" };
-const migration = `
+const sql = `
   CREATE TABLE events (id bigint PRIMARY KEY, payload jsonb NOT NULL);
   ALTER TABLE events ADD COLUMN kind text
     GENERATED ALWAYS AS (payload ->> 'kind') STORED;
   CREATE INDEX events_kind_idx ON events (kind);
 `;
 
-const statements = parse(migration, pg);
-console.log(statements.map(s => s.kind));
-// [ 'CreateTable', 'AlterTable', 'CreateIndex' ]
-
-const schema = buildSchema(migration, pg);
-console.log(schema.getTable("events").columns.map(c => c.name));
-// [ 'id', 'payload', 'kind' ]
-
-const regenerated = generate(statements, pg);
-console.log(buildSchema(regenerated, pg).indexes.length);
-// 1
+const schema = buildSchema(sql, pg);
+console.log(JSON.stringify({
+  steps: parse(sql, pg).map(s => s.kind),
+  columns: schema.getTable("events").columns.map(c => c.name),
+  indexes: schema.indexes.map(i => i.name.join("."))
+}));
 ```
 
-Generation renders the supplied statements in the selected dialect. Whitespace and comments can change. SQL DDL Kit does not execute the SQL, compare two schemas or invent a migration between them.
-
-## Choosing an API
-
-| Question | Entry point | Result |
-| --- | --- | --- |
-| Where did this token or statement come from? | `tokenize`, `parse` | Tokens or discriminated AST nodes with source spans |
-| What does an expression reference? | `parseExpression`, `parseJsonPath`, `resolveJsonPath` | Expression trees, path segments and dynamic path information |
-| Which objects survive replay? | `buildSchema` | Tables, indexes, relationships and a traversable dependency graph |
-| Can the target accept this expression? | `inferExpression`, `validateSchema` | Inferred types, conversion risks and diagnostics |
-| Which capabilities are known? | `getFunctions`, `getCollations`, `getExtensionTypes` | Target-specific registry entries |
-| How do I render the AST? | `generate` | SQL for the selected dialect |
-
-### Keep uncertainty visible
-
-Use a three-way check when gating a migration. A missing parameter type or an unknown extension can leave the analyzer without enough information to decide.
-
-| `valid` | Interpretation | Suggested handling |
-| --- | --- | --- |
-| `true` | No errors or warnings found | Continue to database verification |
-| `false` | At least one error found | Report diagnostics and stop |
-| `null` | Warnings remain without a confirmed error | Supply missing context or request review |
-
-`complete` describes the absence of warnings. A result with a confirmed error can still be complete. Syntax errors from `parse` throw `SqlSyntaxError` with an offset, line and column. See the [API contract](packages/core/API.md) for result types and limits.
-
-## Dialects and extensions
-
-| Target | Tested versions | Examples of dialect-specific behavior |
-| --- | --- | --- |
-| MySQL | 9.7, 26.7, 26.10 | SQL modes, signedness, character sets, generated columns and implicit foreign key indexes |
-| PostgreSQL | 18, 19 | Search paths, domains, casts, operator resolution, JSONB and extension types |
-
-Pin the version in CI. For PostgreSQL installations with custom types, capture the catalog with the application role and search path. With libpq connection settings configured and `psql` installed, run this from the repository root.
-
-```bash
-node packages/core/bin/pg-catalog.js > postgres.catalog.json
+```json
+{
+  "steps": ["CreateTable", "AlterTable", "CreateIndex"],
+  "columns": ["id", "payload", "kind"],
+  "indexes": ["events_kind_idx"]
+}
 ```
 
-Only discovery needs a connection. Load the manifest in a later offline process.
+Pass the parsed statements to `generate` to render SQL in the same dialect. Whitespace and comments can change. [Replay migrations](docs/migrations.md) or [inspect the schema model](docs/schema-builder.md).
 
-```js
-import { readFileSync } from "node:fs";
-import { postgresTarget, parse } from "sql-ddl-kit";
+## How the engine works
 
-const manifest = JSON.parse(readFileSync("postgres.catalog.json", "utf8"));
-const target = postgresTarget(manifest);
-// Assumes pgvector is installed and visible to the discovery role.
-const statements = parse("CREATE TABLE items (embedding vector(384))", target);
-console.log(statements[0].kind);
-// CreateTable
+```mermaid
+flowchart TD
+  sql["SQL + versioned target"] --> tokens["Lexer and dialect parser"]
+  tokens --> ast["Statement and expression AST"]
+  ast --> gen["generate · SQL text"]
+  ast --> replay["Schema replay"]
+  replay --> model["Tables, indexes and constraints"]
+  model --> deps["Dependency graph"]
+  model --> validation["Semantic validation"]
+  registry["Built-in registries + optional PostgreSQL manifest"] --> infer["Expression type inference"]
+  infer --> validation
+  validation --> report["Types, conversion risks and diagnostics"]
 ```
 
-The manifest can expose private object names and constraint literals. Keep it out of source control and refresh it when extensions, visibility or settings change. Discovery supplies catalog metadata. Some extension behavior still requires dedicated rules. See [catalog discovery](packages/core/README.md#export-a-postgresql-catalog-for-offline-use).
+| Developer question | Start with | Guide |
+| --- | --- | --- |
+| Where in the source did this expression occur? | `parse`, `tokenize` | [Source spans](docs/parsing.md) |
+| Is this JSON path fixed or bound at runtime? | `parseExpression`, `resolveJsonPath` | [JSON paths](docs/json-paths.md) |
+| Can the destination column hold this expression? | `inferExpression` | [Type inference](docs/type-inference.md) |
+| Which columns depend on a value? | `buildSchema` | [Dependency graph](docs/dependency-graph.md) |
+| Does this target allow a generated expression? | `validateSchema` | [Diagnostics](docs/validation.md) |
 
-## Evidence and performance
+**Validation has three outcomes.** `true` means no errors or warnings were found. `false` means a confirmed error. `null` means unresolved warnings remain. Require `valid === true` for a clean static check and verify deployment SQL on the target server.
 
-The [verification report](packages/core/VERIFICATION.md) records the server versions and test scope. Twelve Docker suites cover 54 suite and server combinations. They include checks against Quartz, Mattermost, Temporal and Zabbix, plus pgvector and PostGIS. For Zabbix, the tests execute original and regenerated DDL in separate namespaces and compare database metadata across 203 tables, 1,570 columns, 312 explicit indexes and 272 foreign keys per target.
+## Dialect coverage
 
-The following [local benchmark](packages/core/PERFORMANCE.md) used 5,000 synthetic tables and 15,000 statements per dialect on Node 26.3.1 under WSL. Times are medians of three runs. Replay and validation each start from SQL and already include parsing.
+| Target | Tested versions | Examples |
+| --- | --- | --- |
+| [MySQL](docs/mysql.md) | 9.7, 26.7, 26.10 | SQL modes, character sets, signedness, generated columns, implicit foreign key indexes |
+| [PostgreSQL](docs/postgresql.md) | 18, 19 | JSONB, arrays, search paths, domains, operators and casts |
 
-| Dialect | Parse | Replay | Validate | Process peak RSS |
+Pin a target version when reviewing migrations. For custom PostgreSQL types, [capture a catalog manifest](docs/extensions.md) using the application's role and search path. Discovery needs a connection. Analysis can use the exported JSON offline. Treat the manifest as sensitive.
+
+### Choosing a parser
+
+Both SQL DDL Kit and `node-sql-parser` parsed the MySQL example above. Choose SQL DDL Kit when you need to follow the dependency into an index or replay a migration. For general queries, consider `node-sql-parser` or `pgsql-ast-parser`. For Draft 7 output, see `sql-ddl-to-json-schema`.
+
+[Compare the four libraries on the same SQL](docs/comparison.md) · [Check detailed dialect rules](docs/dialect-reference.md)
+
+## Verification
+
+The [Docker matrix](packages/core/VERIFICATION.md) covers 54 combinations of suite and server version. Tests execute SQL on disposable databases and compare acceptance, generated values and catalog metadata. The fixtures include Quartz, Mattermost, Temporal, Zabbix, pgvector and PostGIS.
+
+For Zabbix 7.0.9, the suite executes original and regenerated DDL in separate namespaces and compares **203 tables, 1,570 columns, 312 explicit indexes and 272 foreign keys** per target. Seed data and routines are excluded.
+
+## Performance
+
+Local measurements on Node 26.3.1 under WSL with an Intel Core i7-12700H. Each input has 5,000 synthetic tables and 15,000 statements. Times are medians of three runs.
+
+| Dialect | Parse | Replay | Validate | Peak RSS |
 | --- | ---: | ---: | ---: | ---: |
 | MySQL | 343 ms | 510 ms | 578 ms | 387 MiB |
 | PostgreSQL | 414 ms | 476 ms | 777 ms | 384 MiB |
 
-Peak RSS includes the runtime, catalogs, retained input AST and previous stages. Size workloads for your deployment using the [benchmark method](packages/core/PERFORMANCE.md) and [endurance report](packages/core/ENDURANCE.md).
-
-## Working in the monorepo
-
-The root manages npm workspaces, tooling and [CI](.github/workflows/ci.yml). The only implemented workspace is [packages/core](packages/core). Its [source](packages/core/src), [tests](packages/core/test), [CLI](packages/core/bin) and [examples](packages/core/examples) live together. Consumers import from the package root. Internal file paths may change.
-
-Run these commands from the repository root after `npm ci`.
-
-| Command | What it checks |
-| --- | --- |
-| `npm test` | Build and run unit, regression and consumer tests |
-| `npm run release:check` | Coverage thresholds, [API compatibility](packages/core/COMPATIBILITY.md) and an isolated install of the packed module |
-| `npm run test:matrix -- paths large` | Run the JSON path and Zabbix suites across the supported database versions |
-| `npm run test:matrix` | All Docker suites, with disposable network-isolated databases |
-| `npm run test:performance` | Fixed-workload CPU and memory budgets with confirmation on a fresh process |
-| `npm run test:endurance` | Repeated valid and malformed requests with retained-memory checks |
-| `npm run test:production` | Release, performance, endurance and database checks in sequence |
-| `npm run pack:core` | Build and scan a local tarball with [Gitleaks](CONTRIBUTING.md#local-secret-protection) without publishing |
-
-The full matrix needs Bash, Docker, curl, dpkg-deb and network access for images and checksum-verified fixtures. For a parser change, add a minimal failing input, assert the resulting structure or positioned diagnostic, then check the relevant dialect against a real server.
+Replay and validation each include parsing. Peak RSS includes Node, the retained input AST and earlier stages. [Reproduce the benchmark](docs/performance.md) · [Read the memory tests](packages/core/ENDURANCE.md)
 
 ## Where the model stops
 
-- Scope is table DDL and supported migrations. General query parsing, stored programs, triggers, grants and cross-dialect translation are outside the current contract.
-- The analyzer can accept invalid SQL or reject valid SQL. Server settings, privileges, extension code and existing row values can change execution outcomes.
-- For untrusted input, set `maxInputLength` and `maxTokens`. Both default to unlimited. Apply a separate limit to standalone JSON paths and use process isolation for hard CPU and memory budgets.
-- Code coverage measures executed library paths. Consult the [detailed limitations](packages/core/README.md#limits) before using a result as a deployment gate.
+- Table DDL and supported migrations are the focus. General queries, stored programs, triggers, grants, schema comparison and automatic migration generation are outside the current contract.
+- SQL generation preserves supported statements within one dialect. Permissions, data values and extension implementation details can change server behavior.
+- For untrusted input, set `maxInputLength` and `maxTokens`. Both default to unlimited. Bound standalone JSON paths separately and use process isolation for hard resource limits.
 
-## Project policies
+## Development
 
-[Contributing](CONTRIBUTING.md) · [Security reports](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+Use Node 26 for the full toolchain. Run commands from the repository root.
 
-SQL DDL Kit is an early 0.x release. Pin your version and check the changelog before upgrading.
+```sh
+git clone https://github.com/Lior-Altarescu/sql-ddl-kit.git
+cd sql-ddl-kit
+npm ci
+npm test
+npm run test:docs
+```
+
+The [core workspace](packages/core) contains the parser, CLI and database fixtures. See [contributing](CONTRIBUTING.md) for local secret protection and [verification](packages/core/VERIFICATION.md) for Docker prerequisites.
+
+## Roadmap
+
+Priorities for the 0.x series include expanding differential tests, improving expression inference and exploring JSON Schema generation as a separate package. These are proposed directions. Track shipped behavior in the [changelog](CHANGELOG.md).
+
+[Report a vulnerability privately](SECURITY.md) · [Compatibility policy](packages/core/COMPATIBILITY.md) · [MIT license](LICENSE)

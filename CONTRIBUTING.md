@@ -47,3 +47,23 @@ and scans staged changes with redaction. Review staged changes with
 Run `npm run security:check` for the dependency audit, isolated hook tests and
 a scan of the built npm tarball. Both this check and `npm run pack:core`
 need Gitleaks and Bash. The hook test also uses OpenSSL to create fake data.
+
+## Documentation checks
+
+Run `npm run test:docs` with Node 26 from the workspace root. The check runs
+each `js` or `javascript` fence in a separate ESM process from that directory.
+Use self-contained snippets and import `sql-ddl-kit` by name. Put example
+output in a `json` or `text` fence directly after its example. Print JSON with
+`console.log(JSON.stringify(value))`. Comparisons ignore JSON formatting and
+object key order. Use `text` for non-executable fragments.
+
+The check compares the API reference with runtime exports and validates
+local paths, Markdown section links, image descriptions and code fences.
+The npm README needs absolute HTTPS links for other pages and images in
+place of Mermaid diagrams. Links to this project's GitHub `main` files
+resolve against the checkout. Both READMEs need a verified output example.
+
+CI runs offline checks. To also request external links in a trusted checkout,
+run `npm run test:docs -- --external`. Rate limits and private resources may
+need manual verification. Preview both READMEs before release because markup
+checks cannot guarantee identical rendering.

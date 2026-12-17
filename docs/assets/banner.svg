@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-labelledby="title desc">
+<title id="title">SQL DDL Kit</title>
+<desc id="desc">MySQL and PostgreSQL. A stack of three schema layers connected by paths.</desc>
+<defs>
+ <radialGradient id="a" cx="80%" cy="50%" r="66%"><stop stop-color="#143657"/><stop offset=".7" stop-color="#0c1b32"/><stop offset="1" stop-color="#0b1629"/></radialGradient>
+ <pattern id="grid" width="68" height="34" patternUnits="userSpaceOnUse"><path d="M0 0 68 34 M0 34 68 0" stroke="#91aaff" stroke-opacity=".17" stroke-width=".7"/><circle cx="34" cy="17" r="1.2" fill="#83a7e2" opacity=".4"/></pattern>
+ <linearGradient id="fade"><stop stop-color="white" stop-opacity="0"/><stop offset=".62" stop-color="white"/></linearGradient>
+ <mask id="m"><rect x="460" width="740" height="320" fill="url(#fade)"/></mask>
+ <g id="layer" stroke-linejoin="round">
+  <path d="M-138 0V11L0 80 138 11V0" fill="#112242" stroke="currentColor" stroke-width="1.8"/>
+  <path d="M0 69V80" stroke="currentColor" stroke-width="2"/>
+  <path d="M-138 0 0-69 138 0 0 69Z" fill="#102344" stroke="currentColor" stroke-width="2.4"/>
+  <path d="M-138 0 0-69 138 0 0 69Z" fill="currentColor" opacity=".13"/>
+  <path d="M-104 0 0-52 104 0 0 52Z M-52-26 52 26 M-52 26 52-26" fill="none" stroke="currentColor" opacity=".5"/>
+ </g>
+</defs>
+<rect width="1200" height="320" rx="22" fill="url(#a)"/>
+<rect x="460" width="740" height="320" fill="url(#grid)" mask="url(#m)" rx="22"/>
+<g transform="translate(66 86) scale(1.02)"><g fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round">
+ <path d="M10 62 48 83 86 62" stroke="#7286ff"/>
+ <path d="M10 44 48 65 86 44" stroke="#3ebed1"/>
+ <path d="M10 26 48 5 86 26 48 47Z" stroke="#58e8bf"/>
+ <path d="M48 26H86" stroke="#58e8bf"/>
+</g></g>
+<text font-family="Arial,Helvetica,DejaVu Sans,sans-serif" font-weight="700" font-size="79" letter-spacing="-4" x="191" y="158" fill="#f6f9ff">SQL DDL Kit</text>
+<g font-family="DejaVu Sans Mono,monospace" font-size="21" letter-spacing="1.5" fill="#b5cbe6">
+ <text x="69" y="228">MySQL</text><circle cx="168" cy="220" r="3.5" fill="#58e8bf"/>
+ <text x="196" y="228">PostgreSQL</text><circle cx="365" cy="220" r="3.5" fill="#58e8bf"/>
+ <text x="394" y="228">TypeScript</text>
+</g>
+<g transform="translate(920 157)"><g transform="translate(0 60)" color="#8a97ff"><use href="#layer"/></g>
+<g transform="translate(0 0)" color="#50c2ed"><use href="#layer"/></g>
+<g transform="translate(0 -60)" color="#60efc2"><use href="#layer"/></g>
+<g fill="none" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+<path d="M-278 56-206 20H-178L-138 0 M138 0 187 24.5V50L234 74" stroke="#50c2ed"/>
+<path d="M-238 110-138 60 M138 60 172 77 172 99 203 114" stroke="#8a97ff"/>
+<path d="M-275-95-205-60H-138L-68-25 0-59 68-25 138-60 190-86 226-86 M0-59-46-82M0-59 46-82" stroke="#60efc2"/>
+</g>
+<circle cx="-238" cy="110" r="12" fill="#8a97ff" opacity=".14"/><circle cx="-238" cy="110" r="5.5" fill="#0c1b32" stroke="#8a97ff" stroke-width="3"/>
+<circle cx="203" cy="114" r="12" fill="#8a97ff" opacity=".14"/><circle cx="203" cy="114" r="5.5" fill="#0c1b32" stroke="#8a97ff" stroke-width="3"/>
+<circle cx="-278" cy="56" r="12" fill="#50c2ed" opacity=".14"/><circle cx="-278" cy="56" r="5.5" fill="#0c1b32" stroke="#50c2ed" stroke-width="3"/>
+<circle cx="234" cy="74" r="12" fill="#50c2ed" opacity=".14"/><circle cx="234" cy="74" r="5.5" fill="#0c1b32" stroke="#50c2ed" stroke-width="3"/>
+<circle cx="-206" cy="20" r="12" fill="#50c2ed" opacity=".14"/><circle cx="-206" cy="20" r="5.5" fill="#0c1b32" stroke="#50c2ed" stroke-width="3"/>
+<circle cx="-275" cy="-95" r="12" fill="#60efc2" opacity=".14"/><circle cx="-275" cy="-95" r="5.5" fill="#0c1b32" stroke="#60efc2" stroke-width="3"/>
+<circle cx="226" cy="-86" r="12" fill="#60efc2" opacity=".14"/><circle cx="226" cy="-86" r="5.5" fill="#0c1b32" stroke="#60efc2" stroke-width="3"/>
+<circle cx="-68" cy="-25" r="12" fill="#60efc2" opacity=".14"/><circle cx="-68" cy="-25" r="5.5" fill="#0c1b32" stroke="#60efc2" stroke-width="3"/>
+<circle cx="68" cy="-25" r="12" fill="#60efc2" opacity=".14"/><circle cx="68" cy="-25" r="5.5" fill="#0c1b32" stroke="#60efc2" stroke-width="3"/>
+<circle cx="0" cy="-59" r="12" fill="#60efc2" opacity=".14"/><circle cx="0" cy="-59" r="5.5" fill="#0c1b32" stroke="#60efc2" stroke-width="3"/>
+<circle cx="-46" cy="-82" r="12" fill="#60efc2" opacity=".14"/><circle cx="-46" cy="-82" r="5.5" fill="#0c1b32" stroke="#60efc2" stroke-width="3"/>
+<circle cx="46" cy="-82" r="12" fill="#60efc2" opacity=".14"/><circle cx="46" cy="-82" r="5.5" fill="#0c1b32" stroke="#60efc2" stroke-width="3"/>
+</g></svg>
