@@ -13,9 +13,17 @@ SQL DDL Kit is a 0.x preview. Repository visibility and npm publication are inde
 
 The [trusted publisher workflow](.github/workflows/publish.yml) uses GitHub OIDC. It is manual, limited to public main on the canonical repository, and refuses to publish a private package or mismatched version. No publishing token is stored.
 
-In npm package settings, select GitHub Actions and authorize owner `Lior-Altarescu`, repository `sql-ddl-kit`, workflow `publish.yml`, with no environment. Follow the [npm instructions](https://docs.npmjs.com/trusted-publishers/) for the current activation window. If package settings are unavailable before the first release, the initial approved public publication must be bootstrapped by the account owner. Never publish a placeholder to reserve the name.
+The GitHub environment `npm-production` permits only the `main` branch, requires owner review and disables administrator bypass. The sole maintainer may approve their own dispatch. Keep this environment free of secrets.
 
-After authorization, a maintainer can dispatch the workflow with the approved version. Verify the registry integrity and provenance before tagging the release. Tags and GitHub releases are separate manual steps.
+Register the publisher from a signed-in maintainer account if it is missing. Use the exact environment and filename below.
+
+```sh
+npm trust github sql-ddl-kit --repo=Lior-Altarescu/sql-ddl-kit --file=publish.yml --env=npm-production --allow-publish
+```
+
+[The first successful trusted publish must occur within two days](https://docs.npmjs.com/trusted-publishers/). If the configuration expires, remove only that expired entry and register it again before the next approved release.
+
+After push CI succeeds, manually dispatch `publish.yml` on main with the approved version. Review the commit and workflow before approving the environment deployment. The workflow verifies the version, branch head and push CI result before rebuilding and scanning. Verify registry integrity and provenance before tagging the release. Tags and GitHub releases are separate manual steps.
 
 ## Cost controls
 

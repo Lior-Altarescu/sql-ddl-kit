@@ -17,9 +17,11 @@ concurrency:
 jobs:
   publish:
     if: github.repository == 'Lior-Altarescu/sql-ddl-kit' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    environment: npm-production
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       id-token: write
     steps:
@@ -39,7 +41,15 @@ jobs:
           if (pkg.private !== false || pkg.name !== 'sql-ddl-kit' || pkg.version !== process.env.APPROVED_VERSION)
             throw new Error('Expected an explicitly unlocked sql-ddl-kit package at the approved version');
           JS
-      - run: npm ci
+      - name: Require successful production checks on the current main commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
+          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&head_sha=$GITHUB_SHA&event=push&per_page=1" --jq '.workflow_runs[0].conclusion')
+          test "$result" = success
+      - run: npm ci --ignore-scripts
       - run: npm run release:check
       - run: node scripts/check-docs.mjs
       - run: bash scripts/install-gitleaks.sh
@@ -47,4 +57,4 @@ jobs:
       - name: Publish the scanned tarball
         env:
           APPROVED_VERSION: ${{ inputs.version }}
-        run: npm publish "./sql-ddl-kit-$APPROVED_VERSION.tgz" --ignore-scripts --access public --provenance
+        run: npm publish --registry=https://registry.npmjs.org/ "./sql-ddl-kit-$APPROVED_VERSION.tgz" --ignore-scripts --access public --provenance
