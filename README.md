@@ -10,14 +10,17 @@
 
 | Package | Runtime | Format | Runtime dependencies | Status |
 | --- | --- | --- | --- | --- |
-| [`ddlkit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | [0.1.0 preview](https://www.npmjs.com/package/ddlkit) |
+| [`ddlkit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | [0.1.0 preview](https://github.com/Lior-Altarescu/ddlkit/releases/tag/v0.1.0) |
 
 ## Quick start
 
-Install the ESM package in a Node.js 22+ project.
+Install the verified [GitHub release](https://github.com/Lior-Altarescu/ddlkit/releases/tag/v0.1.0) in a Node.js 22+ project. npm registry publication is pending.
 
 ```bash
-npm install ddlkit
+base=https://github.com/Lior-Altarescu/ddlkit/releases/download/v0.1.0
+curl -fsSLO "$base/ddlkit-0.1.0.tgz"
+curl -fsSLO "$base/SHA256SUMS"
+sha256sum -c SHA256SUMS && npm install ./ddlkit-0.1.0.tgz
 ```
 
 For a source checkout, use Node 26 for the full development toolchain.
