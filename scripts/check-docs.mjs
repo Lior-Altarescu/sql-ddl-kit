@@ -25,7 +25,7 @@ function* walk(node) {
   for (const child of node.children ?? []) yield* walk(child);
 }
 
-for (const dir of [".", "packages/core", "docs"]) {
+for (const dir of [".", "packages/core", "packages/json-schema", "docs"]) {
   for (const name of readdirSync(dir, { recursive: dir === "docs" })) {
     if (!name.endsWith(".md")) continue;
     const file = join(dir, name).replaceAll("\\", "/");
@@ -132,7 +132,11 @@ for (const [file, { nodes, text }] of pages) {
             "mermaid",
             "Use an image for diagrams on npm",
           );
-        if (["js", "javascript"].includes(node.lang))
+        // JSON Schema examples run against the installed tarball in test:package.
+        if (
+          file !== "packages/json-schema/README.md" &&
+          ["js", "javascript"].includes(node.lang)
+        )
           execute(node, nodes[i + 1]);
         if (node.lang === "json") {
           assert(
