@@ -1,12 +1,16 @@
 # DDLKit
 
+[![Production checks](https://github.com/Lior-Altarescu/ddlkit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lior-Altarescu/ddlkit/actions/workflows/ci.yml)
+[![License MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Node 22+](https://img.shields.io/badge/node-%E2%89%A522-417E38.svg)](packages/core/package.json)
+
 **Trace a JSON field through a generated column to its index. Replay a migration. Check the result against a specific MySQL or PostgreSQL version.** DDLKit does all three from SQL text, without opening a database connection.
 
 [Quick start](#quick-start) · [API reference](packages/core/API.md) · [Dialect support](packages/core/README.md#tested-scope) · [Verification](packages/core/VERIFICATION.md) · [Limits](#where-the-model-stops)
 
 | Package | Runtime | Format | Runtime dependencies | Status |
 | --- | --- | --- | --- | --- |
-| [`ddlkit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | Private 0.1.0 preview |
+| [`ddlkit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | Unpublished 0.1.0 preview |
 
 ## Quick start
 
@@ -185,4 +189,8 @@ The full matrix needs Bash, Docker, curl, dpkg-deb and network access for images
 - For untrusted input, set `maxInputLength` and `maxTokens`. Both default to unlimited. Apply a separate limit to standalone JSON paths and use process isolation for hard CPU and memory budgets.
 - Code coverage measures executed library paths. Consult the [detailed limitations](packages/core/README.md#limits) before using a result as a deployment gate.
 
-Both workspace manifests are private. No release has been published to npm.
+## Project policies
+
+[Contributing](CONTRIBUTING.md) · [Security reports](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
+
+The repository is open source. Both package manifests retain the npm publication guard during preview.

@@ -1,0 +1,44 @@
+name: Publish approved npm release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact approved version from packages/core/package.json
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'Lior-Altarescu/ddlkit' && github.event.repository.private == false && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - name: Check release approval
+        env:
+          APPROVED_VERSION: ${{ inputs.version }}
+        run: |
+          node <<'JS'
+          const pkg = require('./packages/core/package.json');
+          if (pkg.private !== false || pkg.name !== 'ddlkit' || pkg.version !== process.env.APPROVED_VERSION)
+            throw new Error('Expected an explicitly unlocked ddlkit package at the approved version');
+          JS
+      - run: npm ci
+      - run: npm run release:check
+      - run: npm publish --workspace=ddlkit --access public --provenance

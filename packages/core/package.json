@@ -69,5 +69,14 @@
     "type": "git",
     "url": "git+https://github.com/Lior-Altarescu/ddlkit.git",
     "directory": "packages/core"
+  },
+  "license": "MIT",
+  "homepage": "https://github.com/Lior-Altarescu/ddlkit#readme",
+  "bugs": {
+    "url": "https://github.com/Lior-Altarescu/ddlkit/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

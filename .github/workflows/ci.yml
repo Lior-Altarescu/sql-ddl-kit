@@ -15,6 +15,7 @@ concurrency:
 
 jobs:
   suites:
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -30,6 +31,7 @@ jobs:
           echo "names=$names" >> "$GITHUB_OUTPUT"
 
   package:
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -43,7 +45,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: ${{ matrix.node }}
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - if: matrix.node == 26
         run: npm run release:check
@@ -51,6 +53,7 @@ jobs:
         run: npm test && npm run test:package && node packages/core/test/api-compat.js
 
   reliability:
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -64,7 +67,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 26
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - run: npm run test:${{ matrix.check }}
         env:
@@ -72,6 +75,7 @@ jobs:
 
   database:
     needs: suites
+    if: github.event.repository.private == false
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -86,7 +90,7 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: 26
-          cache: npm
+          package-manager-cache: false
       - run: npm ci
       - run: npm run test:matrix -- "$SUITE"
         env:

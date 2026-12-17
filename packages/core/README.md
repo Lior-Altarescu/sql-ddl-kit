@@ -467,7 +467,7 @@ not publish packages.
 - `npm run release:check` enforces library coverage, checks API compatibility and installs the packed
   tarball into a temporary project offline. It checks the file list, TypeScript
   declarations, runtime API and CLI. Run `npm pack` to keep a local tarball.
-  The package remains private pending release and licensing decisions.
+  The core is MIT licensed. npm publication is disabled during preview.
 
 ### Real application schemas and migration replay
 
