@@ -15,7 +15,21 @@ function pick(values) {
   seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
   return values[Math.floor((seed / 2 ** 32) * values.length)];
 }
+const invalidOperands = [
+  "",
+  "a +",
+  "ABS(a,)",
+  "WHEN",
+  "THEN",
+  "ELSE",
+  "SELECT",
+  "FROM",
+  "WHERE",
+  "CASE WHEN THEN THEN a ELSE 0 END",
+].map((expr) => `a int, b int GENERATED ALWAYS AS (${expr}) STORED`);
 const bodies = [
+  ...invalidOperands,
+  "a int, b int GENERATED ALWAYS AS (CASE WHEN a > 0 THEN a ELSE 0 END) STORED",
   "a int CHECK(missing>0)",
   "a int, CHECK(missing>0)",
   "a int DEFAULT (missing + 1)",
@@ -126,6 +140,10 @@ for (const [i, ddl] of sql.entries()) {
     codes = [e.message];
   }
   const expected = live.has("strict_" + i);
+  if (i < invalidOperands.length) {
+    assert.equal(expected, false, ddl);
+    assert.throws(() => parse(ddl, target), SqlSyntaxError, ddl);
+  }
   if (actual !== expected) diff.push({ ddl, expected, actual, codes });
 }
 console.log(image, sql.length, "seeded DDL checks", diff.length, "differences");

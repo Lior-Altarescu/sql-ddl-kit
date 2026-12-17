@@ -1,6 +1,6 @@
 {
   "name": "sql-ddl-kit",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": false,
   "description": "Parse, generate and validate MySQL and PostgreSQL schema DDL and migrations offline.",
   "keywords": [

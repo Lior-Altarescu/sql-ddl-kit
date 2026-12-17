@@ -38,7 +38,7 @@ export function dataType(
 }
 export function parameters(s: Stream) {
   if (!s.eat("(")) return [];
-  const args = s.list(() => s.raw(true));
+  const args = s.list(s.raw);
   s.need(")");
   return args;
 }

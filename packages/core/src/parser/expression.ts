@@ -188,7 +188,14 @@ export function expression(
     };
   } else {
     if (
+      t.kind === "symbol" ||
       [
+        "WHEN",
+        "THEN",
+        "ELSE",
+        "SELECT",
+        "FROM",
+        "WHERE",
         "AND",
         "OR",
         "AS",

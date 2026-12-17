@@ -194,6 +194,7 @@ export function generate(
       id(c.name),
       type(c.dataType),
       ...c.constraints.map((k) => constraint(k, true)),
+      ...(c.visibility ? [c.visibility.toUpperCase()] : []),
     ].join(" ");
   function action(a: AlterAction): string {
     function definition(

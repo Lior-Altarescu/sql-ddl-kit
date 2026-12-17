@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { buildSchema, parseExpression } from "../../dist/index.js";
+import {
+  buildSchema,
+  parseExpression,
+  parse,
+  generate,
+} from "../../dist/index.js";
 const [id, image] = process.argv.slice(2),
   pg = image.startsWith("postgres:"),
   dialect = pg ? "postgresql" : "mysql",
@@ -38,6 +43,37 @@ const index = sql(
     : `SELECT column_name FROM information_schema.statistics WHERE table_schema=database() AND table_name='editions' AND index_name='idx_edition_code';`,
 );
 assert.equal(index, chain.at(-2).name);
+if (!pg) {
+  // MySQL rewrites ->> into JSON_UNQUOTE(JSON_EXTRACT(...)) in SHOW CREATE.
+  const dump = sql("SHOW CREATE TABLE editions")
+    .split("\t")
+    .slice(1)
+    .join("\t");
+  const [table] = parse(dump, target);
+  const graph = buildSchema(dump, target).dependencyGraph;
+  assert.deepEqual(
+    graph
+      .dependentsOf(graph.column("editions", "metadata").id)
+      .map((n) => n.name.toLowerCase()),
+    [
+      "$.path",
+      "json_extract",
+      "json_unquote",
+      "lower",
+      "sha2",
+      "edition_code",
+      "idx_edition_code",
+    ],
+  );
+  table.name = ["editions_replay"];
+  sql(generate([table], target));
+  sql('INSERT INTO editions_replay(metadata) VALUES (\'{"path":"A/B"}\')');
+  assert.equal(
+    sql("SELECT edition_code FROM editions_replay"),
+    createHash("sha256").update("a/b").digest("hex"),
+  );
+  sql("DROP TABLE editions_replay");
+}
 const doc = { path: "A/B", files: [{ "a.b": "first" }, { "a.b": "second" }] };
 sql(`INSERT INTO editions(metadata) VALUES ('${JSON.stringify(doc)}');`);
 const cases = pg
@@ -165,3 +201,26 @@ console.log("Verified nested generated column and graph on", image);
 import { advanced, functions } from "./advanced.js";
 advanced(sql, target, image);
 functions(sql, target, image);
+
+import { pathSyntax } from "./syntax.js";
+const { valid, invalid } = pathSyntax(pg);
+const probe = (raw) =>
+  sql(
+    pg ? `SELECT '${raw}'::jsonpath;` : `SELECT JSON_EXTRACT('{}','${raw}');`,
+  );
+for (const raw of valid) assert.doesNotThrow(() => probe(raw), raw);
+for (const raw of invalid)
+  assert.throws(
+    () => probe(raw),
+    (e) =>
+      pg
+        ? /jsonpath|root expressions|array subscripts/.test(e.stderr)
+        : /ERROR 3143/.test(e.stderr),
+    raw,
+  );
+console.log(
+  "Verified",
+  valid.length + invalid.length,
+  "JSON path syntax cases on",
+  image,
+);

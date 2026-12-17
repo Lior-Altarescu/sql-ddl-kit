@@ -19,7 +19,7 @@ export function scan(sql: string, dialect: Dialect) {
   const tokens: Token[] = [];
   dialect = { ...dialect };
   let first = 0,
-    partitionEnd = -1;
+    guardEnd = -1;
   let offset = 0,
     line = 1,
     column = 1;
@@ -52,9 +52,9 @@ export function scan(sql: string, dialect: Dialect) {
     const fail = (s: string) => {
       throw new SqlSyntaxError(s, start);
     };
-    if (offset === partitionEnd) {
+    if (offset === guardEnd) {
       advance(2);
-      partitionEnd = -1;
+      guardEnd = -1;
       continue;
     }
     if (/\s/.test(c)) {
@@ -72,18 +72,20 @@ export function scan(sql: string, dialect: Dialect) {
     }
     if (at("/*")) {
       if (dialect.executableComments && at("/*!")) {
-        // SHOW CREATE emits these two legacy guards, both active on all supported servers.
-        const guard = match(/\/\*!(?:50100|50500)\s+(?=PARTITION\s+BY\b)/iy);
+        // SHOW CREATE emits these guards, active on all supported servers.
+        const guard =
+          match(/\/\*!(?:50100|50500)\s+(?=PARTITION\s+BY\b)/iy) ||
+          match(/\/\*!80023\s+(?=INVISIBLE\s*\*\/)/iy);
         const end = sql.indexOf("*/", offset + 3);
         if (
           !guard ||
           end < 0 ||
-          partitionEnd >= 0 ||
+          guardEnd >= 0 ||
           tokens[first]?.text.toUpperCase() !== "CREATE" ||
           sql.slice(offset, end).includes(";")
         )
           throw new SqlSyntaxError("Unsupported executable comment", start);
-        partitionEnd = end;
+        guardEnd = end;
         advance(guard.length);
         continue;
       }
@@ -171,7 +173,7 @@ export function scan(sql: string, dialect: Dialect) {
       end: pos(),
     });
   }
-  if (partitionEnd >= 0)
+  if (guardEnd >= 0)
     throw new SqlSyntaxError("Unclosed partition comment", pos());
   return { tokens, eof: pos() };
 }

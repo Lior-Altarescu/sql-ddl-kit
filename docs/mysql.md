@@ -42,4 +42,10 @@ console.log(JSON.stringify({
 
 Use `getFunctions(target, "SHA2")` to inspect the signature. Validate the entire table to catch restrictions on generated expressions. For the tested snapshots, a stored generated column accepts `SHA2(s, 256)` and rejects `MD5(s)`. Eligibility can depend on the context, argument types and server version.
 
+## Diagnose generated columns
+
+Place the generation clause immediately after the data type. For example, use `total INT AS (qty * price) STORED NOT NULL`. A repeated or misplaced generation clause raises `SqlSyntaxError`. Combining a generated column with `ON UPDATE` produces the validation diagnostic `GENERATED_ON_UPDATE`.
+
+The optional `Column.visibility` field records explicit `VISIBLE` or `INVISIBLE` attributes as lowercase strings. MySQL also emits `/*!80023 INVISIBLE */` in `SHOW CREATE TABLE`. The parser recognizes this specific guard. A table with only invisible columns produces `NO_VISIBLE_COLUMN`. A trailing `COLLATE` on a generated column is stored with its type modifiers.
+
 [All guides](README.md) · [Generated expression example](expressions.md) · [MySQL session output](../packages/core/examples/settings.mysql.json) · [Function tests](../packages/core/test/paths/advanced.js)

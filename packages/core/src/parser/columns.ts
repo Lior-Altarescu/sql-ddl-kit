@@ -1,3 +1,5 @@
+import { identityOptions } from "../dialects/postgres-identity.js";
+import { mysqlCollation } from "../dialects/mysql-types.js";
 import { indexParts } from "./index-parts.js";
 import { expression } from "./expression.js";
 import { dataType } from "./data-type.js";
@@ -15,7 +17,6 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
     identifier,
     qualified,
     keys,
-    group,
     source,
     peek,
   } = input;
@@ -27,7 +28,7 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
     if (grouped) need(")");
     return { expression: text, tree };
   }
-  function constraint(column?: string): Constraint {
+  function constraint(column?: string, first = true): Constraint {
     const start = here(),
       named = eat("CONSTRAINT") ? { name: identifier() } : {};
     const finish = () => ({ ...named, ...span(start) });
@@ -128,6 +129,10 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
     if (dialect.autoIncrement && eat("AUTO_INCREMENT"))
       return { kind: "AutoIncrement", ...finish() };
     if (is("GENERATED") || (dialect.shorthandGenerated && is("AS"))) {
+      if (dialect.shorthandGenerated && (!first || named.name))
+        fail(
+          "MySQL generated expression must immediately follow the data type",
+        );
       let generation: "always" | "by default" = "always";
       if (eat("GENERATED")) {
         if (dialect.identity && eat("BY")) {
@@ -140,7 +145,7 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
         return {
           kind: "Identity",
           generation,
-          options: is("(") ? group() : "",
+          options: is("(") ? identityOptions(input) : "",
           ...finish(),
         };
       if (generation !== "always") fail("Expected IDENTITY");
@@ -155,14 +160,25 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
       name = identifier(),
       type = dataType(input, dialect),
       constraints: Constraint[] = [];
+    let visibility: Column["visibility"];
     while (
       peek() &&
       !is(";") &&
       !is(",") &&
       !is(")") &&
       !(positioned && (is("FIRST") || is("AFTER")))
-    )
-      constraints.push(constraint(name));
+    ) {
+      if (dialect.columnAttributes && (is("VISIBLE") || is("INVISIBLE"))) {
+        visibility = is("VISIBLE") ? "visible" : "invisible";
+        input.take();
+      } else if (dialect.columnAttributes && is("COLLATE")) {
+        mysqlCollation(input, type.modifiers);
+      } else {
+        constraints.push(
+          constraint(name, constraints.length === 0 && !visibility),
+        );
+      }
+    }
     if (dialect.strictColumnConstraints) {
       const kinds = constraints.map((c) => c.kind);
       if (kinds.includes("Null") && kinds.includes("NotNull"))
@@ -179,6 +195,7 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
       kind: "Column",
       name,
       dataType: type,
+      ...(visibility && { visibility }),
       constraints,
       ...span(start),
     };

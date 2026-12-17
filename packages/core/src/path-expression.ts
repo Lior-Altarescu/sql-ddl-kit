@@ -35,9 +35,20 @@ const powers = new Map(
     ["*", "/", "%"],
   ].flatMap((ops, i) => ops.map((op) => [op, i + 1] as const)),
 );
+function isPredicate(e: PathExpression): boolean {
+  if (e.kind === "Unary")
+    return e.operator === "!" || e.operator === "is unknown";
+  if (e.kind === "Binary")
+    return e.operator === "starts with" || powers.get(e.operator)! <= 3;
+  return e.kind === "Exists";
+}
 export function readPath(raw: string, pg: boolean): JsonPath {
   const token =
     /"(?:[^"\\]|\\.)*"|[\p{ID_Start}_][\p{ID_Continue}$]*|\d+(?:\.\d+)?(?:e[+-]?\d+)?|\*\*|&&|\|\||==|!=|<>|<=|>=|[.@$?()[\],+*/%<>!-]/iuy;
+  // These scopes are independent. A filter may contain an array subscript
+  // and a subscript may itself contain a filter.
+  let filters = 0,
+    subscripts = 0;
   let offset = 0,
     t = "";
   function fail(): never {
@@ -49,11 +60,17 @@ export function readPath(raw: string, pg: boolean): JsonPath {
     token.lastIndex = offset;
     t = token.exec(raw)?.[0] ?? "";
     if (!t && offset < raw.length) fail();
+    if (
+      pg &&
+      /^\d/.test(t) &&
+      (/^0\d/.test(t) || /[a-z_]/i.test(raw[offset + t.length] ?? ""))
+    )
+      fail();
     offset += t.length;
     return old;
   }
   function eat(s: string) {
-    if (t !== s) return false;
+    if ((pg ? t.toLowerCase() : t) !== s) return false;
     next();
     return true;
   }
@@ -67,14 +84,16 @@ export function readPath(raw: string, pg: boolean): JsonPath {
   }
   function index(depth: number): PathIndex {
     const n = () => {
-      if (!/^\d+$/.test(t) || !Number.isSafeInteger(Number(t))) fail();
+      if (!/^\d+$/.test(t) || Number(t) > 0xffffffff) fail();
       return Number(next());
     };
     if (!pg)
       return eat("last")
         ? { kind: "FromEnd", offset: eat("-") ? n() : 0 }
         : { kind: "ArrayIndex", index: n() };
+    subscripts++;
     const e = expr(depth);
+    subscripts--;
     if (e.kind === "Last") return { kind: "FromEnd", offset: 0 };
     if (
       e.kind === "Literal" &&
@@ -120,9 +139,25 @@ export function readPath(raw: string, pg: boolean): JsonPath {
           const items: Selection[] = [];
           do {
             const from = index(depth + 1);
-            items.push(
-              eat("to") ? { kind: "Range", from, to: index(depth + 1) } : from,
-            );
+            if ((pg ? t.toLowerCase() : t) !== "to") {
+              items.push(from);
+              continue;
+            }
+            if (!pg && !/\s/.test(raw[offset - t.length - 1])) fail();
+            next();
+            const to = index(depth + 1);
+            // Mixed bases depend on the array length and cannot be ordered here.
+            if (
+              !pg &&
+              ((from.kind === "ArrayIndex" &&
+                to.kind === "ArrayIndex" &&
+                from.index > to.index) ||
+                (from.kind === "FromEnd" &&
+                  to.kind === "FromEnd" &&
+                  from.offset < to.offset))
+            )
+              fail();
+            items.push({ kind: "Range", from, to });
           } while (pg && eat(","));
           parts.push(
             items.length === 1 ? items[0] : { kind: "Selection", items },
@@ -131,7 +166,10 @@ export function readPath(raw: string, pg: boolean): JsonPath {
         need("]");
       } else if (pg && eat("?")) {
         need("(");
+        filters++;
         const predicate = expr(depth + 1);
+        filters--;
+        if (!isPredicate(predicate)) fail();
         need(")");
         parts.push({ kind: "Filter", predicate });
       } else break;
@@ -153,19 +191,34 @@ export function readPath(raw: string, pg: boolean): JsonPath {
           : [{ kind: "Root" }];
       left = { kind: "Access", segments };
     } else if (!pg) return fail();
-    else if (eat("@"))
+    else if (eat("@")) {
+      if (!filters) fail();
       left = { kind: "Access", segments: [{ kind: "Current" }] };
-    else if (eat("last")) left = { kind: "Last" };
-    else if (eat("exists")) {
+    } else if (t.toLowerCase() === "last") {
+      if (!subscripts) fail();
+      next();
+      left = { kind: "Last" };
+    } else if (eat("exists")) {
       need("(");
-      left = { kind: "Exists", operand: expr(depth + 1) };
+      const operand = expr(depth + 1);
+      if (isPredicate(operand)) fail();
+      left = { kind: "Exists", operand };
       need(")");
     } else if (eat("(")) {
       left = expr(depth + 1);
       need(")");
-    } else if (["!", "+", "-"].includes(t))
-      left = { kind: "Unary", operator: next(), operand: expr(depth + 1, 6) };
-    else if (/^["0-9]/.test(t) || ["null", "true", "false"].includes(t))
+      if (eat("is")) {
+        need("unknown");
+        if (!isPredicate(left)) fail();
+        height++;
+        left = { kind: "Unary", operator: "is unknown", operand: left };
+      }
+    } else if (["!", "+", "-"].includes(t)) {
+      const operator = next(),
+        operand = expr(depth + 1, 6);
+      if ((operator === "!") !== isPredicate(operand)) fail();
+      left = { kind: "Unary", operator, operand };
+    } else if (/^["0-9]/.test(t) || ["null", "true", "false"].includes(t))
       left = { kind: "Literal", text: next() };
     else return fail();
     if (left.kind === "Access") steps(left.segments, depth);
@@ -175,22 +228,18 @@ export function readPath(raw: string, pg: boolean): JsonPath {
       if (segments.length) left = { kind: "Apply", operand: left, segments };
     }
     while (pg) {
-      if (t === "is" && min <= 3) {
-        next();
-        need("unknown");
-        height++;
-        left = { kind: "Unary", operator: "is unknown", operand: left };
-        continue;
-      }
-      const power = powers.get(t);
+      const power = powers.get(t.toLowerCase());
       if (!power || power < min) break;
-      let operator = next();
+      let operator = next().toLowerCase();
       if (operator === "starts") {
         need("with");
         operator = "starts with";
       }
       height++;
       const right = expr(depth + 1, power + 1);
+      const logical = power <= 2;
+      if (logical !== isPredicate(left) || logical !== isPredicate(right))
+        fail();
       left = { kind: "Binary", operator, left, right };
       if (operator === "like_regex" && eat("flag")) {
         if (!t.startsWith('"')) fail();

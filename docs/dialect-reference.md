@@ -176,11 +176,11 @@ validator does not validate every intermediate migration state.
 
 | Server | Accepted types and aliases | Rejected declarations | Differential cases |
 | --- | ---: | ---: | ---: |
-| MySQL 9.7.4 | 90 | 13 | 143 |
-| MySQL 26.7.0 | 90 | 13 | 143 |
-| MySQL 26.10.0 | 90 | 13 | 143 |
-| PostgreSQL 18.7 | 119 | 10 | 168 |
-| PostgreSQL 19.0 | 121 | 10 | 170 |
+| MySQL 9.7.4 | 90 | 13 | 153 |
+| MySQL 26.7.0 | 90 | 13 | 153 |
+| MySQL 26.10.0 | 90 | 13 | 153 |
+| PostgreSQL 18.7 | 119 | 10 | 207 |
+| PostgreSQL 19.0 | 121 | 10 | 209 |
 
 Counts include repeated cases across versions. The suites overlap. The fixtures
 are in [types.js](../packages/core/test/types.js), [migrations.js](../packages/core/test/migrations.js) and

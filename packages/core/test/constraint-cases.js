@@ -51,6 +51,19 @@ export function constraintCases(pg) {
     false,
     "x INT,y INT GENERATED ALWAYS AS (x+1) VIRTUAL,FOREIGN KEY(y) REFERENCES parent(id)",
   );
+  if (!pg) {
+    add(
+      false,
+      "x INT, y varchar(24) COLLATE utf8mb4_bin AS (x) COLLATE utf8mb4_bin",
+    );
+    add(false, "x INT INVISIBLE, y INT AS (x) INVISIBLE");
+    add(true, "x INT, y INT AS (x) STORED INVISIBLE");
+    add(false, "x TIMESTAMP, y TIMESTAMP AS (x) ON UPDATE CURRENT_TIMESTAMP");
+    add(
+      false,
+      "x TIMESTAMP, y TIMESTAMP AS (x) STORED ON UPDATE CURRENT_TIMESTAMP",
+    );
+  }
   add(false, "x INT,y INT GENERATED ALWAYS AS (x+1) VIRTUAL PRIMARY KEY");
   add(false, "x INT,y INT GENERATED ALWAYS AS (x+1) STORED DEFAULT 1");
   add(true, "x INT,y INT GENERATED ALWAYS AS (x+1) STORED PRIMARY KEY");

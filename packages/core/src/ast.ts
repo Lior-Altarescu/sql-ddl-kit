@@ -44,6 +44,7 @@ export type DataType = Node<"DataType"> & {
 export type Column = Node<"Column"> & {
   name: string;
   dataType: DataType;
+  visibility?: "visible" | "invisible";
   constraints: Constraint[];
 };
 export type PartitionBound =

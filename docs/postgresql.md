@@ -41,4 +41,8 @@ For string handling use `encoding`, `collation` and `standardConformingStrings`.
 
 For partitioned tables, `ALTER TABLE ONLY` suppresses propagation to child partitions during replay. Verify that PostgreSQL permits the specific operation on the parent alone.
 
+## Identity columns
+
+The parser checks options in `GENERATED ALWAYS AS IDENTITY (START WITH 10 INCREMENT BY 5)` and preserves the option text for regeneration. Separate options with spaces. Repeated options, a zero increment and nonpositive cache sizes raise `SqlSyntaxError`. PostgreSQL still decides whether the sequence bounds fit the column type and whether the sequence name is available.
+
 [All guides](README.md) · [Extensions](extensions.md) · [Domain and modifier details](dialect-reference.md#domains-and-type-modifiers)

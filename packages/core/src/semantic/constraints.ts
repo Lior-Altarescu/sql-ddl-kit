@@ -179,6 +179,8 @@ export function constraintDiagnostics(
         end: at.end,
         severity: warning ? "warning" : "error",
       });
+    if (!pg && table.columns.every((c) => c.visibility === "invisible"))
+      report(table, "NO_VISIBLE_COLUMN", "MySQL requires a visible column");
     const required = (col: Column) =>
       has(col, "NotNull") ||
       primary?.parts.some(
@@ -368,6 +370,14 @@ export function constraintDiagnostics(
           col.name,
         );
       if (pg) continue;
+      const update = col.constraints.find((c) => c.kind === "OnUpdate");
+      if (update && generated(col))
+        report(
+          update,
+          "GENERATED_ON_UPDATE",
+          "A generated column cannot have an ON UPDATE clause",
+          col.name,
+        );
       if (inc) {
         const indexed = list.some((k) =>
           k.parts.some(

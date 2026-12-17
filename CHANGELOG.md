@@ -2,6 +2,16 @@
 
 During the 0.x series, breaking API changes will be called out here and targeted at minor releases.
 
+## 0.1.2 — 2026-12-17
+
+- Report missing expression operands at the offending token, including malformed CASE branches and trailing function commas.
+- Reject misplaced or repeated MySQL generation clauses and diagnose generated columns combined with ON UPDATE.
+- Preserve MySQL VISIBLE and INVISIBLE column attributes, including the SHOW CREATE guard, and accept trailing COLLATE on generated columns.
+- Parse PostgreSQL identity sequence options and reject malformed integers, duplicate options, zero increments and invalid cache sizes.
+- Check MySQL JSON array offsets and ranges, and PostgreSQL JSON path filter predicates and variable scope.
+
+These checks can reject invalid input that earlier versions accepted. Quoted column names remain supported.
+
 ## 0.1.1 — 2026-12-17
 
 - Shortened the npm quick start and added 14 guides for MySQL and PostgreSQL.

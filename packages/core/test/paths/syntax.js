@@ -1,0 +1,65 @@
+// Dollar-prefixed inputs used by both the offline suite and live database checks.
+export function pathSyntax(pg) {
+  return pg
+    ? {
+        valid: [
+          "$[2 to 1]",
+          "$[4294967296]",
+          "$[LAST - 1 TO LAST]",
+          "$.items ? (@.prices[last] > 0)",
+          "$.items ? (exists(@.prices ? (@ > 0)))",
+          "$[1 + last]",
+          "$.items ? (@.price > -1)",
+          '$.date.datetime("YYYY-MM-DD")',
+          "($.a + 1).double()",
+          "$.items ? ((@.price > 1) is unknown)",
+          "$.items ? ((@.x > 1) IS UNKNOWN || (@.y == 2) IS UNKNOWN)",
+          "$.items ? (EXISTS(@.x) && (@.y > 0))",
+          "$.items ? ((@.x + 2) == (@.y - 1))",
+          '$.name ? (@ starts with "A")',
+          '$.name ? (@ like_regex "^A")',
+          "$.items ? (!(@.price == 1) && @.price < 10)",
+        ],
+        invalid: [
+          "@.price",
+          "exists(@.price)",
+          "last + 1",
+          "$[last].x ? (@ == last)",
+          "$.items ? (@.price > 1).prices[@]",
+          "$.items ? (@.price)",
+          "$.items ? (true)",
+          "$.items ? (!true)",
+          "$.items ? (exists(@.price > 0))",
+          "$.items ? ((@.price) is unknown)",
+          "$.items ? (@.price > 0 IS UNKNOWN)",
+          "$.items ? ((@.price == 1) == true)",
+          '$.items ? (@.price like_regex "x" flag 1)',
+          "$.items ? (@.price + 1)",
+          "$.items ? (@.price && @.discount)",
+          "$.items ? (@.price > 1 || true)",
+          "$.items ? (@.price == 1 == 2)",
+          "$[01]",
+          "$[1to 2]",
+        ],
+      }
+    : {
+        valid: [
+          "$[4294967295]",
+          "$[last-4294967295]",
+          "$[01 to 02]",
+          "$[1 to 1]",
+          "$[last-2 to last]",
+          "$[last to 1]",
+          "$[1 to last-5]",
+        ],
+        invalid: [
+          "$[4294967296]",
+          "$[last - 4294967296]",
+          "$[2 to 1]",
+          "$[last to last-1]",
+          "$[1to 2]",
+          "$[last-1to last]",
+          "$[1 TO 2]",
+        ],
+      };
+}

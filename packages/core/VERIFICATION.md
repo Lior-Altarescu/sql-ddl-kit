@@ -9,12 +9,12 @@ on the host.
 
 | Server | Parser acceptance | Seeded validation | Key and storage | Rejected partitions | Inferred view types |
 |---|---:|---:|---:|---:|---:|
-| MySQL 9.7.4 | 143 | 196 | 95 | 13 | 204 |
-| MySQL 26.7.0 | 143 | 196 | 95 | 13 | 204 |
-| MySQL 26.10.0 | 143 | 196 | 95 | 13 | 204 |
-| PostgreSQL 18.7 | 168 | 203 | 52 | 15 | 202 |
-| PostgreSQL 19.0 | 170 | 203 | 52 | 15 | 202 |
-| **Total** | **767** | **994** | **389** | **69** | **1,016** |
+| MySQL 9.7.4 | 153 | 207 | 100 | 13 | 204 |
+| MySQL 26.7.0 | 153 | 207 | 100 | 13 | 204 |
+| MySQL 26.10.0 | 153 | 207 | 100 | 13 | 204 |
+| PostgreSQL 18.7 | 207 | 214 | 52 | 15 | 202 |
+| PostgreSQL 19.0 | 209 | 214 | 52 | 15 | 202 |
+| **Total** | **875** | **1,049** | **404** | **69** | **1,016** |
 
 All comparisons above matched. The counts repeat cases across versions.
 Suites overlap and measure different behaviors. The partition counts cover
@@ -29,7 +29,7 @@ because each npm script rebuilds the same output directory.
 
 | Command | Verified behavior |
 |---|---|
-| `npm run coverage` | 187 tests, 100% of measured lines, branches and functions in the compiled library |
+| `npm run coverage` | 202 tests, 100% of measured lines, branches and functions in the compiled library |
 | `npm run test:servers` | Type declarations, migration replay and parser acceptance |
 | `npm run test:advanced` | Seeded DDL, constraints, partition routing and advanced ALTER migrations |
 | `npm run test:inference` | View types, destination compatibility and conversion risks |

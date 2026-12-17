@@ -53,12 +53,12 @@ export function stream(
     return names;
   }
   // Expressions stay source-exact. Only commas at the current depth separate arguments.
-  function raw(argument = false) {
+  function raw() {
     const first = i,
       stack: string[] = [];
     while (i < tokens.length) {
       if (is(";")) break;
-      if (!stack.length && (is(")") || (argument && is(",")))) break;
+      if (!stack.length && (is(")") || is(","))) break;
       if (is("(")) stack.push(")");
       else if (is("[")) stack.push("]");
       else if (is(")") || is("]")) {
@@ -70,13 +70,6 @@ export function stream(
     if (i === first) fail("Expected expression");
     return sql.slice(tokens[first].start.offset, tokens[i - 1].end.offset);
   }
-  function group() {
-    need("(");
-    const value = raw();
-    need(")");
-    return value;
-  }
-
   const source = (start: Span["start"]) =>
     sql.slice(start.offset, tokens[i - 1].end.offset);
   const peek = (ahead = 0): Token | undefined => tokens[i + ahead];
@@ -93,7 +86,6 @@ export function stream(
     qualified,
     keys,
     raw,
-    group,
     source,
     peek,
     take,

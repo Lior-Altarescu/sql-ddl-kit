@@ -44,6 +44,13 @@ function bounds(
       return [0, 255];
   }
 }
+export function mysqlCollation(s: Stream, modifiers: string[]) {
+  const start = s.here();
+  s.need("COLLATE");
+  if (s.peek()?.kind === "string") s.take();
+  else s.identifier();
+  modifiers.push(s.source(start));
+}
 export function mysqlType(s: Stream) {
   const { here, is, eat, take, peek, fail, need, source, identifier } = s;
   const start = here(),
@@ -97,6 +104,10 @@ export function mysqlType(s: Stream) {
   }
   while (true) {
     const mark = here();
+    if (is("COLLATE")) {
+      mysqlCollation(s, modifiers);
+      continue;
+    }
     if (
       ["integer", "decimal", "float"].includes(family) &&
       ["SIGNED", "UNSIGNED", "ZEROFILL"].some(is)
@@ -107,7 +118,7 @@ export function mysqlType(s: Stream) {
       take();
     } else if (["char", "text", "choices"].includes(family)) {
       if (["ASCII", "UNICODE", "BINARY", "BYTE"].some(is)) take();
-      else if (is("CHARACTER") || is("CHARSET") || is("COLLATE")) {
+      else if (is("CHARACTER") || is("CHARSET")) {
         if (eat("CHARACTER")) need("SET");
         else take();
         if (peek()?.kind === "string") take();
