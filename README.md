@@ -14,13 +14,10 @@
 
 ## Quick start
 
-Install the verified [GitHub release](https://github.com/Lior-Altarescu/sql-ddl-kit/releases/tag/sql-ddl-kit-v0.1.0) in a Node.js 22+ project. npm registry publication is pending.
+Install the ESM package from [npm](https://www.npmjs.com/package/sql-ddl-kit) in a Node.js 22+ project.
 
 ```bash
-base=https://github.com/Lior-Altarescu/sql-ddl-kit/releases/download/sql-ddl-kit-v0.1.0
-curl -fsSLO "$base/sql-ddl-kit-0.1.0.tgz"
-curl -fsSLO "$base/SHA256SUMS"
-sha256sum -c SHA256SUMS && npm install ./sql-ddl-kit-0.1.0.tgz
+npm install sql-ddl-kit
 ```
 
 For a source checkout, use Node 26 for the full development toolchain.
