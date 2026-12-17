@@ -1,6 +1,7 @@
 ![SQL DDL Kit — MySQL, PostgreSQL and TypeScript](docs/assets/banner.svg)
 
-[![npm version](https://img.shields.io/npm/v/sql-ddl-kit?color=087e70)](https://www.npmjs.com/package/sql-ddl-kit)
+[![npm version](https://img.shields.io/npm/v/sql-ddl-kit?label=parser&color=087e70)](https://www.npmjs.com/package/sql-ddl-kit)
+[![JSON Schema on npm](https://img.shields.io/npm/v/sql-ddl-kit-json-schema?label=JSON%20Schema&color=31648c)](https://www.npmjs.com/package/sql-ddl-kit-json-schema)
 [![Production checks](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml)
 [![Node.js](https://img.shields.io/node/v/sql-ddl-kit)](packages/core/package.json)
 [![Package size](https://img.shields.io/npm/unpacked-size/sql-ddl-kit)](packages/core/PERFORMANCE.md)
@@ -9,16 +10,18 @@
 
 # SQL DDL Kit
 
-**Which index depends on a JSON key?** SQL DDL Kit parses MySQL and PostgreSQL table definitions, replays migrations in memory and traces dependencies through generated expressions. It runs offline with zero runtime dependencies.
+**Which index depends on a JSON key?** SQL DDL Kit parses MySQL and PostgreSQL table definitions, replays migrations in memory and traces dependencies through generated expressions. The core parser runs offline with zero runtime dependencies.
 
-[Quick start](#quick-start) · [JSON Schema](#json-schema-generator) · [Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance)
+[Quick start](#quick-start) · [JSON Schema](#json-schema-generator) · [Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance) · [Deployment](#deployment-to-npm)
+
+> **Follow a release from source to npm** · [19 passing CI jobs](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/runs/50129455814) → [Approved deployment](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/runs/50130601857) → [JSON Schema 0.1.1](https://www.npmjs.com/package/sql-ddl-kit-json-schema/v/0.1.1) → [Signed provenance](https://search.sigstore.dev/?logIndex=4452285515)
 
 ## Choose a package
 
-| Task | Install |
-|---|---|
-| Parse DDL, replay migrations or trace dependencies | [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) |
-| Generate JSON Schema for database rows, inserts or updates | [sql-ddl-kit-json-schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) |
+| What you need | Package | Status |
+|---|---|---|
+| Parse DDL, replay migrations or trace column dependencies | [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) | Published |
+| Generate JSON Schema for rows, inserts and updates | [sql-ddl-kit-json-schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) | Published |
 
 The generator includes the parser as a dependency. If you already use `buildSchema`, pass the model to `fromSchema` to avoid parsing twice. See the [validation example](packages/json-schema/README.md#validate-an-insert-with-ajv) for a complete request check.
 
@@ -157,6 +160,39 @@ Both SQL DDL Kit and `node-sql-parser` parsed the MySQL example above. Choose SQ
 The [Docker matrix](packages/core/VERIFICATION.md) covers 54 combinations of suite and server version. Tests execute SQL on disposable databases and compare acceptance, generated values and catalog metadata. The fixtures include Quartz, Mattermost, Temporal, Zabbix, pgvector and PostGIS.
 
 For Zabbix 7.0.9, the suite executes original and regenerated DDL in separate namespaces and compares **203 tables, 1,570 columns, 312 explicit indexes and 272 foreign keys** per target. Seed data and routines are excluded.
+
+## Deployment to npm
+
+**How do you know the package you installed came from the code you reviewed?** Each package has its own release workflow. Both bind publication to a specific commit, a successful CI run and an approved version.
+
+```mermaid
+flowchart LR
+  A[Commit on main] --> B[Production checks]
+  B --> C{Owner approval}
+  C -->|Approved| D[Verify SHA and version]
+  D --> E[Build and scan tarball]
+  E --> F[Publish via OIDC]
+  F --> G[npm + signed provenance]
+```
+
+| Release gate | What it checks |
+|---|---|
+| Compatibility | Node.js 22, 24 and 26 jobs exercise the packages. Docker jobs compare behavior with real MySQL and PostgreSQL servers. |
+| Source integrity | After approval in `npm-production`, the workflow checks that the selected commit is still the tip of `main`, that its push CI passed and that the requested version matches the package manifest. |
+| Artifact integrity | The release job tests the package, audits dependencies and scans the packed archive for secrets. It passes that same tarball to `npm publish` with lifecycle scripts disabled. |
+| Publisher identity | GitHub Actions authenticates to npm with a short-lived OIDC identity. The workflow needs no stored npm publishing token. Signed provenance links the artifact to its source and build. |
+
+Inspect the [parser workflow](.github/workflows/publish.yml) or the [JSON Schema workflow](.github/workflows/publish-json-schema.yml). For a concrete example, trace [commit 41339e1](https://github.com/Lior-Altarescu/sql-ddl-kit/commit/41339e1fa19e86333628f2a8e63f77c62e927ec9) to the [0.1.1 release](https://github.com/Lior-Altarescu/sql-ddl-kit/releases/tag/sql-ddl-kit-json-schema-v0.1.1).
+
+### Verify an installed release
+
+Run these commands in an empty directory with a current npm CLI. The final command checks registry signatures and available provenance attestations for the installed dependency tree. Provenance establishes where the artifact was built. The [database tests](#verification) provide separate evidence about its behavior.
+
+```sh
+npm init -y
+npm install --ignore-scripts --save-exact sql-ddl-kit-json-schema@0.1.1
+npm audit signatures
+```
 
 ## Performance
 
