@@ -10,11 +10,17 @@
 
 | Package | Runtime | Format | Runtime dependencies | Status |
 | --- | --- | --- | --- | --- |
-| [`ddlkit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | Unpublished 0.1.0 preview |
+| [`ddlkit`](packages/core) | Node.js 22+ | ESM with TypeScript declarations | None | [0.1.0 preview](https://www.npmjs.com/package/ddlkit) |
 
 ## Quick start
 
-Use Node 26 for the full development toolchain. The package is unpublished. npm links the local workspace into `node_modules`, so the examples import the same package name that consumers will use.
+Install the ESM package in a Node.js 22+ project.
+
+```bash
+npm install ddlkit
+```
+
+For a source checkout, use Node 26 for the full development toolchain.
 
 ```bash
 git clone https://github.com/Lior-Altarescu/ddlkit.git
@@ -193,4 +199,4 @@ The full matrix needs Bash, Docker, curl, dpkg-deb and network access for images
 
 [Contributing](CONTRIBUTING.md) · [Security reports](SECURITY.md) · [Changelog](CHANGELOG.md) · [MIT license](LICENSE)
 
-The repository is open source. Both package manifests retain the npm publication guard during preview.
+DDLKit is an early 0.x release. Pin your version and check the changelog before upgrading.

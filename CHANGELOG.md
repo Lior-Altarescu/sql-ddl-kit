@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+During the 0.x series, breaking API changes will be called out here and targeted at minor releases.
 
-The first planned npm release is 0.1.0. During the 0.x series, breaking API changes will be called out here and targeted at minor releases.
+## 0.1.0 — 2026-12-17
 
 ### Added
 

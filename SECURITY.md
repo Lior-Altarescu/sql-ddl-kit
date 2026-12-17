@@ -1,6 +1,6 @@
 # Security policy
 
-During preview, security fixes target the current main branch. No npm release is supported yet.
+During preview, security fixes target the latest 0.x release and the current main branch.
 
 Use [GitHub private vulnerability reporting](https://github.com/Lior-Altarescu/ddlkit/security/advisories/new) to report a suspected vulnerability. Keep exploit details out of public issues and pull requests.
 

@@ -1,18 +1,22 @@
 # DDLKit core
 
-A local, experimental TypeScript parser for MySQL and PostgreSQL table DDL.
+An experimental TypeScript parser for MySQL and PostgreSQL table DDL.
 The ESM package has no runtime dependencies. It parses text without contacting a database.
 
-See the [public API](API.md) for the supported ESM exports, TypeScript types,
+See the [public API](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/API.md) for the supported ESM exports, TypeScript types,
 input limits and validation outcomes. The library requires Node 22 or newer.
 Use Node 24 or newer for development and coverage checks.
 
 ## Try it
 
-At the repository root, run `npm ci` and `npm run build`. Change into `packages/core`, then run this example from the package directory with Node in ESM mode.
+```sh
+npm install ddlkit
+```
+
+Save this example as `example.mjs` and run `node example.mjs`.
 
 ```js
-import { parse } from "./dist/index.js";
+import { parse } from "ddlkit";
 
 const [table] = parse(
   'CREATE TABLE public.users (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, email text UNIQUE)',
@@ -45,7 +49,7 @@ container. With an existing connected Node client, export directly instead.
 
 ```js
 import { writeFile } from "node:fs/promises";
-import { discoverPostgresCatalog } from "./dist/index.js";
+import { discoverPostgresCatalog } from "ddlkit";
 
 export async function exportCatalog(client) {
   const manifest = await discoverPostgresCatalog(client);
@@ -53,12 +57,12 @@ export async function exportCatalog(client) {
 }
 ```
 
-The offline example uses a [real PostgreSQL 19 export](examples/postgres-19.catalog.json).
+The offline example uses a [real PostgreSQL 19 export](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/examples/postgres-19.catalog.json).
 Replace the path with your own file when ready.
 
 ```js
 import { readFileSync } from "node:fs";
-import { postgresTarget, validateSchema } from "./dist/index.js";
+import { postgresTarget, validateSchema } from "ddlkit";
 
 const manifest = JSON.parse(readFileSync("examples/postgres-19.catalog.json", "utf8"));
 const target = postgresTarget(manifest);
@@ -90,7 +94,7 @@ and check expressions can contain business rules or sensitive literals.
 Review them before sharing the file.
 
 ```js
-import { validateSchema, checkDomainValue } from "./dist/index.js";
+import { validateSchema, checkDomainValue } from "ddlkit";
 
 const result = validateSchema(`
   CREATE DOMAIN positive AS integer NOT NULL
@@ -138,7 +142,7 @@ and live database SQL are outside that code coverage measurement.
 ## Character settings and SQL modes
 
 ```js
-import { validateSchema, getCollations } from "./dist/index.js";
+import { validateSchema, getCollations } from "ddlkit";
 
 const mysql = { dialect: "mysql", version: "26.10", characterSet: "utf8mb4" };
 const result = validateSchema(`
@@ -175,7 +179,7 @@ every runtime effect of each accepted mode.
 ## Infer an expression type
 
 ```js
-import { inferExpression } from "./dist/index.js";
+import { inferExpression } from "ddlkit";
 
 const hash = inferExpression(
   "SHA2(LOWER(metadata ->> '$.path'), 256)",
@@ -210,8 +214,8 @@ binary results. PostgreSQL uses canonical names such as `integer` and
 
 `validateSchema` runs the same inference over the replayed schema. See its
 `expressions` array for generated columns, defaults, checks and index
-expressions. See [the MySQL output](examples/inference.mysql.json) and
-[the PostgreSQL output](examples/inference.postgresql.json).
+expressions. See [the MySQL output](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/examples/inference.mysql.json) and
+[the PostgreSQL output](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/examples/inference.postgresql.json).
 
 | Conversion | Meaning |
 | --- | --- |
@@ -243,7 +247,7 @@ on all five images. The harness uses temporary isolated containers.
 ## Validate a schema locally
 
 ```js
-import { validateSchema, getFunctions } from "./dist/index.js";
+import { validateSchema, getFunctions } from "ddlkit";
 
 const target = { dialect: "mysql", version: "9.7" };
 const sql = "CREATE TABLE editions (s TEXT, h CHAR(32) AS (MD5(s)) STORED)";
@@ -325,7 +329,7 @@ validator does not validate every intermediate migration state.
 ## Parse, replay and generate
 
 ```js
-import { parse, parseExpression, buildSchema, generate } from "./dist/index.js";
+import { parse, parseExpression, buildSchema, generate } from "ddlkit";
 
 const target = { dialect: "postgresql", version: "19" };
 const sql = `
@@ -359,8 +363,8 @@ dialect that parsed the input. Comments and whitespace are not preserved.
 | PostgreSQL 19.0 | 121 | 10 | 170 |
 
 Counts include repeated cases across versions. The suites overlap. The fixtures
-are in [types.js](test/types.js), [migrations.js](test/migrations.js) and
-[differential.js](test/differential.js). Docker image tags track patch releases.
+are in [types.js](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/types.js), [migrations.js](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/migrations.js) and
+[differential.js](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/differential.js). Docker image tags track patch releases.
 
 - MySQL supports numeric, temporal, character, binary, JSON, geometry, VECTOR,
   ENUM and SET declarations, including common aliases, SRID, character sets and
@@ -381,12 +385,12 @@ are in [types.js](test/types.js), [migrations.js](test/migrations.js) and
 - MySQL supports HASH, KEY, LIST, RANGE, column-based and subpartitioned
   declarations. PostgreSQL supports RANGE, LIST and HASH parents, nested
   PARTITION OF declarations, default partitions and inherited columns.
-  See [runnable examples](test/partitions.js) for both dialects.
+  See [runnable examples](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/partitions.js) for both dialects.
 - Index checks cover prefix lengths, composite key parts, nullable keys,
   foreign key compatibility and common storage limits. InnoDB checks assume
   the default page size. Physical placement, expression-index size estimates
   and extension-specific PostgreSQL operator families need server verification.
-- [Migration examples](test/migrations-advanced.js) exercise MySQL CHANGE,
+- [Migration examples](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/migrations-advanced.js) exercise MySQL CHANGE,
   FIRST and AFTER, index operations, PostgreSQL SET SCHEMA, NOT VALID,
   VALIDATE CONSTRAINT, DROP EXPRESSION, DROP IDENTITY and dependent drops.
   Validation uses the final model, so a transient error in an earlier
@@ -467,14 +471,14 @@ not publish packages.
 - `npm run release:check` enforces library coverage, checks API compatibility and installs the packed
   tarball into a temporary project offline. It checks the file list, TypeScript
   declarations, runtime API and CLI. Run `npm pack` to keep a local tarball.
-  The core is MIT licensed. npm publication is disabled during preview.
+  The core is MIT licensed. The workspace root remains private.
 
 ### Real application schemas and migration replay
 
 Run `npm run test:real` with Docker, curl and network access. The test downloads
 the [Quartz 2.5.0 schemas](https://github.com/quartz-scheduler/quartz/tree/05a497eaed11eb40b8b9a9f98783e30012a199d4/quartz/src/main/resources/org/quartz/impl/jdbcjobstore)
 and selected [Mattermost 10.5.0 migrations](https://github.com/mattermost/mattermost/tree/58bd34fd34cbd7d3da777d627b6cffdf8a532930/server/channels/db/migrations)
-at pinned commits. The [MySQL](test/real/mysql.json) and [PostgreSQL](test/real/postgres.json)
+at pinned commits. The [MySQL](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/real/mysql.json) and [PostgreSQL](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/real/postgres.json)
 manifests pin each file by SHA-256. No connection to an existing database is needed.
 
 Each fresh server runs the Quartz schema and 17 independent or related forward
@@ -504,14 +508,14 @@ names, using an empty name array for unnamed PostgreSQL CREATE INDEX.
 
 ### Generated columns and JSON
 
-[The MySQL path hash fixture](test/complex/path-mysql.sql) has a virtual
+[The MySQL path hash fixture](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/complex/path-mysql.sql) has a virtual
 `CHAR(64)` column generated from `SHA2(LOWER(metadata ->> '$.path'), 256)`.
 The AST preserves the expression text and exposes each function, operator,
 reference and literal separately.
 
 ```js
 import { readFileSync } from "node:fs";
-import { buildSchema, parseExpression } from "./dist/index.js";
+import { buildSchema, parseExpression } from "ddlkit";
 
 const sql = readFileSync("test/complex/path-mysql.sql", "utf8");
 const db = buildSchema(sql, { dialect: "mysql" });
@@ -527,7 +531,7 @@ parseExpression("metadata #>> $1::text[]", { dialect: "postgresql" });
 Bind parameters are recognized in standalone expressions.
 JSON Schema editions and JSON literals remain SQL literals. The database
 evaluates paths, checks data and computes digests. PostgreSQL 18 and 19
-reject indexes on virtual generated columns. The [PostgreSQL fixture](test/complex/path-postgresql.sql)
+reject indexes on virtual generated columns. The [PostgreSQL fixture](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/complex/path-postgresql.sql)
 uses a stored digest from pgcrypto. The two examples agree on the tested
 ASCII string paths and absent keys. Engine-specific collation and JSON null
 semantics can produce different results for other values.
@@ -557,7 +561,7 @@ tree has its own segments. MySQL handles filtering and arithmetic in SQL,
 for example `IF(JSON_EXTRACT(j,'$.nums[1]') > 3, 1, 0)`.
 
 ```js
-import { parseJsonPath, resolveJsonPath } from "./dist/index.js";
+import { parseJsonPath, resolveJsonPath } from "ddlkit";
 const filter = parseJsonPath(
   '$.items[*] ? (@.price * 2 >= $min && @.price < 10).price',
   { dialect: "postgresql" },
@@ -602,8 +606,8 @@ expressions, checks, keys, indexes, predicates and simple views over tables.
 It does not resolve external objects or model every server cascade rule.
 JSON serialization includes the nodes and edges.
 
-See the [MySQL graph](examples/editions.dependencies.json) and
-[PostgreSQL graph](examples/editions.postgresql.dependencies.json).
+See the [MySQL graph](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/examples/editions.dependencies.json) and
+[PostgreSQL graph](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/examples/editions.postgresql.dependencies.json).
 Run `npm run test:paths` with Docker to compare parsed paths with server
 results and verify generated values, index membership and column drops.
 
@@ -611,9 +615,9 @@ results and verify generated values, index membership and column drops.
 
 Ordinary calls retain their names, arguments and nested dependencies.
 The special form `EXTRACT(YEAR FROM d)` keeps the field separate from the
-column reference. See the [MySQL example](examples/advanced.mysql.json),
-[PostgreSQL example](examples/advanced.postgresql.json) and
-[server tests](test/paths/advanced.js).
+column reference. See the [MySQL example](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/examples/advanced.mysql.json),
+[PostgreSQL example](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/examples/advanced.postgresql.json) and
+[server tests](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/paths/advanced.js).
 
 The following results apply to stored generated columns on the tested
 MySQL 9.7, 26.7, 26.10 and PostgreSQL 18, 19 servers.
@@ -637,7 +641,7 @@ Add project-specific metadata through `plugins`. Enable the extension with
 `CREATE EXTENSION` in the migration or `extensions` for an existing installation.
 
 ```js
-import { validateSchema } from "./dist/index.js";
+import { validateSchema } from "ddlkit";
 
 const postal = {
   extension: "ddl_postal",
@@ -658,14 +662,14 @@ const report = validateSchema(`
 console.log(report.columns, report.valid);
 ```
 
-This example uses the test extension defined in [the live checks](test/settings/check.js).
-The [PostgresPlugin interface](src/dialects/settings.ts) also accepts a schema,
+This example uses the test extension defined in [the live checks](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/test/settings/check.js).
+The [PostgresPlugin interface](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/src/dialects/settings.ts) also accepts a schema,
 positional type modifiers, binary operators and cast rules. Registration stays
 local to the target. The application must supply accurate signatures and
 install the extension on the server. Domain checks and plugin code run there.
 
 ```js
-import { buildSchema } from "./dist/index.js";
+import { buildSchema } from "ddlkit";
 
 const db = buildSchema(`
   CREATE EXTENSION IF NOT EXISTS vector;
@@ -698,7 +702,7 @@ commit and SHA-256. Image tags may move between patch releases.
 
 ## Source layout
 
-- [Public exports](src/index.ts) and [AST declarations](src/ast.ts)
-- [Dialect rules and type grammars](src/dialects)
-- [Lexer](src/lexer.ts), [token stream and grammar](src/parser)
-- [Schema replay](src/schema.ts) and [SQL generation](src/generate.ts)
+- [Public exports](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/src/index.ts) and [AST declarations](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/src/ast.ts)
+- [Dialect rules and type grammars](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/src/dialects)
+- [Lexer](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/src/lexer.ts), [token stream and grammar](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/src/parser)
+- [Schema replay](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/src/schema.ts) and [SQL generation](https://github.com/Lior-Altarescu/ddlkit/blob/v0.1.0/packages/core/src/generate.ts)
