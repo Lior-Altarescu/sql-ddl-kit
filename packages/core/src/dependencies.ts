@@ -1,6 +1,7 @@
+import type { DependencyNode } from "sql-ddl-kit-types";
+export type { DependencyNode } from "sql-ddl-kit-types";
 import type { CreateTable, CreateIndex, CreateView } from "./ast.js";
 import type { Expression } from "./parser/expression.js";
-import type { JsonPath, DynamicJsonPath } from "./json-path.js";
 
 export function children(e: Expression): Expression[] {
   switch (e.kind) {
@@ -28,22 +29,7 @@ export function children(e: Expression): Expression[] {
       return [];
   }
 }
-export type DependencyNode = { id: number; table: string[]; name: string } & (
-  | {
-      kind:
-        | "Column"
-        | "Index"
-        | "Call"
-        | "Check"
-        | "PrimaryKey"
-        | "Unique"
-        | "ForeignKey"
-        | "PartitionKey"
-        | "View";
-    }
-  | { kind: "JsonPath"; path: JsonPath }
-  | { kind: "DynamicJsonPath"; path: DynamicJsonPath }
-);
+
 export function buildDependencies(
   tables: CreateTable[],
   indexes: CreateIndex[],

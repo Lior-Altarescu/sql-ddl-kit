@@ -27,7 +27,9 @@ export type {
   ColumnPosition,
   AlterAction,
   AlterTable,
+  DdlOptions,
   CreateExtension,
+  AlterExtension,
   DropExtension,
   SetSession,
   Statement,
@@ -40,6 +42,8 @@ export type {
   DropType,
   RenameTable,
   CreateDomain,
+  AddEnumValue,
+  AlterSequence,
   CreateSequence,
   CreateView,
   DropObject,
@@ -87,3 +91,5 @@ export {
   type DomainValue,
 } from "./semantic/domains.js";
 export type { Domain } from "./dialects/settings.js";
+export type * from "sql-ddl-kit-types";
+export { DDLKit } from "./kit.js";

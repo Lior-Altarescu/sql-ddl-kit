@@ -1,4 +1,6 @@
-import type { Stream } from "../parser/stream.js";
+import { stream, type Stream } from "../parser/stream.js";
+import { resolveDialect, type Target } from "./index.js";
+import { scan } from "../lexer.js";
 
 // A sequence literal's separator or base prefix can span two lexer tokens.
 function sequenceInteger(s: Stream) {
@@ -40,43 +42,64 @@ export function identityOptions(s: Stream) {
   const start = s.here();
   const seen = new Set<string>();
   do {
-    const no = s.eat("NO");
-    const option = s.peek()?.text.toUpperCase() ?? "";
-    if (no && !["MINVALUE", "MAXVALUE", "CYCLE"].includes(option))
-      s.fail("Expected MINVALUE, MAXVALUE or CYCLE after NO");
-    const key = option === "UNLOGGED" ? "LOGGED" : option;
-    if (seen.has(key)) s.fail("Duplicate identity option " + key);
-    seen.add(key);
-    if (no || key === "LOGGED" || key === "CYCLE") s.take();
-    else if (s.eat("SEQUENCE")) {
-      s.need("NAME");
-      if (s.qualified().length > 3) s.fail("Invalid identity sequence name");
-    } else if (s.eat("OWNED")) {
-      s.need("BY");
-      const owner = s.qualified();
-      if (owner.length > 4 || (owner.length === 1 && owner[0] !== "none"))
-        s.fail("Expected OWNED BY table.column or NONE");
-    } else if (s.eat("RESTART")) {
-      if (
-        s.eat("WITH") ||
-        s.is("+") ||
-        s.is("-") ||
-        s.peek()?.kind === "number"
-      )
-        sequenceInteger(s);
-    } else if (s.eat("START")) {
-      s.eat("WITH");
-      sequenceInteger(s);
-    } else if (s.eat("INCREMENT")) {
-      s.eat("BY");
-      if (sequenceInteger(s) === 0n)
-        s.fail("Identity INCREMENT cannot be zero");
-    } else if (s.eat("CACHE")) {
-      if (sequenceInteger(s) <= 0n) s.fail("Identity CACHE must be positive");
-    } else if (s.eat("MINVALUE") || s.eat("MAXVALUE")) sequenceInteger(s);
-    else s.fail("Expected identity sequence option");
+    identityOption(s, seen);
   } while (!s.is(")"));
   const options = s.source(start);
   s.need(")");
   return options;
+}
+
+export function identityOption(s: Stream, seen: Set<string>) {
+  const start = s.here();
+  const no = s.eat("NO");
+  const option = s.peek()?.text.toUpperCase() ?? "";
+  if (no && !["MINVALUE", "MAXVALUE", "CYCLE"].includes(option))
+    s.fail("Expected MINVALUE, MAXVALUE or CYCLE after NO");
+  const key = option === "UNLOGGED" ? "LOGGED" : option;
+  if (seen.has(key)) s.fail("Duplicate identity option " + key);
+  seen.add(key);
+  if (no || key === "LOGGED" || key === "CYCLE") s.take();
+  else if (s.eat("SEQUENCE")) {
+    s.need("NAME");
+    if (s.qualified().length > 3) s.fail("Invalid identity sequence name");
+  } else if (s.eat("OWNED")) {
+    s.need("BY");
+    const owner = s.qualified();
+    if (owner.length > 4 || (owner.length === 1 && owner[0] !== "none"))
+      s.fail("Expected OWNED BY table.column or NONE");
+  } else if (s.eat("RESTART")) {
+    if (s.eat("WITH") || s.is("+") || s.is("-") || s.peek()?.kind === "number")
+      sequenceInteger(s);
+  } else if (s.eat("START")) {
+    s.eat("WITH");
+    sequenceInteger(s);
+  } else if (s.eat("INCREMENT")) {
+    s.eat("BY");
+    if (sequenceInteger(s) === 0n) s.fail("Identity INCREMENT cannot be zero");
+  } else if (s.eat("CACHE")) {
+    if (sequenceInteger(s) <= 0n) s.fail("Identity CACHE must be positive");
+  } else if (s.eat("MINVALUE") || s.eat("MAXVALUE")) sequenceInteger(s);
+  else s.fail("Expected identity sequence option");
+  return [key, s.source(start)] as const;
+}
+
+export function updateIdentityOptions(
+  original: string,
+  changes: Record<string, string>,
+  target: Target,
+) {
+  const dialect = resolveDialect(target);
+  const input = stream(
+    original,
+    scan(original, dialect),
+    dialect.normalizeIdentifier,
+  );
+  const seen = new Set<string>();
+  const options = new Map<string, string>();
+  while (input.peek()) {
+    const [key, sql] = identityOption(input, seen);
+    options.set(key, sql);
+  }
+  for (const [key, sql] of Object.entries(changes)) options.set(key, sql);
+  return [...options.values()].join(" ");
 }

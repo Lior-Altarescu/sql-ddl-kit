@@ -1,8 +1,14 @@
 # Public API compatibility
 
 Run `npm run test:compat` after `npm ci`. The check builds the package and compares
-the package root with the checked-in local 0.1.0 reference. It runs offline
-and is part of `npm run release:check`. The reference predates publication.
+the package root with the checked-in 0.2 reference. It runs offline and is
+part of `npm run release:check`. A separate check against the original 0.1
+reference permits exactly four widened outputs. See the [migration guide](../../docs/migration-0.2.md).
+
+Run `npm run test:api` at the repository root for strict TypeScript and ESM
+checks on isolated installations of each package and its dependencies.
+Run `npm run test:kit:live` for cross-package examples and JSON Schema
+checks against Docker databases using an installation of all four tarballs.
 
 ## What can fail
 
@@ -34,7 +40,7 @@ in the release process.
 1. Check the candidate against the existing baseline. Review any incompatibility
    and document changes consumers need to make.
 2. When the release becomes the new reference, run `npm run compat:snapshot`
-   on its source tree. This replaces `test/api-compat-baseline/` with the
+   on its source tree. This replaces `test/api-compat-v0.2/` with the
    declarations reachable from the package root and a versioned runtime fixture.
 3. Review the generated diff and rerun `npm run release:check`. Keep the
    baseline in version control. CI only reads it.

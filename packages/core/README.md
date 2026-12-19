@@ -12,6 +12,37 @@ npm install sql-ddl-kit
 
 Requires Node.js 22 or later. The package ships ESM and TypeScript declarations. Save any JavaScript example below as `example.mjs` and run `node example.mjs`.
 
+## Configure a parser once
+
+```js
+import { DDLKit } from "sql-ddl-kit";
+
+const kit = new DDLKit({ dialect: "postgresql", version: "18" });
+const schema = kit.buildSchema("CREATE TABLE users(id INT PRIMARY KEY);");
+console.log(kit.validate(schema).valid);
+```
+
+```text
+true
+```
+
+Core 0.2.x re-exports `DatabaseConfig`, `Schema` and the plugin interfaces from [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). This dependency contains declarations only. You can import both the runtime class and types from core.
+
+```ts
+import { DDLKit, type DatabaseConfig, type Schema } from "sql-ddl-kit";
+
+const config = { dialect: "mysql", version: "9.7" } satisfies DatabaseConfig;
+const kit = new DDLKit(config);
+const model: Schema = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
+console.log(model.tables.length); // 1
+```
+
+Register plugins before preparing models. A prepared model belongs to the instance that built it. When upgrading from 0.1.x, recompile exhaustive AST handlers for the new statement and action variants. See [configured instances](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md#configured-instances).
+
+## Migration support in 0.2.0
+
+Replay MySQL table option changes, repartitioning and standalone spatial indexes. For PostgreSQL, track leaf partition attachment and detachment. See the [table change fields](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md#table-changes-in-020) when reading `ALTER TABLE` statements with an empty `actions` array.
+
 ## Parse a table
 
 ```js

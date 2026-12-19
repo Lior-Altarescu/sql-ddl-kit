@@ -1,35 +1,26 @@
+import type { SqlLimits } from "sql-ddl-kit-types";
+export type { SqlLimits } from "sql-ddl-kit-types";
 import {
   pgSettings,
   mysqlCollations,
   sqlModes,
-  type PostgresSettings,
-  type MysqlSettings,
   type PostgresPlugin,
 } from "./settings.js";
 import { mysql } from "./mysql.js";
 import { postgresql } from "./postgresql.js";
 const dialects = { mysql, postgresql };
-type SqlLimits = {
-  /** Maximum input length in UTF-16 code units, including whitespace and comments. */
-  maxInputLength?: number;
-  /** Maximum number of SQL tokens across the input, excluding comments and whitespace. */
-  maxTokens?: number;
-};
-export type Dialect = (typeof dialects)[keyof typeof dialects] & SqlLimits & {
-  version: string;
-  modes: Set<string>;
-  discovered: boolean;
-  catalogTypes: readonly import("./settings.js").ExtensionType[];
-  plugins: readonly PostgresPlugin[];
-  standardConformingStrings: boolean;
-  extensions: Map<string, string | undefined>;
-};
-export type Target = {
-  [K in keyof typeof dialects]: {
-    dialect: K;
-    version?: (typeof dialects)[K]["versions"][number];
-  } & SqlLimits & (K extends "postgresql" ? PostgresSettings : MysqlSettings);
-}[keyof typeof dialects];
+
+export type Dialect = (typeof dialects)[keyof typeof dialects] &
+  SqlLimits & {
+    version: string;
+    modes: Set<string>;
+    discovered: boolean;
+    catalogTypes: readonly import("./settings.js").ExtensionType[];
+    plugins: readonly PostgresPlugin[];
+    standardConformingStrings: boolean;
+    extensions: Map<string, string | undefined>;
+  };
+export type Target = import("sql-ddl-kit-types").DatabaseConfig;
 export function resolveDialect(target: Target): Dialect {
   const dialect = Object.hasOwn(dialects, target.dialect)
     ? dialects[target.dialect]
@@ -116,8 +107,12 @@ export function getExtensionTypes(
 }
 export function getCollations(target: MysqlTarget): MysqlCollation[];
 export function getCollations(target: PostgresTarget): PostgresCollation[];
-export function getCollations(target: Target): MysqlCollation[] | PostgresCollation[];
-export function getCollations(target: Target): MysqlCollation[] | PostgresCollation[] {
+export function getCollations(
+  target: Target,
+): MysqlCollation[] | PostgresCollation[];
+export function getCollations(
+  target: Target,
+): MysqlCollation[] | PostgresCollation[] {
   const { version } = resolveDialect(target);
   if (target.dialect === "mysql")
     return [...mysqlCollations].map(([name, info]) => ({ name, ...info }));

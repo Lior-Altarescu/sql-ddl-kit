@@ -2,6 +2,35 @@
 
 Use named ESM imports from `sql-ddl-kit`. The package root exports the runtime API and TypeScript types. Internal files under `dist/` can change between releases.
 
+## Configured instances
+
+`DDLKit` takes a `DatabaseConfig` and freezes a private copy. Use `MySQLConfig` or `PostgreSQLConfig` for a dialect-specific type. Existing `Target`, `MysqlTarget` and `PostgresTarget` types still work.
+
+```js
+import { DDLKit } from "sql-ddl-kit";
+const kit = new DDLKit({ dialect: "mysql", version: "9.7" });
+const model = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
+console.log(kit.validate(model).valid);
+```
+
+```text
+true
+```
+
+Use `kit.parse(sql)` for statements, `kit.generate(statements)` to render them, and `kit.buildSchema(sql)` for the resulting schema. Instance models are frozen and associated with the original SQL via a weak reference. Pass the same model to validation and registered plugins. Other instances and standalone models require the original SQL. The standalone builder continues to return mutable models.
+
+Chain `kit.use(plugin)` and retain its return value for TypeScript inference. Each plugin adds methods to that instance. Duplicate plugin names, reserved methods and method collisions throw. Plugins run in your process and must be trusted. A plugin implements `DDLKitPlugin` and receives `context.config`, `context.schema(input)` and `context.source(model)`.
+
+Register the diff plugin before building models to preserve its supported routines, grants, policies, views and other extended definitions. Inspect `schema.objects` for their identities and SQL. Treat models and source SQL as sensitive. Literal seed values are redacted from object descriptions, while trusted plugins can access the original input.
+
+A plugin may implement `plugin.prepareSchema(sql, config)` to supply a relational model and extended definitions. Adapters run in registration order. Returning `undefined` delegates to the next adapter, and the built-in builder handles unclaimed input. Invalid claimed syntax must throw. Use a fresh model for every input. The original SQL is associated with the model only for its owning instance.
+
+The validator checks the relational projection. When additional definitions remain unchecked, `complete` is false, `unvalidatedObjects` lists their kinds and `valid` is null unless a confirmed error makes it false. This does not establish procedural correctness or allow a role to execute the SQL. JSON Schema describes rows and includes inherited columns for supported PostgreSQL inheritance. Diff planning reuses prepared definitions and still independently verifies generated structural SQL.
+
+## Upgrading to 0.2.0
+
+The return type of `parse` includes new `Statement` and `AlterAction` variants. Check exhaustive switches over statements and `AlterTable` actions, then recompile TypeScript consumers. Existing runtime exports remain available.
+
 ## Trace an indexed JSON value
 
 ```js
@@ -28,16 +57,16 @@ if (result.valid === true) {
 }
 ```
 
-## Choose a target
+## Choose a database config
 
-Pass a `Target` to each parser call. Pin the version for reproducible results. Omitting it selects the last version in the relevant row.
+Pass a `DatabaseConfig` to the constructor or to individual functions. Pin the version for reproducible results. Omitting it selects the last version in the relevant row.
 
 | Type | Dialect | Versions |
 | --- | --- | --- |
-| `MysqlTarget` | `"mysql"` | `"9.7"`, `"26.7"`, `"26.10"` |
-| `PostgresTarget` | `"postgresql"` | `"18"`, `"19"` |
+| `MySQLConfig` | `"mysql"` | `"9.7"`, `"26.7"`, `"26.10"` |
+| `PostgreSQLConfig` | `"postgresql"` | `"18"`, `"19"` |
 
-In TypeScript, use `const pg = { dialect: "postgresql", version: "19" } satisfies PostgresTarget` with `import type { PostgresTarget } from "sql-ddl-kit"`. See `MysqlSettings` and `PostgresSettings` for dialect options.
+In TypeScript, use `const pg = { dialect: "postgresql", version: "19" } satisfies PostgreSQLConfig` with `import type { PostgreSQLConfig } from "sql-ddl-kit"`. See `MysqlSettings` and `PostgresSettings` for dialect options.
 
 The SQL lexer accepts optional nonnegative safe integers `maxInputLength` (UTF-16 code units including comments) and `maxTokens` (SQL tokens across the input). Both default to unlimited. These bounds do not cap memory or elapsed time.
 
@@ -52,17 +81,37 @@ absent when the modifier is omitted. Replay skips propagation to partitions
 for these statements. Check individual operations against PostgreSQL because
 some changes must apply to every partition.
 
+### Table changes in 0.2.0
+
+Check the optional properties on `AlterTable` as well as its `actions` array. A statement containing only a table option or partition change has no column actions.
+
+| Dialect | SQL | AST |
+| --- | --- | --- |
+| MySQL | `ALTER TABLE t ADD v INT, ALGORITHM=INSTANT, LOCK=DEFAULT` | `algorithm: "INSTANT"`, `lock: "DEFAULT"` |
+| MySQL | `CREATE INDEX ix ON t(v) ALGORITHM=INPLACE LOCK=NONE` | `algorithm: "INPLACE"`, `lock: "NONE"` |
+| PostgreSQL | `CREATE INDEX CONCURRENTLY ix ON t(v)` | `concurrently: true` |
+| MySQL | `ALTER TABLE t DEFAULT CHARSET=utf8mb4, MODIFY COLUMN body TEXT` | `options.CHARSET` and a column action |
+| MySQL | `ALTER TABLE t PARTITION BY HASH(id) PARTITIONS 2` | `partitionBy` with the partition definition |
+| MySQL | `ALTER TABLE t REMOVE PARTITIONING` | `partitionBy: null` |
+| MySQL | `CREATE SPATIAL INDEX geo ON locations(point_col)` | `CreateIndex.spatial: true` |
+| PostgreSQL | `ALTER TABLE logs ATTACH PARTITION logs_older DEFAULT` | `partitionLink.child` and a bound |
+| PostgreSQL | `ALTER TABLE logs DETACH PARTITION logs_older` | `partitionLink.bound: null` |
+
+MySQL `ALTER TABLE` actions and table options, `CREATE INDEX` and `DROP INDEX` retain explicit `ALGORITHM` and `LOCK` clauses in uppercase. Omitted controls remain absent. PostgreSQL `CREATE INDEX` and `DROP INDEX` retain `CONCURRENTLY`. Use `parse` to inspect these requests. `generate` reproduces them, while `buildSchema` excludes them from the resulting index definitions. Actual algorithm eligibility and locking depend on the table, engine and server version.
+
+An absent `partitionBy` leaves the table's partitioning unchanged. PostgreSQL replay handles leaf attachments conservatively. It checks column identity and type declarations but cannot inspect existing rows, validate every inherited constraint or resolve arbitrary equivalent type aliases. Verify the migration on a disposable server with representative data before deployment.
+
 ## Parse and replay migrations
 
 | Function | Result |
 | --- | --- |
-| `tokenize(sql, target)` | `Token[]` with original text and source spans |
-| `parse(sql, target)` | `Statement[]` in input order. Narrow each statement by `kind`. |
-| `parseExpression(sql, target)` | A standalone `Expression` tree |
-| `parseJsonPath(raw, target)` | A dialect-specific `JsonPath` with parsed segments |
-| `resolveJsonPath(spec, value, target)` | A `JsonPath` from a `DynamicJsonPath` and a supplied string, number or string array |
-| `generate(statements, target)` | Formatted SQL. Original whitespace and comments may change. |
-| `buildSchema(sql, target)` | A `Schema` after replaying supported statements from an empty schema |
+| `tokenize(sql, config)` | `Token[]` with original text and source spans |
+| `parse(sql, config)` | `Statement[]` in input order. Narrow each statement by `kind`. |
+| `parseExpression(sql, config)` | A standalone `Expression` tree |
+| `parseJsonPath(raw, config)` | A dialect-specific `JsonPath` with parsed segments |
+| `resolveJsonPath(spec, value, config)` | A `JsonPath` from a `DynamicJsonPath` and a supplied string, number or string array |
+| `generate(statements, config)` | Formatted SQL. Original whitespace and comments may change. |
+| `buildSchema(sql, config)` | A `Schema` after replaying supported statements from an empty schema |
 
 Use `schema.getTable("documents")` or `schema.getTable(["public", "documents"])` for a qualified name. Both table and graph column lookups can return `undefined`. Check table constraints for inline indexes as well as `schema.indexes` for separate index statements.
 
@@ -70,7 +119,7 @@ Each `DependencyGraph` edge points from a dependency to its consumer. `dependenc
 
 ## Interpret validation results
 
-`validateSchema(sql, target)` returns a `ValidationResult` with columns, inferred expressions and diagnostics. `inferExpression(input, target, options?)` accepts SQL or an expression tree and returns an `InferenceResult` with the typed tree, inferred type, risks and any destination conversion. Use `options.columns` to map names to SQL types, `parameters` for ordered parameter types and `destination` for the target SQL type.
+`validateSchema(sql, config)` returns a `ValidationResult` with columns, inferred expressions and diagnostics. `inferExpression(input, config, options?)` accepts SQL or an expression tree and returns an `InferenceResult` with the typed tree, inferred type, risks and any destination conversion. Use `options.columns` to map names to SQL types, `parameters` for ordered parameter types and `destination` for the target SQL type.
 
 | `valid` | Meaning |
 | --- | --- |
@@ -84,10 +133,10 @@ Invalid SQL syntax or an exceeded lexer limit can throw `SqlSyntaxError`. Its `p
 
 ## Inspect catalogs and extensions
 
-- `getFunctions(target, name?)` lists registered function signatures, optionally filtered by name.
-- `getCollations(target)` returns `MysqlCollation[]` or `PostgresCollation[]`. Discovered PostgreSQL entries can include schema, visibility and determinism.
-- `getExtensionTypes(pg)` returns `RegisteredExtensionType[]` for the PostgreSQL target.
-- `postgresTarget(manifest)` validates a decoded catalog and builds an offline PostgreSQL target.
+- `getFunctions(config, name?)` lists registered function signatures, optionally filtered by name.
+- `getCollations(config)` returns `MysqlCollation[]` or `PostgresCollation[]`. Discovered PostgreSQL entries can include schema, visibility and determinism.
+- `getExtensionTypes(pg)` returns `RegisteredExtensionType[]` for the PostgreSQL config.
+- `postgresTarget(manifest)` validates a decoded catalog and builds an offline PostgreSQL config.
 - `checkDomainValue(domain, value)` checks a scalar or null against supported domain constraints. Inspect `violations` and `unresolved` when `valid` is false or null.
 
 `discoverPostgresCatalog(client)` runs `postgresCatalogSQL` using a supplied `PostgresCatalogClient`. Its async `query(sql)` must return a first row with a `manifest` field containing an object or JSON string. The caller owns the connection.
@@ -105,4 +154,4 @@ export function loadOffline(json) {
 }
 ```
 
-Store the versioned `PostgresManifest` (`postgres-catalog/v1`) privately if object names or constraint literals are sensitive. Refresh it when extensions, visibility or database settings change. `postgresTarget` validates the decoded manifest and returns a target usable offline.
+Store the versioned `PostgresManifest` (`postgres-catalog/v1`) privately if object names or constraint literals are sensitive. Refresh it when extensions, visibility or database settings change. `postgresTarget` validates the decoded manifest and returns a config usable offline.

@@ -1,10 +1,18 @@
 {
   "name": "sql-ddl-kit-json-schema",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "private": false,
   "homepage": "https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/packages/json-schema#readme",
   "bugs": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues",
-  "keywords": ["sql", "ddl", "json-schema", "mysql", "postgresql", "typescript", "validation"],
+  "keywords": [
+    "sql",
+    "ddl",
+    "json-schema",
+    "mysql",
+    "postgresql",
+    "typescript",
+    "validation"
+  ],
   "description": "Generate JSON Schema for MySQL and PostgreSQL rows, inserts and updates from SQL DDL and migrations.",
   "license": "MIT",
   "type": "module",
@@ -29,7 +37,7 @@
     "dist/**/*.d.ts"
   ],
   "dependencies": {
-    "sql-ddl-kit": "^0.1.2"
+    "sql-ddl-kit": "^0.2.0"
   },
   "scripts": {
     "build": "tsc",
@@ -42,5 +50,9 @@
   "devDependencies": {
     "ajv": "^8.20.0",
     "ajv-formats": "^3.0.1"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
   }
 }

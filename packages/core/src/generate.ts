@@ -6,6 +6,7 @@ import type {
   Constraint,
   DataType,
   AlterAction,
+  DdlOptions,
 } from "./ast.js";
 import type { Expression } from "./parser/expression.js";
 import { resolveDialect, type Target } from "./dialects/index.js";
@@ -21,6 +22,10 @@ export function generate(
   const exists = (yes: boolean) => (yes ? " IF EXISTS" : "");
   const absent = (yes: boolean) => (yes ? " IF NOT EXISTS" : "");
   const opt = (v: string | null) => (v ? " " + v : "");
+  const ddlOptions = (s: DdlOptions) => [
+    ...(s.algorithm ? ["ALGORITHM=" + s.algorithm] : []),
+    ...(s.lock ? ["LOCK=" + s.lock] : []),
+  ];
   function type(t: DataType) {
     const args = t.arguments.length ? "(" + t.arguments.join(", ") + ")" : "";
     const mods = t.modifiers
@@ -134,10 +139,20 @@ export function generate(
       switch (c.kind) {
         case "Index":
           return (
-            (c.unique ? "UNIQUE " : "") +
+            (c.unique
+              ? "UNIQUE "
+              : c.fulltext
+                ? "FULLTEXT "
+                : c.spatial
+                  ? "SPATIAL "
+                  : "") +
             "INDEX " +
             (c.indexName ? id(c.indexName) + " " : "") +
-            (c.parts ? "(" + indexParts(c.parts) + ")" : keys(c.columns))
+            (c.parts ? "(" + indexParts(c.parts) + ")" : keys(c.columns)) +
+            (c.mysqlBtree ? " USING BTREE" : "") +
+            (c.indexComment ? " COMMENT " + c.indexComment : "") +
+            (c.parser ? " WITH PARSER " + id(c.parser) : "") +
+            (c.invisible ? " INVISIBLE" : "")
           );
         case "Comment":
           return "COMMENT " + c.text;
@@ -147,7 +162,12 @@ export function generate(
         case "Unique":
           return (
             (c.kind === "Unique" ? "UNIQUE" : "PRIMARY KEY") +
-            (inline ? "" : " " + keys(c.columns))
+            (c.usingIndex
+              ? " USING INDEX " + id(c.usingIndex)
+              : inline
+                ? ""
+                : " " + keys(c.columns)) +
+            timing(c)
           );
         case "ForeignKey":
           return (
@@ -155,7 +175,8 @@ export function generate(
             "REFERENCES " +
             path(c.table) +
             (c.references.length ? keys(c.references) : "") +
-            opt(c.actions)
+            opt(c.actions) +
+            timing(c)
           );
         case "Default":
           return "DEFAULT " + expr(c.tree);
@@ -164,6 +185,7 @@ export function generate(
             "CHECK (" +
             expr(c.tree) +
             ")" +
+            (c.noInherit ? " NO INHERIT" : "") +
             (c.enforced === undefined
               ? ""
               : c.enforced
@@ -229,6 +251,17 @@ export function generate(
         return (
           "DROP " + a.key + (a.key === "PRIMARY KEY" ? "" : " " + id(a.name))
         );
+      case "AddIdentity":
+        return "ALTER COLUMN " + id(a.name) + " ADD " + constraint(a.identity);
+      case "SetIdentity":
+        return (
+          "ALTER COLUMN " +
+          id(a.name) +
+          (a.generation ? " SET GENERATED " + a.generation.toUpperCase() : "") +
+          Object.values(a.options)
+            .map((o) => " SET " + o)
+            .join("")
+        );
       case "DropExpression":
       case "DropIdentity":
         return (
@@ -288,6 +321,17 @@ export function generate(
       case "SetSession":
         return s.sql;
       case "CreateTable":
+        if (s.mysqlLike)
+          return (
+            "CREATE " +
+            (s.temporary ? "TEMPORARY " : "") +
+            "TABLE" +
+            absent(s.ifNotExists) +
+            " " +
+            path(s.name) +
+            " LIKE " +
+            path(s.mysqlLike)
+          );
         return (
           "CREATE " +
           (s.temporary ? "TEMPORARY " : "") +
@@ -298,10 +342,38 @@ export function generate(
           (s.partitionOf
             ? " PARTITION OF " +
               path(s.partitionOf.parent) +
+              (s.partitionOverrides
+                ? " (" +
+                  s.partitionOverrides
+                    .map((local, i, list) => {
+                      // PostgreSQL allows one override clause per inherited column.
+                      if (
+                        local.column !== undefined &&
+                        list[i - 1]?.column === local.column
+                      )
+                        return " " + constraint(local.constraint, true);
+                      const clause =
+                        local.column === undefined
+                          ? constraint(local.constraint)
+                          : id(local.column) +
+                            " " +
+                            constraint(local.constraint, true);
+                      return (i ? ", " : "") + clause;
+                    })
+                    .join("") +
+                  ")"
+                : "") +
               " " +
               partitions.child(s.partitionOf.bound)
             : " (" +
               [
+                ...(s.likeWithDefaultsAndConstraints
+                  ? [
+                      "LIKE " +
+                        path(s.likeWithDefaultsAndConstraints) +
+                        " INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING GENERATED",
+                    ]
+                  : []),
                 ...s.columns.map(column),
                 ...s.constraints.map((c) => constraint(c)),
               ].join(", ") +
@@ -329,7 +401,24 @@ export function generate(
           " " +
           path(s.name) +
           " " +
-          s.actions.map(action).join(", ")
+          (s.partitionLink
+            ? s.partitionLink.bound
+              ? "ATTACH PARTITION " +
+                path(s.partitionLink.child) +
+                " " +
+                partitions.child(s.partitionLink.bound)
+              : "DETACH PARTITION " + path(s.partitionLink.child)
+            : s.partitionBy === null
+              ? "REMOVE PARTITIONING"
+              : s.partitionBy
+                ? partitions.by(s.partitionBy).trimStart()
+                : [
+                    ...Object.entries(s.options ?? {}).map(
+                      ([name, value]) => name + "=" + value,
+                    ),
+                    ...s.actions.map(action),
+                    ...ddlOptions(s),
+                  ].join(", "))
         );
       case "CreateExtension":
         return (
@@ -341,6 +430,13 @@ export function generate(
           (s.version ? " VERSION " + s.version : "") +
           (s.cascade ? " CASCADE" : "")
         );
+      case "AlterExtension":
+        return (
+          "ALTER EXTENSION " +
+          id(s.name) +
+          " UPDATE" +
+          (s.version ? " TO " + s.version : "")
+        );
       case "DropExtension":
         return (
           "DROP EXTENSION" +
@@ -349,33 +445,51 @@ export function generate(
           id(s.name) +
           opt(s.behavior)
         );
+      case "AttachIndexPartition":
+        return (
+          "ALTER INDEX " + path(s.name) + " ATTACH PARTITION " + path(s.child)
+        );
       case "CreateIndex":
         return (
           "CREATE " +
-          (s.unique ? "UNIQUE " : s.fulltext ? "FULLTEXT " : "") +
+          (s.unique
+            ? "UNIQUE "
+            : s.fulltext
+              ? "FULLTEXT "
+              : s.spatial
+                ? "SPATIAL "
+                : "") +
           "INDEX" +
+          (s.concurrently ? " CONCURRENTLY" : "") +
           absent(s.ifNotExists) +
           (s.name.length ? " " + path(s.name) : "") +
-          " ON " +
+          (s.only ? " ON ONLY " : " ON ") +
           path(s.table) +
           (s.method ? " USING " + id(s.method) : "") +
           " (" +
           indexParts(s.columns) +
           ")" +
+          (s.mysqlBtree ? " USING BTREE" : "") +
+          (s.indexComment ? " COMMENT " + s.indexComment : "") +
+          (s.parser ? " WITH PARSER " + id(s.parser) : "") +
+          (s.invisible ? " INVISIBLE" : "") +
           (s.options
             ? " WITH (" +
               s.options.map((o) => id(o.name) + " = " + o.value).join(", ") +
               ")"
             : "") +
-          (s.where ? " WHERE " + expr(s.where) : "")
+          (s.where ? " WHERE " + expr(s.where) : "") +
+          opt(ddlOptions(s).join(" "))
         );
       case "DropIndex":
         return (
           "DROP INDEX" +
+          (s.concurrently ? " CONCURRENTLY" : "") +
           exists(s.ifExists) +
           " " +
           path(s.name) +
-          (s.table ? " ON " + path(s.table) : "")
+          (s.table ? " ON " + path(s.table) : "") +
+          opt(ddlOptions(s).join(" "))
         );
       case "CreateDomain":
         return [
@@ -385,6 +499,8 @@ export function generate(
           type(s.dataType),
           ...s.constraints.map((c) => constraint(c, true)),
         ].join(" ");
+      case "AlterSequence":
+        return ["ALTER SEQUENCE", path(s.name), ...s.options].join(" ");
       case "CreateSequence":
         return [
           "CREATE SEQUENCE" + absent(s.ifNotExists),
@@ -413,6 +529,14 @@ export function generate(
           " " +
           path(s.name) +
           opt(s.behavior ?? null)
+        );
+      case "AddEnumValue":
+        return (
+          "ALTER TYPE " +
+          path(s.name) +
+          " ADD VALUE " +
+          s.value +
+          (s.before ? " BEFORE " + s.before : "")
         );
       case "CreateEnum":
         return (
@@ -449,4 +573,19 @@ export function generate(
     }
   }
   return statements.map((s) => statement(s) + ";").join("\n");
+}
+
+function timing(c: { deferrable?: boolean; initiallyDeferred?: boolean }) {
+  return (
+    (c.deferrable === undefined
+      ? ""
+      : c.deferrable
+        ? " DEFERRABLE"
+        : " NOT DEFERRABLE") +
+    (c.initiallyDeferred === undefined
+      ? ""
+      : c.initiallyDeferred
+        ? " INITIALLY DEFERRED"
+        : " INITIALLY IMMEDIATE")
+  );
 }

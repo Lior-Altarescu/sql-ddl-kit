@@ -1,45 +1,15 @@
-import {
-  annotatePaths,
-  type JsonPath,
-  type DynamicJsonPath,
-} from "../json-path.js";
+import type { Expression } from "sql-ddl-kit-types";
+export type { Expression } from "sql-ddl-kit-types";
+import { annotatePaths } from "../json-path.js";
 import type { Stream } from "./stream.js";
 import type { Dialect, Target } from "../dialects/index.js";
 import { resolveDialect } from "../dialects/index.js";
 import { children } from "../dependencies.js";
-import { SqlSyntaxError, scan, type Span } from "../lexer.js";
+import { SqlSyntaxError, scan } from "../lexer.js";
 import { stream } from "./stream.js";
 import { dataType } from "./data-type.js";
 import type { DataType } from "../ast.js";
-export type Expression = Span & {
-  jsonPaths?: JsonPath[];
-  dynamicPaths?: DynamicJsonPath[];
-} & (
-    | {
-        kind: "Case";
-        subject?: Expression;
-        branches: { when: Expression; then: Expression }[];
-        otherwise?: Expression;
-      }
-    | { kind: "Collate"; operand: Expression; collation: string[] }
-    | { kind: "Parameter"; text: string }
-    | { kind: "Subscript"; operand: Expression; index: Expression }
-    | { kind: "Literal"; text: string }
-    | { kind: "Reference"; name: string[]; quoted?: boolean }
-    | {
-        kind: "Call";
-        name: string[];
-        args: Expression[];
-        extractField?: string;
-        usingCharset?: string;
-      }
-    | { kind: "Unary"; operator: string; operand: Expression }
-    | { kind: "Binary"; operator: string; left: Expression; right: Expression }
-    | { kind: "Group"; items: Expression[] }
-    | { kind: "List"; items: Expression[] }
-    | { kind: "Array"; items: Expression[] }
-    | { kind: "Cast"; operand: Expression; dataType: DataType; array?: boolean }
-  );
+
 const precedence = new Map(
   [
     ["OR"],
@@ -136,6 +106,18 @@ export function expression(
       ...span(start),
     };
   } else if (
+    dialect.columnAttributes &&
+    is("INTERVAL") &&
+    peek(1)?.kind === "number" &&
+    /^(YEAR|QUARTER|MONTH|WEEK|DAY|HOUR|MINUTE|SECOND|MICROSECOND)$/i.test(
+      peek(2)?.text ?? "",
+    )
+  ) {
+    take();
+    take();
+    take();
+    left = { kind: "Literal", text: s.source(start), ...span(start) };
+  } else if (
     t.kind === "number" ||
     t.kind === "string" ||
     ["TRUE", "FALSE", "NULL"].some(is)
@@ -143,7 +125,7 @@ export function expression(
     left = { kind: "Literal", text: take().text, ...span(start) };
   } else if (
     t.kind === "word" &&
-    ((dialect.columnAttributes && /^_[a-z0-9_]+$/i.test(t.text)) ||
+    ((dialect.columnAttributes && /^(?:_[a-z0-9_]+|b|x)$/i.test(t.text)) ||
       ["DATE", "TIME", "TIMESTAMP"].some(is) ||
       (dialect.typeCasts && is("INTERVAL"))) &&
     peek(1)?.kind === "string"

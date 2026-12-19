@@ -1,0 +1,125 @@
+import { inputModel } from "./prepared.js";
+import { parse, type Target } from "sql-ddl-kit";
+import {
+  planMigration,
+  previewDDL,
+  type DiffOptions,
+  type SchemaInput,
+  type Rename,
+} from "./analysis.js";
+import { readSnapshot } from "./introspect.js";
+
+export interface DeploymentOptions extends DiffOptions {
+  /** Recreate explicitly selected trailing columns after verifying every value is null. */
+  reorderNullColumns?: readonly { table: string[]; columns: string[] }[];
+  /** PostgreSQL source dumps only. Ignore simple literal seed INSERT statements. */
+  ignoreSourceInserts?: boolean;
+  /** Authorize this exact literal MySQL definer for an isolated arithmetic function addition. */
+  mysqlDefiner?: { user: string; host: string };
+  /** PostgreSQL only. Selected tables and their partitions must be empty. */
+  rebuildEmptyTables?: readonly string[][];
+  /** PostgreSQL views explicitly allowed to lose their identity and grants. */
+  recreateViews?: readonly string[][];
+  transaction?: boolean;
+}
+function inverseRenames(renames: readonly Rename[]): Rename[] {
+  const moves = new Map(
+    renames
+      .filter((r) => r.object === "table")
+      .map((r) => [JSON.stringify(r.from), r.to]),
+  );
+  return renames.map((r) =>
+    r.object === "table"
+      ? { object: "table", from: r.to, to: r.from }
+      : {
+          object: "column",
+          table: moves.get(JSON.stringify(r.table)) ?? r.table,
+          from: r.to,
+          to: r.from,
+        },
+  );
+}
+
+/** Builds a review artifact. No connection or automatic execution. */
+export function planDeployment(
+  before: SchemaInput,
+  after: SchemaInput,
+  target: Target,
+  options: DeploymentOptions = {},
+  outerTransaction = false,
+) {
+  if (options.transaction && target.dialect !== "postgresql")
+    throw new Error("Transaction wrapping requires standard PostgreSQL DDL");
+  const plan = planMigration(before, after, target, options);
+  const indexes = plan.changes.every(
+    (c) => c.object === "index" && c.kind === "add",
+  );
+  let forwardSQL = previewDDL(before, after, target, options);
+  const statements = indexes ? parse(forwardSQL, target) : [];
+  // InnoDB may discard an automatically created supporting index when a
+  // covering index is added. SHOW CREATE cannot prove its provenance.
+  const coversForeignKey =
+    target.dialect === "mysql" &&
+    indexes &&
+    inputModel(
+      typeof before === "string" ? before : readSnapshot(before, target),
+      target,
+      options,
+    ).relationships.some((fk) =>
+      statements.some(
+        (s) =>
+          s.kind === "CreateIndex" &&
+          JSON.stringify(s.table) === JSON.stringify(fk.from) &&
+          fk.columns.every(
+            (name, i) =>
+              s.columns[i]?.name?.toLowerCase() === name.toLowerCase(),
+          ),
+      ),
+    );
+  const reversible =
+    !coversForeignKey &&
+    ((indexes &&
+      statements.every((s) => s.kind === "CreateIndex" && !s.ifNotExists)) ||
+      plan.changes.every((c) => c.kind === "rename"));
+  let rollbackSQL = reversible
+    ? previewDDL(after, before, target, {
+        renames: inverseRenames(options.renames ?? []),
+      })
+    : null;
+  if (options.transaction && !outerTransaction && forwardSQL) {
+    forwardSQL = "BEGIN;\n" + forwardSQL + "\nCOMMIT;";
+    if (rollbackSQL) rollbackSQL = "BEGIN;\n" + rollbackSQL + "\nCOMMIT;";
+  }
+  return {
+    ...plan,
+    forwardSQL,
+    rollbackSQL,
+    rollbackReason: coversForeignKey
+      ? "A new index can replace the index supporting a MySQL foreign key. Inspect live indexes before rollback."
+      : reversible
+        ? null
+        : "Reverse DDL cannot guarantee recovery of stored values or dependencies. Prepare a reviewed recovery plan.",
+  };
+}
+
+// Preserve the physical table and its dependent objects when consumers only
+// require a specific result-column order.
+export function columnOrderQuery(
+  before: SchemaInput,
+  after: SchemaInput,
+  target: Target,
+): string {
+  const { changes } = planMigration(before, after, target);
+  if (changes.length !== 1 || changes[0].object !== "columnOrder")
+    throw new Error("Expected only a column order change on one table");
+  const q = target.dialect === "mysql" ? "`" : '"';
+  const quote = (s: string) => q + s.replaceAll(q, q + q) + q;
+  const change = changes[0];
+  return (
+    "SELECT " +
+    (change.after as string[]).map(quote).join(", ") +
+    " FROM " +
+    change.table.map(quote).join(".") +
+    ";"
+  );
+}

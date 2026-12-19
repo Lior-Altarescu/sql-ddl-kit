@@ -50,6 +50,24 @@ try {
       `Unexpected ${file}`,
     );
 
+  const dependencies = ["types"].map((name) => {
+    const [archive] = Object.values(
+      JSON.parse(
+        npm(
+          [
+            "pack",
+            "--workspaces=false",
+            "--ignore-scripts",
+            "--json",
+            "--pack-destination",
+            cwd,
+          ],
+          join(process.cwd(), "..", name),
+        ),
+      ),
+    );
+    return join(cwd, archive.filename);
+  });
   writeFileSync(
     join(cwd, "package.json"),
     JSON.stringify({ private: true, type: "module" }),
@@ -60,6 +78,7 @@ try {
       "--offline",
       "--ignore-scripts",
       "--no-audit",
+      ...dependencies,
       "--no-fund",
       join(cwd, pack.filename),
     ],

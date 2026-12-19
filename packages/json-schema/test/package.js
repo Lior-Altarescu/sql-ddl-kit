@@ -23,12 +23,31 @@ try {
       file.path,
       /^(dist\/[a-z-]+\.(js|d\.ts)|README\.md|LICENSE|package\.json)$/,
     );
+  const dependencies = ["types", "core"].map((name) => {
+    const [archive] = Object.values(
+      JSON.parse(
+        npm(
+          [
+            "pack",
+            "--workspaces=false",
+            "--ignore-scripts",
+            "--json",
+            "--pack-destination",
+            cwd,
+          ],
+          join(process.cwd(), "..", name),
+        ),
+      ),
+    );
+    return join(cwd, archive.filename);
+  });
   writeFileSync(join(cwd, "package.json"), '{"private":true,"type":"module"}');
   npm([
     "install",
     "--ignore-scripts",
     "--no-fund",
     "--no-audit",
+    ...dependencies,
     "./" + pack.filename,
   ]);
   const dir = join(cwd, "node_modules", pack.name);
@@ -36,7 +55,7 @@ try {
   const samples = [
     ...readme.matchAll(/```js\n((?:(?!```)[^])*?)```\s*```json\n([^]*?)```/g),
   ];
-  assert.equal(samples.length, 2);
+  assert.equal(samples.length, 3);
   for (const [, js, out] of samples)
     assert.deepEqual(
       JSON.parse(
@@ -72,7 +91,7 @@ try {
     pack.size,
     "bytes,",
     pack.files.length,
-    "files. Both README outputs and strict TypeScript consumer passed.",
+    "files. Three README outputs and strict TypeScript consumer passed.",
   );
 } finally {
   rmSync(cwd, { recursive: true, force: true });

@@ -1,0 +1,74 @@
+{
+  "name": "sql-ddl-kit-diff",
+  "private": false,
+  "version": "0.1.0",
+  "description": "Compare MySQL and PostgreSQL schemas, assess migration risks and generate reviewable DDL.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
+  "dependencies": {
+    "sql-ddl-kit": "^0.2.0"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "build": "npm run clean && tsc",
+    "test": "npm run build && node --test test/*.test.js",
+    "test:live": "npm run build && bash test/live.sh",
+    "coverage": "npm run build && node --test --experimental-test-coverage --test-coverage-include='dist/**/*.js' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 test/*.test.js",
+    "test:package": "npm run build && node test/package.js",
+    "test:catalog": "npm run build && bash test/introspect-live.sh",
+    "test:large": "npm run build && LARGE_ONLY=1 bash test/live.sh",
+    "benchmark": "npm run build && node test/large.js",
+    "test:verify": "npm run build && VERIFY_ONLY=1 bash test/live.sh",
+    "test:endurance": "npm run build && node --expose-gc --max-old-space-size=128 test/endurance.js",
+    "test:preflight": "npm run build && PREFLIGHT_ONLY=1 bash test/live.sh",
+    "test:index": "npm run build && INDEX_ONLY=1 bash test/live.sh",
+    "example:documents": "npm run build && node examples/documents.js",
+    "test:examples": "npm run build -w sql-ddl-kit && npm run build -w sql-ddl-kit-json-schema && npm run build && EXAMPLES_ONLY=1 bash test/live.sh",
+    "test:risk": "npm run build && RISK_ONLY=1 bash test/live.sh && MYSQL_COST_ONLY=1 bash test/live.sh mysql:9.7 mysql:26.7 mysql:26.10 && PG_COST_ONLY=1 bash test/live.sh postgres:18 postgres:19",
+    "test:scale": "npm run build && SCALE_ONLY=1 bash test/live.sh",
+    "test:impact": "npm run build && IMPACT_ONLY=1 bash test/live.sh",
+    "test:scope": "npm run build && SCOPE_ONLY=1 bash test/live.sh",
+    "release:check": "npm run coverage && npm run test:package",
+    "test:matrix": "npm run build && bash test/live.sh && bash test/introspect-live.sh && npm run test:preflight && npm run test:impact && npm run test:scope && npm run test:scale && npm run test:large && npm run test:mysql-progress && npm run test:risk",
+    "test:mysql-progress": "npm run build && MYSQL_PROGRESS_ONLY=1 bash test/live.sh mysql:9.7 mysql:26.7 mysql:26.10",
+    "benchmark:scale": "npm run build && node test/benchmark.js",
+    "prepack": "npm run build"
+  },
+  "types": "./dist/index.d.ts",
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lior-Altarescu/sql-ddl-kit.git",
+    "directory": "packages/diff"
+  },
+  "keywords": [
+    "sql",
+    "ddl",
+    "schema-diff",
+    "mysql",
+    "postgresql",
+    "migration",
+    "typescript"
+  ],
+  "homepage": "https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/packages/diff",
+  "bugs": {
+    "url": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

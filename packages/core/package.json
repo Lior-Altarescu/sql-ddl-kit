@@ -1,6 +1,6 @@
 {
   "name": "sql-ddl-kit",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": false,
   "description": "Parse, generate and validate MySQL and PostgreSQL schema DDL and migrations offline.",
   "keywords": [
@@ -78,5 +78,8 @@
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
+  },
+  "dependencies": {
+    "sql-ddl-kit-types": "^0.1.0"
   }
 }

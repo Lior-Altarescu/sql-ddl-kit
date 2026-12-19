@@ -1,0 +1,20 @@
+// From the repository root, run npm run build:kit then node examples/kit.mjs
+import { DDLKit } from "sql-ddl-kit";
+import { jsonSchema } from "sql-ddl-kit-json-schema";
+import { diff } from "sql-ddl-kit-diff";
+
+const config = { dialect: "postgresql", version: "18" };
+const kit = new DDLKit(config).use(jsonSchema).use(diff);
+const source = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
+const desired = kit.buildSchema(
+  "CREATE TABLE docs(id INT PRIMARY KEY, title TEXT);",
+);
+
+const validation = kit.validate(desired);
+const insert = kit.jsonSchema(desired, { mode: "insert" });
+const result = kit.diff(source, desired);
+console.log(JSON.stringify({
+  valid: validation.valid,
+  insert: insert.schemas.docs,
+  result,
+}, null, 2));

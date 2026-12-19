@@ -1,69 +1,19 @@
+import type {
+  ExtensionType,
+  PostgresPlugin,
+  MysqlSettings,
+} from "sql-ddl-kit-types";
+export type {
+  Domain,
+  ExtensionType,
+  PostgresPlugin,
+  PostgresSettings,
+  MysqlSettings,
+} from "sql-ddl-kit-types";
 import mysql from "./mysql-settings.js";
 import pg18 from "./postgres-18-settings.js";
 import pg19 from "./postgres-19-settings.js";
-import type { FunctionSignature } from "../semantic/registry.js";
-export interface Domain {
-  base: string;
-  declaration: string;
-  notNull: boolean;
-  default?: string | null;
-  checks: { name: string; expression: string; validated: boolean }[];
-}
-export interface ExtensionType {
-  labels?: readonly string[];
-  domain?: Domain;
-  modifierInput?: string;
-  schema?: string;
-  visible?: boolean;
-  hasModifiers?: boolean;
-  kind?: string;
-  name: string;
-  collatable?: boolean;
-  // Positional integer modifiers, e.g. vector(1536).
-  modifiers?: readonly ((
-    { min: number; max: number } | { values: readonly string[] }
-  ) & { optional?: boolean })[];
-}
-export interface PostgresPlugin {
-  extension: string;
-  version?: string;
-  schema?: string;
-  types: readonly ExtensionType[];
-  functions?: readonly Omit<FunctionSignature, "extension">[];
-  operators?: readonly {
-    operator: string;
-    schema?: string;
-    visible?: boolean;
-    left: string;
-    right: string;
-    result: string;
-    immutable: boolean;
-  }[];
-  casts?: readonly {
-    from: string;
-    to: string;
-    context: "implicit" | "assignment" | "explicit";
-    immutable: boolean;
-  }[];
-}
-export interface PostgresSettings {
-  catalogTypes?: readonly ExtensionType[];
-  catalogCollations?: import("../catalog.js").PostgresManifest["collations"];
-  extensions?: readonly string[];
-  plugins?: readonly PostgresPlugin[];
-  encoding?: string;
-  collation?: string;
-  collations?: readonly string[];
-  standardConformingStrings?: boolean;
-}
-export interface MysqlSettings {
-  sqlMode?: string | readonly string[];
-  characterSet?: string;
-  collation?: string;
-  connectionCharacterSet?: string;
-  connectionCollation?: string;
-  divPrecisionIncrement?: number;
-}
+
 const defaults =
   "ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION";
 const supported = new Set(

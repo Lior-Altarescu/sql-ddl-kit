@@ -35,12 +35,7 @@ jobs:
       - name: Check release approval
         env:
           APPROVED_VERSION: ${{ inputs.version }}
-        run: |
-          node <<'JS'
-          const pkg = require('./packages/core/package.json');
-          if (pkg.private !== false || pkg.name !== 'sql-ddl-kit' || pkg.version !== process.env.APPROVED_VERSION)
-            throw new Error('Expected an explicitly unlocked sql-ddl-kit package at the approved version');
-          JS
+        run: node scripts/release-gates.mjs core approval
       - name: Require successful production checks on the current main commit
         env:
           GH_TOKEN: ${{ github.token }}
@@ -54,6 +49,16 @@ jobs:
       - run: node scripts/check-docs.mjs
       - run: bash scripts/install-gitleaks.sh
       - run: npm run security:check
+      - name: Validate packed release and npm dependencies
+        env:
+          APPROVED_VERSION: ${{ inputs.version }}
+        run: node scripts/release-gates.mjs core archive
+      - name: Recheck main after building
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
       - name: Publish the scanned tarball
         env:
           APPROVED_VERSION: ${{ inputs.version }}

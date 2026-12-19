@@ -1,0 +1,112 @@
+{
+  "version": "0.2.0",
+  "exports": {
+    "SqlSyntaxError": "function",
+    "buildSchema": "function",
+    "checkDomainValue": "function",
+    "discoverPostgresCatalog": "function",
+    "generate": "function",
+    "getCollations": "function",
+    "getExtensionTypes": "function",
+    "getFunctions": "function",
+    "inferExpression": "function",
+    "parse": "function",
+    "parseExpression": "function",
+    "parseJsonPath": "function",
+    "postgresCatalogSQL": "string",
+    "postgresTarget": "function",
+    "resolveJsonPath": "function",
+    "tokenize": "function",
+    "validateSchema": "function"
+  },
+  "behavior": {
+    "mysql": {
+      "statements": [
+        "CreateTable",
+        "CreateIndex"
+      ],
+      "valid": true,
+      "complete": true,
+      "position": {
+        "offset": 16,
+        "line": 1,
+        "column": 17
+      },
+      "dependents": [
+        [
+          "JsonPath",
+          "$.name"
+        ],
+        [
+          "Call",
+          "lower"
+        ],
+        [
+          "Column",
+          "label"
+        ],
+        [
+          "Index",
+          "idx"
+        ]
+      ],
+      "path": [
+        {
+          "kind": "Root"
+        },
+        {
+          "kind": "Property",
+          "name": "a"
+        },
+        {
+          "kind": "ArrayIndex",
+          "index": 0
+        }
+      ]
+    },
+    "postgresql": {
+      "statements": [
+        "CreateTable",
+        "CreateIndex"
+      ],
+      "valid": true,
+      "complete": true,
+      "position": {
+        "offset": 16,
+        "line": 1,
+        "column": 17
+      },
+      "dependents": [
+        [
+          "JsonPath",
+          "name"
+        ],
+        [
+          "Call",
+          "lower"
+        ],
+        [
+          "Column",
+          "label"
+        ],
+        [
+          "Index",
+          "idx"
+        ]
+      ],
+      "path": [
+        {
+          "kind": "Root"
+        },
+        {
+          "kind": "Property",
+          "name": "a"
+        },
+        {
+          "kind": "ArrayIndex",
+          "index": 0
+        }
+      ]
+    }
+  }
+}

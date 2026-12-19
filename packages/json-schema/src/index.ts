@@ -206,3 +206,22 @@ export function fromSchema(db: Schema, options: Options): Result {
   else for (const doc of Object.values(result.schemas)) guardNames(doc);
   return result;
 }
+
+import type { DDLKitPlugin } from "sql-ddl-kit";
+import type { JsonSchemaOptions } from "./model.js";
+export type { JsonSchemaOptions } from "./model.js";
+export const jsonSchema: DDLKitPlugin<{
+  jsonSchema(input: string | Schema, options?: JsonSchemaOptions): Result;
+}> = {
+  name: "jsonSchema",
+  install(context) {
+    return {
+      jsonSchema(input, options = {}) {
+        return fromSchema(context.schema(input), {
+          ...options,
+          ...context.config,
+        });
+      },
+    };
+  },
+};

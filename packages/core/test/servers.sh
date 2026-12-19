@@ -39,11 +39,11 @@ run() (
       fi
       case "$suite" in
         --large) node large-live.js "$id" "$1" "$cache"; exit 0 ;;
-        --migrations|--partition|--constraints|--strict)
+        --migrations|--partition|--constraints|--strict|--table-changes)
           node "${suite#--}-live.js" "$id" "$1"
           exit 0 ;;
         --advanced)
-          for test in strict partition migrations constraints; do
+          for test in strict partition table-changes migrations constraints; do
             node "$test-live.js" "$id" "$1"
           done
           exit 0 ;;

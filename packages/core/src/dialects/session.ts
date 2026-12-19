@@ -1,16 +1,8 @@
+import type { Setting } from "sql-ddl-kit-types";
+export type { Setting } from "sql-ddl-kit-types";
 import type { Dialect, Target } from "./index.js";
 import { sqlModes } from "./settings.js";
-export type Setting = {
-  key:
-    | "sql_mode"
-    | "div_precision_increment"
-    | "standard_conforming_strings"
-    | "search_path"
-    | "names";
-  schemas?: string[];
-  value: string;
-  collation?: string;
-};
+
 export function setting(parts: string[], pg: boolean): Setting | undefined {
   // Both parser and lexer dispatch only statements beginning with SET.
   let i = 1;

@@ -1,3 +1,5 @@
+import type {FunctionSignature} from "sql-ddl-kit-types";
+export type {FunctionSignature} from "sql-ddl-kit-types";
 import { resolveDialect, type Target } from "../dialects/index.js";
 import pg18 from "./postgres-18.js";
 import pg19 from "./postgres-19.js";
@@ -5,24 +7,7 @@ import my97 from "./mysql-9.7.js";
 import my267 from "./mysql-26.7.js";
 import my2610 from "./mysql-26.10.js";
 
-export interface FunctionSignature {
-  schema?: string;
-  visible?: boolean;
-  name: string;
-  kind: "scalar" | "aggregate" | "window" | "procedure" | "internal" | "table";
-  generated: "allowed" | "disallowed" | "unknown";
-  minArgs: number;
-  maxArgs: number | null;
-  arities?: number[];
-  step?: number;
-  parameters?: string[];
-  variadic?: string;
-  returns?: string;
-  sampleReturnType?: string;
-  volatility?: "immutable" | "stable" | "volatile";
-  extension?: string;
-  returnsSet?: boolean;
-}
+
 const snapshots: Record<string, string> = {
   "18": pg18,
   "19": pg19,

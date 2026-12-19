@@ -44,10 +44,14 @@ export function partitionGrammar(s: Stream, d: Dialect) {
     }
     return expression(s, d);
   }
-  function partitionOf() {
+  function partitionOf(local: () => void) {
     need("PARTITION");
     need("OF");
     const parent = qualified();
+    local();
+    return { parent, bound: partitionBound() };
+  }
+  function partitionBound(): PartitionBound {
     let bound: PartitionBound;
     if (eat("DEFAULT")) bound = { kind: "default" };
     else {
@@ -82,7 +86,7 @@ export function partitionGrammar(s: Stream, d: Dialect) {
         bound = { kind: "hash", modulus, remainder };
       }
     }
-    return { parent, bound };
+    return bound;
   }
   function readKeys(sub = false): PartitionKeys {
     need("BY");
@@ -203,7 +207,7 @@ export function partitionGrammar(s: Stream, d: Dialect) {
     }
     return by;
   }
-  return { partitionOf, partitionBy };
+  return { partitionOf, partitionBy, partitionBound };
 }
 
 export function partitionSQL(

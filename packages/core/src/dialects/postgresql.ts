@@ -8,6 +8,7 @@ export const postgresql = {
   multipleTruncate: true,
   indexConditions: true,
   fulltextIndex: false,
+  spatialIndex: false,
   postgresExtensions: true,
   arrayCast: false,
   indexMethods: true,

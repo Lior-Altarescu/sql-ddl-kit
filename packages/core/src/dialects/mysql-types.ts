@@ -20,6 +20,9 @@ const families = new Map(
     names.split(" ").map((name) => [name, family] as const),
   ),
 );
+export function mysqlSpatialType(type: string) {
+  return families.get(type.toUpperCase()) === "spatial";
+}
 function bounds(
   base: string,
   family: string,

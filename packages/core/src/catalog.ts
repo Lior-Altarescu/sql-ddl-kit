@@ -1,23 +1,7 @@
+import type { PostgresManifest } from "sql-ddl-kit-types";
+export type { PostgresManifest } from "sql-ddl-kit-types";
 import { resolveDialect, type PostgresTarget } from "./dialects/index.js";
-import { pgSettings, type PostgresPlugin } from "./dialects/settings.js";
-
-export interface PostgresManifest {
-  format: "postgres-catalog/v1";
-  serverVersionNum: number;
-  encoding: string;
-  standardConformingStrings: boolean;
-  databaseCollation: string;
-  searchPath: string[];
-  collations: {
-    schema: string;
-    name: string;
-    encoding: string;
-    deterministic: boolean;
-    visible: boolean;
-  }[];
-  types?: import("./dialects/settings.js").ExtensionType[];
-  extensions: (PostgresPlugin & { version: string })[];
-}
+import { pgSettings } from "./dialects/settings.js";
 
 // One statement gives all rows the same MVCC snapshot. Never read application rows or function bodies.
 export const postgresCatalogSQL: string = `

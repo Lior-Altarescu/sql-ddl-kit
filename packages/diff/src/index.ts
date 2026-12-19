@@ -1,0 +1,154 @@
+import { checkMysqlFeatures, withoutSeedRows } from "./input-guards.js";
+import { mysqlRoutineDiff, prepareMysqlRoutine } from "./mysql-routine.js";
+import { pgObjectDiff, preparePg } from "./pg-objects.js";
+import {
+  buildSchema,
+  type SchemaObject,
+  type DatabaseConfig,
+} from "sql-ddl-kit";
+import type { SchemaInput } from "./analysis.js";
+import { planDeployment, type DeploymentOptions } from "./deployment.js";
+
+export {
+  Algorithm,
+  RiskLevel,
+  TableLocks,
+  assessImpact,
+  assessRisk,
+  columnOrderQuery,
+  compareTables,
+  inspectMysqlProgress,
+  introspectSchema,
+  planMigration,
+  planPreflight,
+  readRiskContext,
+  readSnapshot,
+  runPreflight,
+  suggestRenames,
+} from "./analysis.js";
+export type {
+  AssessedChange,
+  CatalogQuery,
+  Change,
+  DeploymentOptions,
+  DiffOptions,
+  ImpactOptions,
+  ImpactReport,
+  MigrationPlan,
+  MysqlProgress,
+  ObjectKind,
+  PreflightCheck,
+  PreflightReport,
+  Rename,
+  RenameSuggestion,
+  RiskAssessment,
+  RiskContext,
+  SchemaInput,
+  SchemaSnapshot,
+  TableImpact,
+} from "./analysis.js";
+
+/** One offline result. SQL may be destructive. Changes describe logical operations, not statement positions. */
+export function diffSchemas(
+  source: SchemaInput,
+  desired: SchemaInput,
+  config: DatabaseConfig,
+  options: DeploymentOptions = {},
+) {
+  // Never silently discard a legacy caller's execution constraints.
+  for (const key of ["online", "mysqlAlgorithm", "mysqlLock"]) {
+    if (Object.hasOwn(options, key))
+      throw new TypeError(
+        `Removed diff option "${key}". Review standard DDL and risk instead.`,
+      );
+  }
+  if (options.ignoreSourceInserts) {
+    if (config.dialect !== "postgresql" || typeof source !== "string")
+      throw Error("Seed filtering requires PostgreSQL source SQL");
+    const model = getPrepared(source, options);
+    source = model
+      ? (withoutSeeds.get(model) ?? source)
+      : withoutSeedRows(source, config);
+    if (model) registerPrepared(source, model, options);
+  }
+  if (config.dialect === "mysql")
+    for (const input of [source, desired])
+      if (typeof input === "string") checkMysqlFeatures(input, config);
+  const routine = mysqlRoutineDiff(source, desired, config, options);
+  if (routine) return routine;
+  const pg = pgObjectDiff(source, desired, config, options);
+  if (pg) return pg;
+  const plan = planDeployment(source, desired, config, options);
+  return {
+    identical: plan.changes.length === 0,
+    sql: plan.forwardSQL,
+    risk: {
+      level: plan.summary.risk,
+      changes: plan.changes.map(({ before, after, risk, ...identity }) => ({
+        ...identity,
+        ...risk,
+      })),
+    },
+    rollbackSQL: plan.rollbackSQL,
+    ...(plan.rollbackReason ? { rollbackReason: plan.rollbackReason } : {}),
+  };
+}
+export type SchemaDiff = ReturnType<typeof diffSchemas>;
+
+import type { DDLKitPlugin, Schema } from "sql-ddl-kit";
+import { getPrepared, prepare, registerPrepared } from "./prepared.js";
+const withoutSeeds = new WeakMap<Schema, string>();
+export const diff: DDLKitPlugin<{
+  diff(
+    source: SchemaInput | Schema,
+    desired: SchemaInput | Schema,
+    options?: DeploymentOptions,
+  ): SchemaDiff;
+}> = {
+  name: "diff",
+  prepareSchema(sql, config) {
+    if (config.dialect === "mysql") {
+      checkMysqlFeatures(sql, config);
+      const item = prepareMysqlRoutine(sql, config);
+      if (!item) return;
+      item.schema.objects = item.objects;
+      return item.schema;
+    }
+    const seeds: SchemaObject[] = [];
+    const ddl = /\binsert\b/i.test(sql)
+      ? withoutSeedRows(sql, config, seeds)
+      : sql;
+    const item = preparePg(ddl, config);
+    if (!item && !seeds.length) return;
+    const schema = item?.schema ?? buildSchema(ddl, config);
+    const objects = [...(item?.objects ?? []), ...seeds];
+    if (objects.length) schema.objects = objects;
+    if (seeds.length) withoutSeeds.set(schema, ddl);
+    return schema;
+  },
+  install(context) {
+    return {
+      diff(source, desired, options = {}) {
+        const local = { ...options };
+        const models = new Map<string, Schema>();
+        function input(value: SchemaInput | Schema, sourceSide = false) {
+          if (typeof value === "string" || !("getTable" in value)) return value;
+          const sql = context.source(value);
+          if (
+            withoutSeeds.has(value) &&
+            (!sourceSide || !local.ignoreSourceInserts)
+          )
+            throw Error(
+              "Literal INSERTs require ignoreSourceInserts on the source side only",
+            );
+          models.set(sql, value);
+          return sql;
+        }
+        const before = input(source, true),
+          after = input(desired);
+        prepare(local, models);
+        return diffSchemas(before, after, context.config, local);
+      },
+    };
+  },
+};

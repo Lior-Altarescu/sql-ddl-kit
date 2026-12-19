@@ -1,0 +1,240 @@
+import type {
+  Constraint,
+  DataType,
+  Expression,
+  Schema,
+  Target,
+} from "sql-ddl-kit";
+
+// Only aliases with the same storage and comparison semantics belong here.
+// In particular, PostgreSQL SERIAL and MySQL SERIAL have side effects.
+const common = {
+  INTEGER: "INT",
+  INT4: "INT",
+  INT2: "SMALLINT",
+  INT8: "BIGINT",
+  CHARACTER: "CHAR",
+  "CHARACTER VARYING": "VARCHAR",
+  "CHAR VARYING": "VARCHAR",
+};
+const pgAliases = new Map(
+  Object.entries({
+    ...common,
+    DEC: "NUMERIC",
+    DECIMAL: "NUMERIC",
+    BOOL: "BOOLEAN",
+    "BIT VARYING": "VARBIT",
+    FLOAT4: "REAL",
+    FLOAT8: "DOUBLE PRECISION",
+    SERIAL2: "SMALLSERIAL",
+    SERIAL4: "SERIAL",
+    SERIAL8: "BIGSERIAL",
+  }),
+);
+const mysqlAliases = new Map(
+  Object.entries({
+    ...common,
+    INT1: "TINYINT",
+    INT3: "MEDIUMINT",
+    MIDDLEINT: "MEDIUMINT",
+    FIXED: "DECIMAL",
+    DEC: "DECIMAL",
+    NUMERIC: "DECIMAL",
+    "DOUBLE PRECISION": "DOUBLE",
+    FLOAT4: "FLOAT",
+    FLOAT8: "DOUBLE",
+  }),
+);
+
+function mysqlModifier(value: string) {
+  if (!/^[a-z0-9_\s]+$/i.test(value)) return value;
+  return value
+    .toUpperCase()
+    .replace(/\s+/g, " ")
+    .replace(/^CHARACTER SET /, "CHARSET ");
+}
+
+function normalizeType(
+  type: DataType,
+  target: Target,
+  hasSessionChanges: boolean,
+) {
+  const input = type.name.toUpperCase().replace(/\s+/g, " ");
+  const args = type.arguments;
+  if (target.dialect === "mysql") {
+    type.name = mysqlAliases.get(input) ?? input;
+    if (input === "REAL" && !hasSessionChanges)
+      type.name = /(^|,)\s*(REAL_AS_FLOAT|ANSI)\s*(,|$)/i.test(
+        String(target.sqlMode),
+      )
+        ? "FLOAT"
+        : "DOUBLE";
+    if (input === "BOOL" || input === "BOOLEAN") {
+      type.name = "TINYINT";
+      args.push("1");
+    }
+    if (!args.length) {
+      if (type.name === "DECIMAL") args.push("10");
+      if (["TIME", "DATETIME", "TIMESTAMP"].includes(type.name)) args.push("0");
+      if (type.name === "BINARY") args.push("1");
+    }
+    type.modifiers = type.modifiers.map(mysqlModifier);
+    if (type.modifiers.length === 1 && type.modifiers[0] === "SIGNED")
+      type.modifiers = [];
+  } else {
+    type.name = pgAliases.get(input) ?? input;
+    if (input === "FLOAT") {
+      type.name = Number(args[0]) <= 24 ? "REAL" : "DOUBLE PRECISION";
+      args.length = 0;
+    }
+    if (
+      (input === "TIME" || input === "TIMESTAMP") &&
+      /^WITH(?:OUT)?\s+TIME\s+ZONE$/i.test(type.modifiers[0])
+    ) {
+      if (/^WITH\s+TIME\s+ZONE$/i.test(type.modifiers[0])) type.name += "TZ";
+      type.modifiers.shift();
+    }
+  }
+  if ((type.name === "DECIMAL" || type.name === "NUMERIC") && args.length === 1)
+    args.push("0");
+  if ((type.name === "CHAR" || type.name === "BIT") && !args.length)
+    args.push("1");
+}
+
+// Unwrap the outside of a complete expression only. Parentheses further
+// down may affect precedence, and MySQL distinguishes expression defaults.
+function normalizeConstraint(c: Constraint, target: Target) {
+  if (
+    c.kind === "ForeignKey" ||
+    c.kind === "PrimaryKey" ||
+    c.kind === "Unique"
+  ) {
+    if (c.deferrable === false) delete c.deferrable;
+    if (c.initiallyDeferred === false) delete c.initiallyDeferred;
+  }
+  if (c.kind === "Generated" && c.storage === null) c.storage = "virtual";
+  if (!("tree" in c)) return;
+  if (target.dialect !== "mysql" || c.kind !== "Default")
+    while (c.tree.kind === "Group") c.tree = c.tree.items[0];
+  visit(c.tree);
+}
+
+// The parser already folds unquoted names according to the dialect. Retain
+// quote distinctions for bare SQL functions, which can also be column names.
+export function specialReference(name: string) {
+  return /^(current_.*|localtime(stamp)?|session_user|system_user|user|value|sysdate)$/i.test(
+    name,
+  );
+}
+function visit(e: Expression) {
+  if (e.kind === "Reference" && e.quoted && !specialReference(e.name[0]))
+    e.quoted = false;
+  if (e.kind === "Call") e.args.forEach(visit);
+  if ("operand" in e) visit(e.operand);
+  if ("items" in e) e.items.forEach(visit);
+  if (e.kind === "Literal" && /^(true|false|null)$/i.test(e.text))
+    e.text = e.text.toUpperCase();
+  if (e.kind === "Binary") {
+    if (e.operator === "!=") e.operator = "<>";
+    visit(e.left);
+    visit(e.right);
+  }
+}
+
+/** Comparison-only projection. Keep source names and the original AST for DDL rendering. */
+export function normalizeSchema(schema: Schema, target: Target): Schema {
+  const { tables, indexes } = structuredClone({
+    tables: schema.tables,
+    indexes: schema.indexes,
+  });
+  for (const index of indexes) {
+    if (target.dialect === "postgresql" && index.method === "btree")
+      delete index.method;
+    if (index.method || index.fulltext) continue;
+    for (const part of index.columns) {
+      if (part.order)
+        part.order = part.order.toUpperCase() === "ASC" ? null : "DESC";
+    }
+  }
+  // search_path can place a user-defined domain (including one called int4)
+  // ahead of pg_catalog. Keep both the raw name and its explicit defaults.
+  const shadowed = new Set<string>();
+  if (target.dialect === "postgresql") {
+    for (const type of [...schema.domains, ...schema.types])
+      shadowed.add(type.name.at(-1)!);
+    for (const type of target.catalogTypes ?? []) shadowed.add(type.name);
+    for (const plugin of target.plugins ?? [])
+      for (const type of plugin.types) shadowed.add(type.name);
+  }
+  const lookup = new Map(schema.tables.map((t, i) => [t, tables[i]]));
+  for (const t of tables) {
+    if (target.dialect === "mysql") {
+      for (const k of ["ENGINE", "CHARSET", "COLLATE", "ROW_FORMAT"]) {
+        if (t.options[k]) t.options[k] = mysqlModifier(t.options[k]);
+      }
+    }
+    const primary = new Set<string>();
+    for (const c of t.constraints) {
+      if (c.kind === "PrimaryKey")
+        for (const name of c.columns) primary.add(name);
+      normalizeConstraint(c, target);
+    }
+    for (const col of t.columns) {
+      const builtin =
+        col.dataType.builtIn &&
+        /^[a-z0-9_\s]+$/i.test(col.dataType.name) &&
+        !shadowed.has(col.dataType.name.toLowerCase());
+      if (builtin)
+        normalizeType(col.dataType, target, schema.sessionChanges.length > 0);
+      if (col.visibility === "visible") delete col.visibility;
+      const pk =
+        primary.has(col.name) ||
+        col.constraints.some((c) => c.kind === "PrimaryKey");
+      const serial =
+        target.dialect === "postgresql" &&
+        builtin &&
+        /^(smallserial|serial|bigserial)$/i.test(col.dataType.name);
+      const nullable =
+        !pk &&
+        !serial &&
+        !col.constraints.some((c) =>
+          ["NotNull", "Identity", "AutoIncrement"].includes(c.kind),
+        );
+      col.constraints = col.constraints.filter((c) => {
+        normalizeConstraint(c, target);
+        if (c.name) return true;
+        if (
+          c.kind === "NotNull" &&
+          (pk || serial || col.constraints.some((k) => k.kind === "Identity"))
+        )
+          return false;
+        if (c.kind === "Null" && nullable) return false;
+        // A domain can supply its own default. DEFAULT NULL overrides it.
+        if (
+          c.kind === "Default" &&
+          nullable &&
+          builtin &&
+          c.tree.kind === "Literal" &&
+          c.tree.text === "NULL"
+        )
+          return false;
+        return true;
+      });
+      // Catalog dumps and ALTER COLUMN can place a default after NOT NULL
+      // even when the declaration put it first. Keep the expression intact.
+      col.constraints = [
+        ...col.constraints.filter((c) => c.kind !== "Default"),
+        ...col.constraints.filter((c) => c.kind === "Default"),
+      ];
+    }
+  }
+  return {
+    ...schema,
+    tables,
+    indexes,
+    getTable(name) {
+      const source = schema.getTable(name);
+      return source && lookup.get(source);
+    },
+  };
+}

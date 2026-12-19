@@ -1,0 +1,66 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { compareSchemas, planMigration, previewDDL } from "../dist/analysis.js";
+for (const dialect of ["mysql", "postgresql"]) {
+  const target = { dialect };
+  test(
+    dialect +
+      " deterministic replay, idempotency and reversals across 100 histories",
+    () => {
+      for (let i = 0; i < 100; i++) {
+        const ident = dialect === "mysql" ? "`" : '"';
+        const column = ident + "Order." + i + ident;
+        const base = "CREATE TABLE items(id INT PRIMARY KEY);";
+        const size = (i % 32) + 5;
+        const cols = [
+          column + " VARCHAR(" + size + ")",
+          "qty DECIMAL(" + ((i % 10) + 3) + ",2)",
+          "note TEXT",
+          "enabled BOOLEAN",
+        ].slice(0, (i % 4) + 1);
+        const desired =
+          "CREATE TABLE items(id INTEGER PRIMARY KEY," +
+          cols.join(",") +
+          ");CREATE INDEX ix_" +
+          i +
+          " ON items(" +
+          column +
+          ",id);";
+        const sql = previewDDL(base, desired, target);
+        assert.equal(previewDDL(base, desired, target), sql);
+        assert.deepEqual(compareSchemas(base + sql, desired, target), []);
+        assert.equal(previewDDL(base + sql, desired, target), "");
+        assert.equal(
+          planMigration(desired, base, target).summary.risk,
+          "critical",
+        );
+        assert.deepEqual(
+          compareSchemas(
+            desired + previewDDL(desired, base, target),
+            base,
+            target,
+          ),
+          [],
+        );
+      }
+    },
+  );
+  test(
+    dialect +
+      " generated JSON hash survives quoting and retains path sensitivity",
+    () => {
+      const sql =
+        dialect === "mysql"
+          ? "CREATE TABLE documents(id INT AUTO_INCREMENT PRIMARY KEY,metadata JSON NOT NULL, path_sha CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(metadata ->> '$.path'), 256)) VIRTUAL, INDEX idx_path_sha(path_sha));"
+          : "CREATE TABLE documents(id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,metadata JSONB NOT NULL, path_sha TEXT GENERATED ALWAYS AS (md5(lower(metadata ->> 'path'))) STORED); CREATE INDEX idx_path_sha ON documents(path_sha);";
+      const generated = previewDDL("", sql, target);
+      assert.deepEqual(compareSchemas(generated, sql, target), []);
+      const plan = planMigration(sql, sql.replace("path'", "folder'"), target);
+      assert.ok(plan.changes.length > 0);
+      assert.deepEqual(
+        plan.changes.map((c) => c.name),
+        [["path_sha"]],
+      );
+    },
+  );
+}

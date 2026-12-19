@@ -38,7 +38,18 @@
     "compat:snapshot": "npm run compat:snapshot --workspace=sql-ddl-kit",
     "test:production": "npm run test:production --workspace=sql-ddl-kit",
     "pack:core": "bash scripts/pack-core.sh",
-    "security:check": "npm audit --audit-level=low && bash scripts/test-hook.sh && npm run pack:core"
+    "security:check": "npm audit --audit-level=low && bash scripts/test-hook.sh && npm run pack:core",
+    "test:diff": "npm run build && npm run release:check -w sql-ddl-kit-diff",
+    "test:diff:live": "npm run build && npm run test:matrix -w sql-ddl-kit-diff",
+    "pack:diff": "npm run test:diff && npm audit --audit-level=low && bash scripts/pack-diff.sh",
+    "build:kit": "npm run build && npm run build -w sql-ddl-kit-json-schema && npm run build -w sql-ddl-kit-diff",
+    "test:kit": "npm run build:kit && node --test packages/*/test/kit.test.js && node scripts/test-kit.mjs",
+    "pack:types": "bash scripts/pack-types.sh",
+    "bench:kit": "node scripts/bench-kit.mjs",
+    "test:api": "npm run build:kit && node scripts/api-contracts.mjs",
+    "test:release-gates": "node --test scripts/release-gates.test.mjs",
+    "stress:kit": "node --expose-gc scripts/stress-kit.mjs",
+    "test:kit:live": "npm run build:kit && node scripts/test-kit.mjs --live"
   },
   "devDependencies": {
     "prettier": "^3.10.3",

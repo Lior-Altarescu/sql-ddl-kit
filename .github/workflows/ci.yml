@@ -48,6 +48,11 @@ jobs:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
       - run: npm ci
+      - run: node --test scripts/release-gates.test.mjs
+      - run: npm run test:kit
+      - run: node scripts/api-contracts.mjs
+      - if: matrix.node == 26
+        run: npm run stress:kit
       - if: matrix.node == 26
         run: npm run release:check
       - if: matrix.node == 26
@@ -61,6 +66,7 @@ jobs:
         run: |
           bash scripts/install-gitleaks.sh
           npm run security:check
+          npm run pack:types
       - if: matrix.node != 26
         run: npm test && npm run test:package && node packages/core/test/api-compat.js
 
@@ -69,6 +75,12 @@ jobs:
         run: npm run pack:json-schema
       - if: matrix.node != 26
         run: npm test -w sql-ddl-kit-json-schema
+
+      - if: matrix.node == 26
+        name: Validate and scan the schema diff package
+        run: npm run pack:diff
+      - if: matrix.node != 26
+        run: npm run build && npm test -w sql-ddl-kit-diff
 
   reliability:
     if: github.event.repository.private == false
@@ -127,4 +139,19 @@ jobs:
           node-version: 26
           package-manager-cache: false
       - run: npm ci
-      - run: npm run test:json-schema:live
+      - run: npm run test:kit:live
+
+  diff-databases:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: npm ci
+      - run: npm run test:diff:live

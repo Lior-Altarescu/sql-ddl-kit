@@ -4,6 +4,8 @@
 
 Start with [your first table](getting-started.md), or pick the question you need to answer. Each JavaScript example runs independently with Node.js 22+ and the ESM package installed. Commands for the test suites assume a source checkout.
 
+[Upgrade from 0.1.x to the shared model](migration-0.2.md)
+
 ## Read a schema
 
 | Question | Guide |

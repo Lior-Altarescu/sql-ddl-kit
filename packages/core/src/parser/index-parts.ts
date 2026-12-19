@@ -41,3 +41,29 @@ export function indexParts(s: Stream, d: Dialect): IndexPart[] {
   need(")");
   return parts;
 }
+
+export function mysqlIndexAttributes(
+  s: Stream,
+  fulltext: boolean,
+  btree = false,
+) {
+  if (!btree && !fulltext && s.eat("USING")) {
+    s.need("BTREE");
+    btree = true;
+  }
+  let comment;
+  if (s.eat("COMMENT")) {
+    if (s.peek()?.kind !== "string") s.fail("Expected index comment");
+    comment = s.take().text;
+  }
+  const parser =
+    fulltext && s.eat("WITH") ? (s.need("PARSER"), s.identifier()) : undefined;
+  const invisible = s.eat("INVISIBLE");
+  if (!invisible) s.eat("VISIBLE");
+  return {
+    ...(btree && { mysqlBtree: true }),
+    ...(comment && { indexComment: comment }),
+    ...(parser ? { parser } : {}),
+    ...(invisible ? { invisible } : {}),
+  };
+}

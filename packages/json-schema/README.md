@@ -4,6 +4,30 @@ Generate JSON Schema Draft 2020-12 or Draft 7 from MySQL and PostgreSQL DDL. Rep
 
 The library ships TypeScript declarations and ESM for Node.js 22+. Its sole runtime dependency is [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit).
 
+## Reuse a configured parser
+
+Version 0.2.x uses core 0.2.x. Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
+
+| Mode | Use it for |
+| --- | --- |
+| `select` | A complete database row, including generated values |
+| `insert` | A create request that lets the database populate generated columns |
+| `update` | A partial change containing writable fields |
+
+```js
+import { DDLKit } from "sql-ddl-kit";
+import { jsonSchema } from "sql-ddl-kit-json-schema";
+const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(jsonSchema);
+const model = kit.buildSchema("CREATE TABLE users(id INT PRIMARY KEY);");
+console.log(JSON.stringify(Object.keys(kit.jsonSchema(model).schemas)));
+```
+
+```json
+["users"]
+```
+
+With the diff plugin also registered, the same model can contain routines, grants and policies. The generator produces documents for table rows. It includes inherited columns in supported PostgreSQL child tables. Authorization rules and stored procedures are outside JSON Schema validation.
+
 ## Install
 
 ```sh
@@ -16,7 +40,7 @@ Start with the [MySQL insert example](#mysql-insert-schema) or [PostgreSQL migra
 
 ## MySQL insert schema
 
-The database fills the primary key and computes a hash from a JSON path. An insert request only needs the metadata.
+The database fills the primary key and computes a hash from a JSON path. An insert request only needs the metadata. A JSON path in a generated expression does not make that key mandatory in the payload. Add a request constraint if every document must include a path.
 
 ```js
 import { generateJsonSchema } from "sql-ddl-kit-json-schema";
@@ -72,7 +96,7 @@ Reuse an existing sql-ddl-kit model by calling `fromSchema` with the same dialec
 import { buildSchema } from "sql-ddl-kit";
 import { fromSchema } from "sql-ddl-kit-json-schema";
 
-const target = { dialect: "postgresql", version: "19" };
+const config = { dialect: "postgresql", version: "19" };
 const db = buildSchema(`
   CREATE TYPE status AS ENUM ('draft', 'live');
   CREATE TABLE posts (
@@ -83,8 +107,8 @@ const db = buildSchema(`
     metadata JSONB
   );
   ALTER TABLE posts ADD COLUMN rating INT CHECK (rating BETWEEN 1 AND 5);
-`, target);
-const result = fromSchema(db, { ...target, mode: "insert" });
+`, config);
+const result = fromSchema(db, { ...config, mode: "insert" });
 console.log(JSON.stringify(result.schemas.posts));
 ```
 
@@ -117,7 +141,7 @@ All modes reject additional properties. The write modes exclude computed columns
 
 ## Options
 
-Pass a sql-ddl-kit target and any of these settings to either entry point.
+Pass a database config and any of these settings to either entry point.
 
 | Option | Values and behavior |
 |---|---|

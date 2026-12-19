@@ -1,11 +1,8 @@
+import type { Position, Token } from "sql-ddl-kit-types";
+export type { Position, Span, Token } from "sql-ddl-kit-types";
 import { setting, lexicalSetting } from "./dialects/session.js";
 import { resolveDialect, type Target, type Dialect } from "./dialects/index.js";
-export type Position = { offset: number; line: number; column: number };
-export type Span = { start: Position; end: Position };
-export type Token = Span & {
-  kind: "word" | "identifier" | "string" | "number" | "symbol";
-  text: string;
-};
+
 export class SqlSyntaxError extends SyntaxError {
   constructor(
     message: string,
@@ -75,6 +72,7 @@ export function scan(sql: string, dialect: Dialect) {
         // SHOW CREATE emits these guards, active on all supported servers.
         const guard =
           match(/\/\*!(?:50100|50500)\s+(?=PARTITION\s+BY\b)/iy) ||
+          match(/\/\*!80003\s+(?=SRID\s+\d+\s*\*\/)/iy) ||
           match(/\/\*!80023\s+(?=INVISIBLE\s*\*\/)/iy);
         const end = sql.indexOf("*/", offset + 3);
         if (
@@ -146,9 +144,14 @@ export function scan(sql: string, dialect: Dialect) {
       }
       if (!closed) fail("Unclosed quote");
     } else {
+      const binary =
+        dialect.columnAttributes && match(/(?:0x[0-9a-fA-F]+|0b[01]+)\b/y);
       const word = match(startWord),
         num = match(number);
-      if (word) {
+      if (binary) {
+        kind = "string";
+        advance(binary.length);
+      } else if (word) {
         kind = "word";
         advance(word.length);
       } else if (num) {

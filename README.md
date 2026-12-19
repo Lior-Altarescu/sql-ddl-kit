@@ -10,20 +10,54 @@
 
 # SQL DDL Kit
 
-**Which index depends on a JSON key?** SQL DDL Kit parses MySQL and PostgreSQL table definitions, replays migrations in memory and traces dependencies through generated expressions. The core parser runs offline with zero runtime dependencies.
+**Which index depends on a JSON key? What can a client insert? Will an index build block writes?** SQL DDL Kit answers these questions from MySQL and PostgreSQL DDL. Parse once, then use the same schema model for validation, JSON Schema generation and change review. The core parser runs offline.
 
-[Quick start](#quick-start) · [JSON Schema](#json-schema-generator) · [Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance) · [Deployment](#deployment-to-npm)
+[Quick start](#quick-start) · [JSON Schema](#json-schema-generator) · [Guides](docs/README.md) · [Upgrade to 0.2](docs/migration-0.2.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Comparison](docs/comparison.md) · [Benchmarks](#performance) · [Deployment](#deployment-to-npm)
 
 > **Follow a release from source to npm** · [19 passing CI jobs](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/runs/50129455814) → [Approved deployment](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/runs/50130601857) → [JSON Schema 0.1.1](https://www.npmjs.com/package/sql-ddl-kit-json-schema/v/0.1.1) → [Signed provenance](https://search.sigstore.dev/?logIndex=4452285515)
 
 ## Choose a package
 
-| What you need | Package | Status |
+| What you need | Package | Version in this repository |
 |---|---|---|
-| Parse DDL, replay migrations or trace column dependencies | [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) | Published |
-| Generate JSON Schema for rows, inserts and updates | [sql-ddl-kit-json-schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) | Published |
+| Type a schema consumer or write a plugin | [sql-ddl-kit-types](packages/types/README.md) | 0.1.0 |
+| Parse DDL, replay migrations or trace column dependencies | [sql-ddl-kit](packages/core/README.md) | 0.2.0 |
+| Generate JSON Schema for rows, inserts and updates | [sql-ddl-kit-json-schema](packages/json-schema/README.md) | 0.2.0 |
+| Compare two schemas and review SQL, risk and rollback | [sql-ddl-kit-diff](packages/diff/README.md) | 0.1.0 |
 
-The generator includes the parser as a dependency. If you already use `buildSchema`, pass the model to `fromSchema` to avoid parsing twice. See the [validation example](packages/json-schema/README.md#validate-an-insert-with-ajv) for a complete request check.
+Core re-exports the [shared declarations](packages/types/README.md). A TypeScript tool that only reads the model can import `Schema` directly from `sql-ddl-kit-types` without loading a parser. The generator and diff plugins each depend on core and work independently.
+
+See the [Ajv validation example](packages/json-schema/README.md#validate-an-insert-with-ajv) for request validation. Both companion packages use the same in-memory model. If you already call `buildSchema`, pass the result to `fromSchema` for JSON Schema generation or pass two models to `compareTables` for a structural comparison.
+
+## Configure once and reuse a schema
+
+Install the runtime packages for the full example. Core brings in the shared declarations automatically.
+
+```sh
+npm install sql-ddl-kit sql-ddl-kit-json-schema sql-ddl-kit-diff
+```
+
+Run `npm ci` and `npm run test:kit` from a checkout to build all four packages and exercise them together in an isolated consumer. The example below uses core 0.2.x and both plugins.
+
+```ts
+import { DDLKit } from "sql-ddl-kit";
+import { jsonSchema } from "sql-ddl-kit-json-schema";
+import { diff } from "sql-ddl-kit-diff";
+
+const kit = new DDLKit({ dialect: "postgresql", version: "18" })
+  .use(jsonSchema)
+  .use(diff);
+
+const source = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
+const desired = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY, title TEXT);");
+
+const validation = kit.validate(desired);
+const insert = kit.jsonSchema(desired, { mode: "insert" });
+const result = kit.diff(source, desired);
+// result.sql is ALTER TABLE "docs" ADD COLUMN "title" TEXT;
+```
+
+Register only the plugins you use. Register the diff plugin before preparing extended definitions. Inspect `schema.objects` for routines, grants, policies and other database objects. Each receives the same database settings. The [API guide](packages/core/API.md#configured-instances) explains model ownership and replay. See the [implementation plan](docs/kit-plan.md).
 
 ## Quick start
 
@@ -118,7 +152,7 @@ Pass the parsed statements to `generate` to render SQL in the same dialect. Whit
 
 ```mermaid
 flowchart TD
-  sql["SQL + versioned target"] --> tokens["Lexer and dialect parser"]
+  sql["SQL + database config"] --> tokens["Lexer and dialect parser"]
   tokens --> ast["Statement and expression AST"]
   ast --> gen["generate · SQL text"]
   ast --> replay["Schema replay"]
@@ -136,7 +170,7 @@ flowchart TD
 | Is this JSON path fixed or bound at runtime? | `parseExpression`, `resolveJsonPath` | [JSON paths](docs/json-paths.md) |
 | Can the destination column hold this expression? | `inferExpression` | [Type inference](docs/type-inference.md) |
 | Which columns depend on a value? | `buildSchema` | [Dependency graph](docs/dependency-graph.md) |
-| Does this target allow a generated expression? | `validateSchema` | [Diagnostics](docs/validation.md) |
+| Does this config allow a generated expression? | `validateSchema` | [Diagnostics](docs/validation.md) |
 
 **Validation has three outcomes.** `true` means no errors or warnings were found. `false` means a confirmed error. `null` means unresolved warnings remain. Require `valid === true` for a clean static check and verify deployment SQL on the target server.
 
@@ -163,7 +197,7 @@ For Zabbix 7.0.9, the suite executes original and regenerated DDL in separate na
 
 ## Deployment to npm
 
-**How do you know the package you installed came from the code you reviewed?** Each package has its own release workflow. Both bind publication to a specific commit, a successful CI run and an approved version.
+**How do you know the package you installed came from the code you reviewed?** Each package has its own release workflow. All four workflows bind publication to a specific commit, a successful CI run and an approved version. The diagram shows trusted publishing. An initial owner-authenticated release may precede publisher registration.
 
 ```mermaid
 flowchart LR
@@ -182,7 +216,7 @@ flowchart LR
 | Artifact integrity | The release job tests the package, audits dependencies and scans the packed archive for secrets. It passes that same tarball to `npm publish` with lifecycle scripts disabled. |
 | Publisher identity | GitHub Actions authenticates to npm with a short-lived OIDC identity. The workflow needs no stored npm publishing token. Signed provenance links the artifact to its source and build. |
 
-Inspect the [parser workflow](.github/workflows/publish.yml) or the [JSON Schema workflow](.github/workflows/publish-json-schema.yml). For a concrete example, trace [commit 41339e1](https://github.com/Lior-Altarescu/sql-ddl-kit/commit/41339e1fa19e86333628f2a8e63f77c62e927ec9) to the [0.1.1 release](https://github.com/Lior-Altarescu/sql-ddl-kit/releases/tag/sql-ddl-kit-json-schema-v0.1.1).
+Review the workflows in dependency order. Start with [shared types](.github/workflows/publish-types.yml), then [core](.github/workflows/publish.yml), followed by [JSON Schema](.github/workflows/publish-json-schema.yml) and [diff](.github/workflows/publish-diff.yml). The release checks reject a locked package or missing dependency version. For a concrete example, trace [commit 41339e1](https://github.com/Lior-Altarescu/sql-ddl-kit/commit/41339e1fa19e86333628f2a8e63f77c62e927ec9) to the [0.1.1 release](https://github.com/Lior-Altarescu/sql-ddl-kit/releases/tag/sql-ddl-kit-json-schema-v0.1.1).
 
 ### Verify an installed release
 
@@ -236,6 +270,23 @@ npm install sql-ddl-kit-json-schema
 Choose `select` for complete rows, `insert` for create requests or `update` for partial changes. The MySQL example excludes a database-generated SHA-256 hash from requests. The PostgreSQL example translates an enum, an array and a CHECK added by a migration.
 
 From a repository checkout, run `npm ci` followed by `npm run test:json-schema` for conversion and package tests or `npm run test:json-schema:live` for Docker comparisons.
+
+## Schema diff preview
+
+Suppose a migration adds a column and an index, then removes a temporary staging column. The [schema diff package](packages/diff/README.md) reports the new column and index. The staging column never appears in the final schema, so it produces no change.
+
+Use `diffSchemas` to get SQL, per-change risk and rollback guidance in one object. The result includes `identical: true` when the schemas match. For a live database, `assessImpact` reads catalog estimates for affected tables. A small table and a million-row table can require very different deployment windows for the same index. `runPreflight` checks the actual rows for incompatible values.
+
+The [diff guide](packages/diff/README.md) covers the public API, [a tenant-aware JSON document lookup](packages/diff/examples/documents.js) and verification against independently built schemas. The plugin uses core 0.2.x and generates SQL for review. Your deployment tool controls execution.
+
+For the same secondary index on the example documents table, the standard DDL has different effects on writes.
+
+| Database | Expected work | `table_locks` | `risk.level` |
+| --- | --- | --- | --- |
+| MySQL InnoDB | In-place index build | `none` | `medium` |
+| PostgreSQL | Index scan and build without rewriting the table | `writes_blocked` | `high` |
+
+These predictions describe the main operation. Metadata locks can still wait, and a missing storage engine can leave the prediction unresolved.
 
 ## Roadmap
 

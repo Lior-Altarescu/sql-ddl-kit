@@ -1,8 +1,8 @@
-import {
-  children,
-  buildDependencies,
-  type DependencyNode,
-} from "./dependencies.js";
+import type { Schema } from "sql-ddl-kit-types";
+export type { DependencyGraph, Schema } from "sql-ddl-kit-types";
+import { tokenize } from "./lexer.js";
+import { children, buildDependencies } from "./dependencies.js";
+import { updateIdentityOptions } from "./dialects/postgres-identity.js";
 import { parse } from "./parser/statements.js";
 import type {
   SetSession,
@@ -24,6 +24,29 @@ const constraints = (t: CreateTable) => [
   ...t.constraints,
   ...t.columns.flatMap((c) => c.constraints),
 ];
+// PostgreSQL merges equivalent PRIMARY KEY and UNIQUE definitions into
+// one index during CREATE TABLE. Separate ALTER statements keep both.
+function mergeUniqueKeys(table: CreateTable) {
+  const shape = (c: Extract<Constraint, { kind: "Unique" | "PrimaryKey" }>) =>
+    JSON.stringify([c.columns, !!c.deferrable, !!c.initiallyDeferred]);
+  const seen = new Map<string, Constraint>();
+  const all = constraints(table);
+  for (const c of all) if (c.kind === "PrimaryKey") seen.set(shape(c), c);
+  const keep = (c: Constraint) => {
+    if (c.kind !== "Unique") return true;
+    const id = shape(c);
+    const prior = seen.get(id);
+    if (!prior) {
+      seen.set(id, c);
+      return true;
+    }
+    if (!prior.name && c.name) prior.name = c.name;
+    return false;
+  };
+  for (const column of table.columns)
+    column.constraints = column.constraints.filter(keep);
+  table.constraints = table.constraints.filter(keep);
+}
 function* references(e: Expression): Generator<string[]> {
   if (e.kind === "Reference") yield e.name;
   else for (const child of children(e)) yield* references(child);
@@ -40,31 +63,6 @@ function indexUses(index: CreateIndex, name: string) {
       c.name === null ? depends(c.expression) : c.name === name,
     ) || !!(index.where && depends(index.where))
   );
-}
-export interface DependencyGraph {
-  nodes: DependencyNode[];
-  edges: { from: number; to: number }[];
-  column(table: string | string[], name: string): DependencyNode | undefined;
-  dependentsOf(id: number): DependencyNode[];
-  dependenciesOf(id: number): DependencyNode[];
-}
-
-export interface Schema {
-  dependencyGraph: DependencyGraph;
-  namespaces: string[];
-  sessionChanges: SetSession[];
-  extensions: string[];
-  domains: CreateDomain[];
-  views: CreateView[];
-  sequences: CreateSequence[];
-  tables: CreateTable[];
-  indexes: CreateIndex[];
-  implicitIndexes: { table: string[]; name: string; columns: string[] }[];
-  relationships: (Extract<Constraint, { kind: "ForeignKey" }> & {
-    from: string[];
-  })[];
-  types: CreateEnum[];
-  getTable(name: string | string[]): CreateTable | undefined;
 }
 
 export function buildSchema(sql: string, target: Target): Schema {
@@ -367,18 +365,70 @@ export function buildSchema(sql: string, target: Target): Schema {
           throw new Error("Duplicate extension " + s.name);
         extensions.add(s.name);
         break;
+      case "AlterExtension":
+        if (!extensions.has(s.name))
+          throw new Error("Unknown extension " + s.name);
+        break;
       case "DropExtension":
         if (!extensions.delete(s.name) && !s.ifExists)
           throw new Error("Unknown extension " + s.name);
         break;
       case "CreateTable":
         s.name = creationName(s.name);
+        if (s.mysqlLike) {
+          const from = requireTable(s.mysqlLike);
+          if (
+            from.partitionBy ||
+            byTable.get(from.name)!.size ||
+            constraints(from).some((c) => c.kind === "Check")
+          )
+            throw Error(
+              "CREATE TABLE LIKE requires an unpartitioned source with inline keys and no checks",
+            );
+          const keep = (c: Constraint) => c.kind !== "ForeignKey";
+          s.columns = structuredClone(from.columns);
+          for (const col of s.columns)
+            col.constraints = col.constraints.filter(keep);
+          s.constraints = structuredClone(from.constraints.filter(keep));
+          s.options = { ...from.options };
+          delete s.options.AUTO_INCREMENT;
+          delete s.mysqlLike;
+        }
+        if (s.likeWithDefaultsAndConstraints) {
+          const source = requireTable(s.likeWithDefaultsAndConstraints);
+          const columns = structuredClone(source.columns);
+          for (const c of columns)
+            c.constraints = c.constraints.filter((k) =>
+              ["Check", "NotNull", "Generated", "Default"].includes(k.kind),
+            );
+          s.columns.unshift(...columns);
+          s.constraints.unshift(
+            ...structuredClone(
+              source.constraints.filter((c) => c.kind === "Check"),
+            ),
+          );
+          delete s.likeWithDefaultsAndConstraints;
+        }
         if (s.partitionOf) {
           const parent = getTable(s.partitionOf.parent);
           if (parent) {
             s.partitionOf.parent = parent.name;
             s.columns = structuredClone(parent.columns);
             s.constraints = structuredClone(parent.constraints);
+            for (const local of s.partitionOverrides ?? []) {
+              const c = structuredClone(local.constraint);
+              if (local.column === undefined) s.constraints.push(c);
+              else {
+                const col = s.columns.find((col) => col.name === local.column);
+                if (!col)
+                  throw new Error("Unknown partition column " + local.column);
+                if (c.kind === "Default" || c.kind === "NotNull")
+                  col.constraints = col.constraints.filter(
+                    (k) => k.kind !== c.kind,
+                  );
+                col.constraints.push(c);
+              }
+            }
           }
         }
         if (getTable(s.name)) {
@@ -386,6 +436,7 @@ export function buildSchema(sql: string, target: Target): Schema {
           throw new Error("Duplicate table " + s.name);
         }
         if (target.dialect === "mysql") nameInlineIndexes(s);
+        else if (!s.partitionOf) mergeUniqueKeys(s);
         tables.set(key(s.name), s);
         byTable.set(s.name, new Map());
         for (const c of constraints(s)) foreignTarget(c);
@@ -402,6 +453,40 @@ export function buildSchema(sql: string, target: Target): Schema {
       case "RenameTable":
         rename(requireTable(s.name), s.to);
         break;
+      case "AttachIndexPartition": {
+        // Index names are schema-scoped. Key constraints own their backing indexes.
+        const resolve = (name: string[]) => {
+          const ns = name.at(-2) ?? search[0] ?? "public";
+          for (const t of tables.values()) {
+            if ((t.name.at(-2) ?? "public") !== ns) continue;
+            const obj =
+              byTable.get(t.name)!.get(key([name.at(-1)!])) ??
+              t.constraints.find(
+                (c) =>
+                  c.name === name.at(-1) &&
+                  (c.kind === "PrimaryKey" || c.kind === "Unique"),
+              );
+            if (
+              obj &&
+              (obj.kind === "CreateIndex" ||
+                obj.kind === "PrimaryKey" ||
+                obj.kind === "Unique")
+            )
+              return { t, obj };
+          }
+          throw Error("Unknown partition index " + name.join("."));
+        };
+        const parent = resolve(s.name),
+          child = resolve(s.child);
+        if (
+          !child.t.partitionOf ||
+          getTable(child.t.partitionOf.parent) !== parent.t ||
+          child.obj.attachedTo
+        )
+          throw Error("Invalid partition index attachment");
+        child.obj.attachedTo = [...parent.t.name.slice(0, -1), s.name.at(-1)!];
+        break;
+      }
       case "CreateIndex": {
         const table = requireTable(s.table);
         s.table = table.name;
@@ -426,6 +511,9 @@ export function buildSchema(sql: string, target: Target): Schema {
           if (s.ifNotExists) break;
           throw new Error("Duplicate index " + s.name);
         }
+        delete s.concurrently;
+        delete s.algorithm;
+        delete s.lock;
         indexes.push(s);
         byTable.get(s.table)!.set(key(s.name), s);
         break;
@@ -449,8 +537,16 @@ export function buildSchema(sql: string, target: Target): Schema {
           );
           if (i >= 0) break;
         }
-        if (i >= 0) removeIndex(i);
-        else if (s.table) {
+        if (i >= 0) {
+          const index = indexes[i];
+          removeIndex(i);
+          if (index.only) {
+            const name = key([...index.table.slice(0, -1), ...index.name]);
+            for (let j = indexes.length - 1; j >= 0; j--)
+              if (indexes[j].attachedTo && key(indexes[j].attachedTo!) === name)
+                removeIndex(j);
+          }
+        } else if (s.table) {
           const table = requireTable(s.table);
           s.table = table.name;
           const pos = table.constraints.findIndex(
@@ -465,6 +561,24 @@ export function buildSchema(sql: string, target: Target): Schema {
         s.name = creationName(s.name);
         domains.set(key(s.name), s);
         break;
+      case "AlterSequence": {
+        const seq = lookup(sequences, s.name);
+        if (!seq) throw new Error("Unknown sequence " + s.name.join("."));
+        const optionKey = (raw: string) => {
+          const words = tokenize(raw, target);
+          return words[
+            words[0].text.toUpperCase() === "NO" ? 1 : 0
+          ].text.toUpperCase();
+        };
+        const keys = new Set(s.options.map(optionKey));
+        if (keys.size !== s.options.length)
+          throw new Error("Duplicate sequence option");
+        seq.options = [
+          ...seq.options.filter((o) => !keys.has(optionKey(o))),
+          ...s.options,
+        ];
+        break;
+      }
       case "CreateSequence":
         s.name = creationName(s.name);
         if (!s.ifNotExists || !sequences.has(key(s.name)))
@@ -486,6 +600,17 @@ export function buildSchema(sql: string, target: Target): Schema {
         const name = lookup(views, s.name)?.name ?? s.name;
         if (pg) cascadeViews(name, s.behavior?.toUpperCase() === "CASCADE");
         views.delete(key(name));
+        break;
+      }
+      case "AddEnumValue": {
+        const type = lookup(types, s.name);
+        if (!type || type.values.includes(s.value))
+          throw new Error("Unknown enum or duplicate label");
+        const at = s.before
+          ? type.values.indexOf(s.before)
+          : type.values.length;
+        if (at < 0) throw new Error("Unknown enum position");
+        type.values.splice(at, 0, s.value);
         break;
       }
       case "CreateEnum":
@@ -527,6 +652,59 @@ export function buildSchema(sql: string, target: Target): Schema {
       case "AlterTable": {
         if (s.ifExists && !getTable(s.name)) break;
         const t = requireTable(s.name);
+        if (s.partitionLink) {
+          const child = requireTable(s.partitionLink.child);
+          const bound = s.partitionLink.bound;
+          if (!t.partitionBy) throw new Error("Expected a partitioned parent");
+          if (bound) {
+            if (child.partitionOf || child === t || childrenOf(child).length)
+              throw new Error("Expected a detached leaf partition");
+            if (
+              bound.kind !== "default" &&
+              bound.kind !== t.partitionBy.strategy
+            )
+              throw new Error("Incompatible partition strategy");
+            // PostgreSQL matches columns by name, ignoring the physical order
+            // and declared array bounds. Typmods and nullability still matter.
+            const columns = new Map(child.columns.map((c) => [c.name, c]));
+            const typeKey = ({ dataType: d }: Column) =>
+              JSON.stringify([
+                d.name.includes('"') ? d.name : d.name.toLowerCase(),
+                d.arguments,
+                d.modifiers.map((m) => (m.includes('"') ? m : m.toLowerCase())),
+                d.dimensions.length > 0,
+              ]);
+            const required = (c: Column) =>
+              c.constraints.some((k) => k.kind === "NotNull");
+            if (
+              t.columns.length !== child.columns.length ||
+              t.columns.some((parent) => {
+                const leaf = columns.get(parent.name);
+                return (
+                  !leaf ||
+                  typeKey(parent) !== typeKey(leaf) ||
+                  (required(parent) && !required(leaf))
+                );
+              })
+            )
+              throw new Error("Incompatible partition columns");
+            for (const fk of t.constraints)
+              if (fk.kind === "ForeignKey")
+                child.constraints.push(structuredClone(fk));
+            child.partitionOf = { parent: t.name, bound };
+          } else {
+            if (
+              !child.partitionOf ||
+              key(child.partitionOf.parent) !== key(t.name)
+            )
+              throw new Error("Not a partition of this parent");
+            delete child.partitionOf;
+          }
+          continue;
+        }
+        if (s.options) Object.assign(t.options, s.options);
+        if (s.partitionBy === null) delete t.partitionBy;
+        else if (s.partitionBy) t.partitionBy = s.partitionBy;
         const pending: { t: CreateTable; a: AlterAction }[] = s.actions.map(
           (a) => ({ t, a }),
         );
@@ -575,6 +753,38 @@ export function buildSchema(sql: string, target: Target): Schema {
             continue;
           }
           if (a.kind === "AddConstraint") {
+            const c = a.constraint;
+            if (
+              (c.kind === "PrimaryKey" || c.kind === "Unique") &&
+              c.usingIndex
+            ) {
+              // PostgreSQL transfers ownership of the index to the constraint.
+              const idx = byTable.get(t.name)!.get(key([c.usingIndex]));
+              if (
+                !idx ||
+                !idx.unique ||
+                idx.where ||
+                idx.options ||
+                (idx.method && idx.method !== "btree")
+              )
+                throw new Error(
+                  "Expected a plain unique index " + c.usingIndex,
+                );
+              c.columns = idx.columns.map((part) => {
+                if (
+                  part.name === null ||
+                  part.operatorClass ||
+                  part.order?.toUpperCase() === "DESC"
+                )
+                  throw new Error(
+                    "USING INDEX requires plain ascending columns",
+                  );
+                return part.name;
+              });
+              c.name ??= c.usingIndex;
+              delete c.usingIndex;
+              removeIndex(indexes.indexOf(idx));
+            }
             foreignTarget(a.constraint);
             t.constraints.push(a.constraint);
             if (target.dialect === "mysql") nameInlineIndexes(t);
@@ -616,6 +826,28 @@ export function buildSchema(sql: string, target: Target): Schema {
             throw new Error("Unknown column " + name);
           }
           switch (a.kind) {
+            case "AddIdentity":
+              if (
+                col.constraints.some((c) =>
+                  ["Generated", "Default", "Identity"].includes(c.kind),
+                )
+              )
+                throw new Error("Conflicting generation or default on " + name);
+              col.constraints.push(a.identity);
+              break;
+            case "SetIdentity": {
+              const identity = col.constraints.find(
+                (c) => c.kind === "Identity",
+              );
+              if (!identity) throw new Error("Missing Identity on " + name);
+              if (a.generation) identity.generation = a.generation;
+              identity.options = updateIdentityOptions(
+                identity.options,
+                a.options,
+                target,
+              );
+              break;
+            }
             case "DropExpression":
             case "DropIdentity": {
               const kind =
@@ -696,6 +928,12 @@ export function buildSchema(sql: string, target: Target): Schema {
         name: [c.indexName],
         ifNotExists: false,
         unique: c.unique,
+        ...(c.fulltext && { fulltext: true }),
+        ...(c.spatial && { spatial: true }),
+        ...(c.parser && { parser: c.parser }),
+        ...(c.mysqlBtree && { mysqlBtree: true }),
+        ...(c.indexComment && { indexComment: c.indexComment }),
+        ...(c.invisible && { invisible: true }),
         columns: c.parts ?? c.columns.map((name) => ({ name, order: null })),
       });
     }
