@@ -1,0 +1,311 @@
+import { inputModel } from "./prepared.js";
+import { resolveKeys } from "./pg-unnamed.js";
+import { planObjects, comparisonBase } from "./objects.js";
+import { renderChanges } from "./render.js";
+import { readSnapshot, type SchemaSnapshot } from "./introspect.js";
+import {
+  buildSchema,
+  tokenize,
+  type Schema,
+  type Target,
+  type Column,
+  type CreateIndex,
+  type Constraint,
+} from "sql-ddl-kit";
+
+import { normalizeSchema } from "./normalize.js";
+import { compareStructure, orderChanges } from "./structure.js";
+import { planRenames, suggestRenames, type Rename } from "./safety.js";
+export {
+  introspectSchema,
+  readSnapshot,
+  type SchemaSnapshot,
+  type CatalogQuery,
+} from "./introspect.js";
+export type SchemaInput = string | SchemaSnapshot;
+function ddl(input: SchemaInput, target: Target) {
+  return typeof input === "string" ? input : readSnapshot(input, target);
+}
+export type ObjectKind =
+  | "namespace"
+  | "extension"
+  | "enum"
+  | "domain"
+  | "sequence"
+  | "view"
+  | "table"
+  | "column"
+  | "index"
+  | "constraint"
+  | "option"
+  | "partition"
+  | "columnOrder";
+export interface Change {
+  kind: "add" | "drop" | "alter" | "rename";
+  previousName?: string[];
+  object: ObjectKind;
+  table: string[];
+  name?: string[];
+  before?: unknown;
+  after?: unknown;
+}
+
+export {
+  suggestRenames,
+  type Rename,
+  type RenameSuggestion,
+} from "./safety.js";
+
+import { assessChanges, summarize } from "./risk/index.js";
+import type { RiskAssessment } from "./risk/types.js";
+export { assessRisk } from "./risk/index.js";
+export { readRiskContext } from "./risk/session.js";
+export { Algorithm, RiskLevel, TableLocks } from "./risk/types.js";
+export type { RiskAssessment, RiskContext } from "./risk/types.js";
+export interface DiffOptions {
+  /** PostgreSQL session time zone used for conversion estimates. */
+  timeZone?: string;
+  /** Interpret PostgreSQL BIGINT values as UTC epoch time when converting to TIMESTAMP. */
+  epochUnit?: "seconds" | "milliseconds";
+  renames?: readonly Rename[];
+}
+
+// Structural snapshots omit source spans and parser-only attributes.
+type Definition<T> = T extends readonly (infer U)[]
+  ? Definition<U>[]
+  : T extends object
+    ? {
+        [
+          K in keyof T as K extends
+            "start" | "end" | "ifNotExists" | "inline" | "quoted"
+            ? never
+            : K extends "expression"
+              ? "tree" extends keyof T
+                ? never
+                : K
+              : K
+        ]: Definition<T[K]>;
+      }
+    : T;
+type Delta<T> =
+  | { kind: "add"; before?: never; after: T }
+  | { kind: "drop"; before: T; after?: never }
+  | { kind: "alter"; before: T; after: T };
+type Nodes =
+  | ({ object: "column"; name: string[] } & (
+      Delta<Definition<Column>> | { kind: "rename"; previousName: string[] }
+    ))
+  | ({ object: "index" } & Delta<Definition<CreateIndex>>)
+  | ({ object: "constraint" } & Delta<Definition<Constraint>>)
+  | { object: Exclude<ObjectKind, "column" | "index" | "constraint"> };
+export type AssessedChange = Change & Nodes & { risk: RiskAssessment };
+export function compareTables(
+  before: Schema,
+  after: Schema,
+  target?: Target,
+): AssessedChange[] {
+  return assessChanges(tableDiff(before, after, target), before, target);
+}
+function tableDiff(before: Schema, after: Schema, target?: Target): Change[] {
+  const a = target ? normalizeSchema(before, target) : before;
+  const b = target ? normalizeSchema(after, target) : after;
+  return orderChanges(compareStructure(a, b), a, b, target);
+}
+
+function analyze(
+  beforeSql: SchemaInput,
+  afterSql: SchemaInput,
+  target: Target,
+  options: DiffOptions,
+) {
+  beforeSql = ddl(beforeSql, target);
+  afterSql = ddl(afterSql, target);
+  const source = inputModel(beforeSql, target, options),
+    after = inputModel(afterSql, target, options);
+  const prefix = planRenames(source, after, target, options.renames ?? []);
+  const before = prefix.sql
+    ? buildSchema(beforeSql + "\n;\n" + prefix.sql, target)
+    : source;
+  const objects = planObjects(before, after, target, beforeSql, afterSql);
+  const tableChanges = tableDiff(comparisonBase(before, after), after, target);
+  const changes = [
+    ...objects.beforeTables,
+    ...tableChanges,
+    ...objects.afterTables,
+  ];
+  return { before, after, prefix, changes, objects, tableChanges };
+}
+
+/** Inspect structural nodes and risks without requiring SQL rendering. */
+export function compareSchemas(
+  beforeSql: SchemaInput,
+  afterSql: SchemaInput,
+  target: Target,
+  options: DiffOptions = {},
+): AssessedChange[] {
+  const { prefix, changes, before } = analyze(
+    beforeSql,
+    afterSql,
+    target,
+    options,
+  );
+  return assessChanges([...prefix.changes, ...changes], before, target, {
+    timeZone: options.timeZone,
+  });
+}
+
+// An offline plan cannot establish whether external parent tables exist.
+function requireParents(schema: Schema) {
+  for (const fk of schema.relationships) {
+    const parent = schema.getTable(fk.table);
+    if (
+      !parent ||
+      fk.references.some((name) => !parent.columns.some((c) => c.name === name))
+    )
+      throw new Error(
+        "Unresolved foreign key to " +
+          fk.table.join(".") +
+          " requires manual review",
+      );
+  }
+}
+
+/** Risk assessment only. No SQL is executed or sent to a database. */
+export function planMigration(
+  beforeSql: SchemaInput,
+  afterSql: SchemaInput,
+  target: Target,
+  options: DiffOptions = {},
+) {
+  const { prefix, changes, before, after } = analyze(
+    beforeSql,
+    afterSql,
+    target,
+    options,
+  );
+  requireParents(after);
+  const assessed = assessChanges(
+    [...prefix.changes, ...changes],
+    before,
+    target,
+    { timeZone: options.timeZone },
+  );
+  return {
+    summary: summarize(assessed),
+    identical: assessed.length === 0,
+    changes: assessed,
+    suggestions: suggestRenames(before, after),
+  };
+}
+
+/** Generate dependency-ordered SQL and verify it by replay. Never executes SQL. */
+export function previewDDL(
+  beforeSql: SchemaInput,
+  afterSql: SchemaInput,
+  target: Target,
+  options: DiffOptions & { transaction?: boolean } = {},
+): string {
+  const { before, after, prefix, changes, objects, tableChanges } = analyze(
+    beforeSql,
+    afterSql,
+    target,
+    options,
+  );
+  requireParents(after);
+  const keys =
+    target.dialect === "postgresql"
+      ? resolveKeys(
+          before,
+          tableChanges,
+          ddl(beforeSql, target),
+          target,
+          options.transaction,
+        )
+      : undefined;
+  const tableSQL = renderChanges(before, after, tableChanges, target, {
+    transactional: options.transaction === true,
+    epochUnit: options.epochUnit,
+  });
+  // A new label cannot be used until commit. Permit unrelated table
+  // operations, but retain the barrier for casts, values and expressions
+  // with literal inputs that can resolve implicitly to an enum.
+  if (
+    options.transaction &&
+    tableSQL &&
+    objects.prefix.includes(" ADD VALUE ")
+  ) {
+    // Declaring a column of the enum type does not consume a label.
+    // Converting existing values or evaluating expressions might.
+    const tokens = tokenize(tableSQL, target);
+    const types = new Set(
+      changes
+        .filter((c) => c.object === "enum" && c.kind === "alter")
+        .map((c) => c.table.at(-1)!.toLowerCase()),
+    );
+    if (
+      tokens.some((t) => t.kind === "string") ||
+      (tokens.some((t) =>
+        types.has(
+          t.text.replace(/^"|"$/g, "").replaceAll('""', '"').toLowerCase(),
+        ),
+      ) &&
+        tokens.some(
+          (t) =>
+            t.kind === "word" &&
+            [
+              "DEFAULT",
+              "CHECK",
+              "GENERATED",
+              "USING",
+              "TYPE",
+              "PARTITION",
+              "WHERE",
+            ].includes(t.text.toUpperCase()),
+        ))
+    )
+      throw new Error("Commit enum additions before dependent table changes");
+  }
+  const sql = [prefix.sql, objects.prefix, tableSQL, objects.suffix]
+    .filter(Boolean)
+    .join("\n");
+  if (
+    (prefix.changes.length || changes.length) &&
+    (!sql ||
+      compareSchemas(
+        (keys?.source ?? ddl(beforeSql, target)) + "\n;\n" + sql,
+        afterSql,
+        target,
+      ).length)
+  )
+    throw new Error("Incomplete DDL preview requires manual review");
+  return keys ? keys.resolve(sql) : sql;
+}
+export {
+  planDeployment,
+  columnOrderQuery,
+  type DeploymentOptions,
+} from "./deployment.js";
+export {
+  planPreflight,
+  runPreflight,
+  type PreflightCheck,
+} from "./preflight.js";
+export {
+  assessImpact,
+  type ImpactOptions,
+  type TableImpact,
+} from "./impact.js";
+export type MigrationPlan = ReturnType<typeof planMigration>;
+export type DeploymentPlan = ReturnType<
+  typeof import("./deployment.js").planDeployment
+>;
+export type PreflightReport = Awaited<
+  ReturnType<typeof import("./preflight.js").runPreflight>
+>;
+export type ImpactReport = Awaited<
+  ReturnType<typeof import("./impact.js").assessImpact>
+>;
+export { inspectMysqlProgress } from "./mysql-progress.js";
+export type MysqlProgress = ReturnType<
+  typeof import("./mysql-progress.js").inspectMysqlProgress
+>;

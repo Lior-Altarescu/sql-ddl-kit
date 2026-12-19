@@ -1,6 +1,7 @@
 import { identityOptions } from "../dialects/postgres-identity.js";
-import { mysqlCollation } from "../dialects/mysql-types.js";
-import { indexParts } from "./index-parts.js";
+import { integer } from "./data-type.js";
+import { mysqlCollation, mysqlSpatialType } from "../dialects/mysql-types.js";
+import { indexParts, mysqlIndexAttributes } from "./index-parts.js";
 import { expression } from "./expression.js";
 import { dataType } from "./data-type.js";
 import type { Stream } from "./stream.js";
@@ -28,34 +29,87 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
     if (grouped) need(")");
     return { expression: text, tree };
   }
-  function constraint(column?: string, first = true): Constraint {
+  function constraint(
+    column?: string,
+    first = true,
+    alter = false,
+  ): Constraint {
     const start = here(),
       named = eat("CONSTRAINT") ? { name: identifier() } : {};
     const finish = () => ({ ...named, ...span(start) });
     const cols = () => (column === undefined ? keys() : [column]);
+    function timing() {
+      let deferrable, initiallyDeferred;
+      if (dialect.postgresExtensions) {
+        while (
+          is("DEFERRABLE") ||
+          is("INITIALLY") ||
+          (is("NOT") && peek(1)?.text.toUpperCase() === "DEFERRABLE")
+        ) {
+          if (eat("INITIALLY")) {
+            if (initiallyDeferred !== undefined) fail("Duplicate INITIALLY");
+            initiallyDeferred = eat("DEFERRED");
+            if (!initiallyDeferred) need("IMMEDIATE");
+          } else {
+            if (deferrable !== undefined) fail("Duplicate DEFERRABLE");
+            deferrable = !eat("NOT");
+            need("DEFERRABLE");
+          }
+        }
+        if (initiallyDeferred) {
+          if (deferrable === false) fail("NOT DEFERRABLE cannot be deferred");
+          deferrable = true;
+        }
+      }
+      return {
+        ...(deferrable === undefined ? {} : { deferrable }),
+        ...(initiallyDeferred === undefined ? {} : { initiallyDeferred }),
+      };
+    }
+    function keyConstraint(kind: "PrimaryKey" | "Unique"): Constraint {
+      if (alter && dialect.postgresExtensions && eat("USING")) {
+        need("INDEX");
+        return {
+          kind,
+          usingIndex: identifier(),
+          columns: [],
+          ...timing(),
+          ...finish(),
+        };
+      }
+      return { kind, columns: cols(), ...timing(), ...finish() };
+    }
     if (eat("PRIMARY")) {
       need("KEY");
-      return { kind: "PrimaryKey", columns: cols(), ...finish() };
+      return keyConstraint("PrimaryKey");
     }
     if (
       column === undefined &&
       dialect.inlineIndexes &&
-      (is("INDEX") || is("KEY") || is("UNIQUE"))
+      ["INDEX", "KEY", "UNIQUE", "FULLTEXT", "SPATIAL"].some(is)
     ) {
       const unique = eat("UNIQUE");
+      const fulltext = !unique && eat("FULLTEXT");
+      const spatial = !unique && !fulltext && eat("SPATIAL");
       if (!eat("KEY")) eat("INDEX");
       const indexName = is("(") ? undefined : identifier();
+      const btree = !fulltext && !spatial && eat("USING");
+      if (btree) need("BTREE");
       const parts = indexParts(input, dialect);
       const columns = parts.flatMap((p) => (p.name === null ? [] : [p.name]));
       const complex = parts.some(
         (p) => p.name === null || p.order || p.prefix !== undefined,
       );
-      if (unique && !indexName && !complex)
+      const attributes = mysqlIndexAttributes(input, fulltext, btree);
+      if (unique && !indexName && !complex && !Object.keys(attributes).length)
         return { kind: "Unique", columns, ...finish() };
       return {
         kind: "Index",
         unique,
         indexName,
+        ...(fulltext && { fulltext }),
+        ...(spatial && { spatial }),
+        ...attributes,
         columns,
         ...(complex ? { parts } : {}),
         ...finish(),
@@ -63,10 +117,12 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
     }
     if (eat("UNIQUE")) {
       if (dialect.uniqueKey) eat("KEY");
-      return { kind: "Unique", columns: cols(), ...finish() };
+      return keyConstraint("Unique");
     }
     if (eat("CHECK")) {
       const check = value(true);
+      const noInherit = dialect.postgresExtensions && eat("NO");
+      if (noInherit) need("INHERIT");
       let enforced;
       if (eat("ENFORCED")) enforced = true;
       else if (is("NOT") && peek(1)?.text.toUpperCase() === "ENFORCED") {
@@ -77,6 +133,7 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
       return {
         kind: "Check",
         ...check,
+        ...(noInherit && { noInherit }),
         ...(enforced === undefined ? {} : { enforced }),
         ...finish(),
       };
@@ -98,12 +155,14 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
         } else if (eat("NO")) need("ACTION");
         else if (!eat("CASCADE")) need("RESTRICT");
       }
+      const actions = here() === first ? "" : source(first);
       return {
         kind: "ForeignKey",
         columns,
         table,
         references,
-        actions: here() === first ? "" : source(first),
+        actions,
+        ...timing(),
         ...finish(),
       };
     }
@@ -171,6 +230,13 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
       if (dialect.columnAttributes && (is("VISIBLE") || is("INVISIBLE"))) {
         visibility = is("VISIBLE") ? "visible" : "invisible";
         input.take();
+      } else if (
+        dialect.columnAttributes &&
+        mysqlSpatialType(type.name) &&
+        eat("SRID")
+      ) {
+        integer(input, peek()?.text ?? "", 0, 4294967295);
+        type.modifiers.push("SRID " + input.take().text);
       } else if (dialect.columnAttributes && is("COLLATE")) {
         mysqlCollation(input, type.modifiers);
       } else {
@@ -203,6 +269,6 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
 
   const isTableConstraint = () =>
     ["PRIMARY", "UNIQUE", "FOREIGN", "CHECK", "CONSTRAINT"].some(is) ||
-    (dialect.inlineIndexes && (is("KEY") || is("INDEX")));
+    (dialect.inlineIndexes && ["KEY", "INDEX", "FULLTEXT", "SPATIAL"].some(is));
   return { column, constraint, isTableConstraint };
 }

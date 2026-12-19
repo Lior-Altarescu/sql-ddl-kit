@@ -1,10 +1,10 @@
 import { partitionGrammar } from "./partitions.js";
 import { setting, lexicalSetting } from "../dialects/session.js";
-import { objectStatement } from "./objects.js";
+import { objectStatement, sequenceOptions } from "./objects.js";
 import { alterTable } from "./alter-table.js";
 import { scan } from "../lexer.js";
 import { resolveDialect, type Target } from "../dialects/index.js";
-import type { Statement, Column, Constraint } from "../ast.js";
+import type { Statement, Column, Constraint, CreateTable } from "../ast.js";
 import { stream } from "./stream.js";
 import { columnGrammar } from "./columns.js";
 export function parse(sql: string, target: Target): Statement[] {
@@ -27,6 +27,78 @@ export function parse(sql: string, target: Target): Statement[] {
         ...change,
         sql: input.source(mark),
         ...span(mark),
+      };
+    }
+    if (
+      dialect.sequences &&
+      is("ALTER") &&
+      peek(1)?.text.toUpperCase() === "SEQUENCE"
+    ) {
+      const start = here();
+      take();
+      take();
+      const name = qualified(),
+        options = sequenceOptions(input);
+      if (!options.length) input.fail("Expected sequence options");
+      return { kind: "AlterSequence", name, options, ...span(start) };
+    }
+    if (
+      dialect.enumTypes &&
+      is("ALTER") &&
+      peek(1)?.text.toUpperCase() === "TYPE"
+    ) {
+      const start = here();
+      take();
+      take();
+      const name = qualified();
+      need("ADD");
+      need("VALUE");
+      const literal = () =>
+        peek()?.kind === "string"
+          ? take().text
+          : input.fail("Expected enum label");
+      const value = literal();
+      return {
+        kind: "AddEnumValue",
+        name,
+        value,
+        ...(eat("BEFORE") ? { before: literal() } : {}),
+        ...span(start),
+      };
+    }
+    if (
+      dialect.postgresExtensions &&
+      is("ALTER") &&
+      peek(1)?.text.toUpperCase() === "EXTENSION"
+    ) {
+      const start = here();
+      take();
+      take();
+      const name = input.identifier();
+      need("UPDATE");
+      const version = eat("TO")
+        ? peek()?.kind === "string"
+          ? take().text
+          : input.fail("Expected extension version string")
+        : undefined;
+      return { kind: "AlterExtension", name, version, ...span(start) };
+    }
+    if (
+      dialect.postgresExtensions &&
+      is("ALTER") &&
+      peek(1)?.text.toUpperCase() === "INDEX"
+    ) {
+      const start = here();
+      take();
+      take();
+      const name = qualified();
+      need("ATTACH");
+      need("PARTITION");
+      return {
+        kind: "AttachIndexPartition",
+        name,
+        child: qualified(),
+        ...span(start),
       };
     }
     if (is("ALTER")) return alterTable(input, dialect, grammar);
@@ -59,15 +131,50 @@ export function parse(sql: string, target: Target): Statement[] {
     const name = qualified(),
       columns: Column[] = [],
       constraints: Constraint[] = [];
+    if (dialect.inlineIndexes && eat("LIKE")) {
+      return {
+        kind: "CreateTable",
+        name,
+        temporary,
+        ifNotExists: conditional,
+        columns,
+        constraints,
+        options: {},
+        mysqlLike: qualified(),
+        ...span(start),
+      };
+    }
+    const local: NonNullable<CreateTable["partitionOverrides"]> = [];
     const partitionOf =
       dialect.postgresExtensions && is("PARTITION")
-        ? partitions.partitionOf()
+        ? partitions.partitionOf(() => {
+            if (!eat("(")) return;
+            do {
+              if (isTableConstraint()) local.push({ constraint: constraint() });
+              else {
+                const column = input.identifier();
+                if (eat("WITH")) need("OPTIONS");
+                do local.push({ column, constraint: constraint(column) });
+                while (!is(",") && !is(")"));
+              }
+            } while (eat(","));
+            need(")");
+          })
         : undefined;
+    let likeWithDefaultsAndConstraints: string[] | undefined;
     if (!partitionOf) {
       need("(");
       if (!dialect.emptyTable || !is(")"))
         do {
-          if (isTableConstraint()) constraints.push(constraint());
+          if (dialect.postgresExtensions && eat("LIKE")) {
+            if (likeWithDefaultsAndConstraints || columns.length)
+              input.fail("Expected a single leading LIKE");
+            likeWithDefaultsAndConstraints = qualified();
+            for (const option of ["DEFAULTS", "CONSTRAINTS", "GENERATED"]) {
+              need("INCLUDING");
+              need(option);
+            }
+          } else if (isTableConstraint()) constraints.push(constraint());
           else columns.push(column());
         } while (eat(","));
       need(")");
@@ -89,8 +196,12 @@ export function parse(sql: string, target: Target): Statement[] {
       temporary,
       ifNotExists: conditional,
       options,
+      ...(likeWithDefaultsAndConstraints
+        ? { likeWithDefaultsAndConstraints }
+        : {}),
       ...(partitionBy ? { partitionBy } : {}),
       ...(partitionOf ? { partitionOf } : {}),
+      ...(local.length ? { partitionOverrides: local } : {}),
       ...span(start),
     };
   }

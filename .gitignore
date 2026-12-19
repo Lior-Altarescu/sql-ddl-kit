@@ -28,6 +28,13 @@ secrets.*
 .secrets/
 *.dump
 *.sql.gz
+*.sql.xz
+*.sql.zst
+*.sql.bak
+*.sql.bz2
+*.pgdump
+pgpass.conf
+*.p8
 *.log
 
 # Local test, coverage and editor output

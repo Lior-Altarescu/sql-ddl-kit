@@ -2,6 +2,43 @@
 
 During the 0.x series, breaking API changes will be called out here and targeted at minor releases.
 
+See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
+
+## sql-ddl-kit-types 0.1.0
+
+- Share configuration, syntax trees, expressions, schema models and plugin contracts in a declaration-only package.
+
+## sql-ddl-kit-json-schema 0.2.0
+
+- Register the optional `jsonSchema` plugin with core 0.2.0. The existing functional exports remain available. This version requires core ^0.2.0.
+
+## sql-ddl-kit-diff 0.1.0
+
+- Remove `lock_mode` from public risk results and TypeScript declarations. Use `table_locks` to check the expected impact on ordinary reads and writes.
+
+- Generate standard DDL for forward and rollback statements. Risk reports the expected behavior of the default operation. Remove `online`, `mysqlAlgorithm` and `mysqlLock` from the preview API. JavaScript callers passing any of these options get an explicit error.
+
+- Register the optional `diff` plugin and reuse models from the same instance when comparing schemas. Preserve supported PostgreSQL extended objects and MySQL arithmetic functions during preparation. Validation identifies unchecked object kinds.
+
+- Return `identical` and keep `risk.level`. Move relevant warnings into each change’s risk reasons and remove the standalone warnings API.
+- Add explicit PostgreSQL empty partition rebuild and view recreation options. Support additional MySQL LIKE and index definitions.
+- Report MySQL `algorithm` and PostgreSQL `table_rewrite` separately in risk assessments.
+- Return SQL, risk and rollback guidance together from `diffSchemas`.
+- Return structured change nodes and export `RiskLevel`, `Algorithm` and `TableLocks`. Compare schemas independently of row checks. SQL previews include supported destructive changes and leave deployment policy to the caller.
+- Combine data loss, lock behavior, scans and rebuilds in one risk assessment per change. Summarize the highest severity per plan.
+- Compare MySQL and PostgreSQL schema histories and snapshots, review risks and preview dependency-ordered DDL.
+- Inspect live catalogs and row compatibility through read-only query callbacks. Identify partial MySQL deployments by matching the approved statement sequence.
+- Keep schema changes under the control of the caller’s deployment tool. The package does not execute migrations.
+
+## sql-ddl-kit 0.2.0
+
+- Reject invalid plugin hooks before registration and prevent schema caches from changing the source SQL or sharing models between instances.
+
+- **Breaking TypeScript change**. New statement and ALTER action variants widen the parser output. Update exhaustive switches and recompile consumers. Use the new `DDLKit` class to configure parsing and validation once. Core re-exports shared types and retains its functional exports.
+- Preserve MySQL ALGORITHM and LOCK clauses and PostgreSQL concurrent index options on DDL statements.
+- Parse and replay MySQL spatial indexes and table option changes, including character set conversions.
+- Represent PostgreSQL partition attachment and detachment and validate column compatibility when attaching a partition.
+
 ## sql-ddl-kit-json-schema 0.1.0 — 2026-12-17
 
 - Generate Draft 2020-12 and Draft 7 schemas for reads, inserts and partial updates from MySQL and PostgreSQL DDL.

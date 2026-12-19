@@ -1,4 +1,5 @@
-import { indexParts } from "./index-parts.js";
+import { indexOptions } from "./ddl-options.js";
+import { indexParts, mysqlIndexAttributes } from "./index-parts.js";
 import { dataType } from "./data-type.js";
 import type { Statement, Constraint } from "../ast.js";
 import type { Stream } from "./stream.js";
@@ -52,6 +53,7 @@ export function objectStatement(
       "INDEX",
       "UNIQUE",
       "FULLTEXT",
+      "SPATIAL",
       "SCHEMA",
       "DATABASE",
       "TYPE",
@@ -65,8 +67,10 @@ export function objectStatement(
     return;
   take();
   const unique = !drop && eat("UNIQUE");
-  const fulltext = !drop && d.fulltextIndex && eat("FULLTEXT");
-  if ((unique || fulltext) && !is("INDEX")) fail("Expected INDEX");
+  const fulltext = !drop && !unique && d.fulltextIndex && eat("FULLTEXT");
+  const spatial =
+    !drop && !unique && !fulltext && d.spatialIndex && eat("SPATIAL");
+  if ((unique || fulltext || spatial) && !is("INDEX")) fail("Expected INDEX");
   const conditional = () => {
     if (!eat("IF")) return false;
     if (!drop) need("NOT");
@@ -169,28 +173,7 @@ export function objectStatement(
         name,
         ...span(start),
       };
-    const options: string[] = [];
-    while (peek() && !is(";")) {
-      const mark = here();
-      if (eat("AS")) {
-        if (!["SMALLINT", "INTEGER", "BIGINT"].some(is))
-          fail("Expected sequence type");
-        take();
-      } else if (eat("NO")) {
-        if (!eat("CYCLE") && !eat("MINVALUE")) need("MAXVALUE");
-      } else if (eat("OWNED")) {
-        need("BY");
-        if (!eat("NONE")) qualified();
-      } else if (!eat("CYCLE")) {
-        if (eat("START")) eat("WITH");
-        else if (eat("INCREMENT")) eat("BY");
-        else if (!eat("CACHE") && !eat("MINVALUE")) need("MAXVALUE");
-        if (!eat("-")) eat("+");
-        if (!/^\d+$/.test(peek()?.text ?? "")) fail("Expected integer");
-        take();
-      }
-      options.push(s.source(mark));
-    }
+    const options = sequenceOptions(s);
     return {
       kind: "CreateSequence",
       name,
@@ -200,6 +183,8 @@ export function objectStatement(
     };
   }
   if (eat("INDEX")) {
+    const hints =
+      d.indexMethods && eat("CONCURRENTLY") ? { concurrently: true } : {};
     const condition = d.indexConditions && conditional();
     const name =
       d.indexMethods && !drop && !condition && is("ON") ? [] : qualified();
@@ -207,6 +192,7 @@ export function objectStatement(
       const table = d.dropIndexOn ? (need("ON"), qualified()) : undefined;
       return {
         kind: "DropIndex",
+        ...(d.dropIndexOn ? indexOptions(s) : hints),
         name,
         table,
         ifExists: condition,
@@ -214,6 +200,7 @@ export function objectStatement(
       };
     }
     need("ON");
+    const only = d.postgresExtensions && eat("ONLY");
     const table = qualified();
     const method = d.indexMethods && eat("USING") ? identifier() : undefined;
     const columns = indexParts(s, d);
@@ -233,12 +220,16 @@ export function objectStatement(
     const where = d.partialIndex && eat("WHERE") ? expression(s, d) : undefined;
     return {
       kind: "CreateIndex",
+      ...(only && { only }),
+      ...(d.inlineIndexes ? mysqlIndexAttributes(s, fulltext) : {}),
+      ...(d.dropIndexOn ? indexOptions(s) : hints),
       name,
       table,
       unique,
       ...(method ? { method } : {}),
       ...(options ? { options } : {}),
       ...(fulltext ? { fulltext } : {}),
+      ...(spatial ? { spatial } : {}),
       columns,
       where,
       ifNotExists: condition,
@@ -284,4 +275,35 @@ export function objectStatement(
     ...(behavior ? { behavior } : {}),
     ...span(start),
   };
+}
+
+export function sequenceOptions(s: Stream) {
+  const { here, peek, is, eat, need, take, qualified, fail } = s;
+  const options: string[] = [];
+  while (peek() && !is(";")) {
+    const mark = here();
+    if (eat("AS")) {
+      if (
+        !["SMALLINT", "INTEGER", "INT", "INT2", "INT4", "INT8", "BIGINT"].some(
+          is,
+        )
+      )
+        fail("Expected sequence type");
+      take();
+    } else if (eat("NO")) {
+      if (!eat("CYCLE") && !eat("MINVALUE")) need("MAXVALUE");
+    } else if (eat("OWNED")) {
+      need("BY");
+      if (!eat("NONE")) qualified();
+    } else if (!eat("CYCLE")) {
+      if (eat("START")) eat("WITH");
+      else if (eat("INCREMENT")) eat("BY");
+      else if (!eat("CACHE") && !eat("MINVALUE")) need("MAXVALUE");
+      if (!eat("-")) eat("+");
+      if (!/^\d+$/.test(peek()?.text ?? "")) fail("Expected integer");
+      take();
+    }
+    options.push(s.source(mark));
+  }
+  return options;
 }

@@ -8,6 +8,7 @@ export const mysql = {
   multipleTruncate: false,
   indexConditions: false,
   fulltextIndex: true,
+  spatialIndex: true,
   postgresExtensions: false,
   arrayCast: true,
   indexMethods: false,
@@ -43,38 +44,71 @@ export const mysql = {
   shorthandGenerated: true,
   dropTemporary: true,
   readType: mysqlType,
-  tableOptions({
-    is,
-    peek,
-    eat,
-    need,
-    identifier,
-    fail,
-    take,
-  }: Stream): Record<string, string> {
+  tableOptions(input: Stream): Record<string, string> {
     const options: Record<string, string> = {};
-    while (peek() && !is(";") && !is("PARTITION")) {
-      eat("DEFAULT");
-      if (eat("AUTO_INCREMENT")) {
-        eat("=");
-        if (!/^\d+$/.test(peek()?.text ?? ""))
-          fail("Expected auto-increment value");
-        options.AUTO_INCREMENT = take().text;
-        continue;
-      }
-      if (eat("CHARACTER")) {
-        need("SET");
-        eat("=");
-        options.CHARSET = identifier();
-        continue;
-      }
-      if (!["ENGINE", "CHARSET", "COLLATE", "COMMENT", "ROW_FORMAT"].some(is))
-        fail("Unsupported table option");
-      const key = take().text.toUpperCase();
-      eat("=");
-      options[key] = peek()?.kind === "string" ? take().text : identifier();
+    while (input.peek() && !input.is(";") && !input.is("PARTITION")) {
+      const { name, value } = mysqlTableOption(input);
+      options[name] = value;
     }
-
     return options;
   },
 };
+
+export function mysqlTableOption({
+  eat,
+  need,
+  peek,
+  fail,
+  take,
+  is,
+  identifier,
+}: Stream) {
+  const defaultPrefix = eat("DEFAULT");
+  if (defaultPrefix && !["CHARACTER", "CHARSET", "COLLATE"].some(is))
+    fail("Expected character set or collation");
+  if (eat("AUTO_INCREMENT")) {
+    eat("=");
+    if (!/^\d+$/.test(peek()?.text ?? ""))
+      fail("Expected auto-increment value");
+    return { name: "AUTO_INCREMENT", value: take().text };
+  }
+  if (is("CHECKSUM") || is("DELAY_KEY_WRITE")) {
+    const name = take().text.toUpperCase();
+    eat("=");
+    if (!/^[01]$/.test(peek()?.text ?? ""))
+      fail("Expected boolean table option");
+    return { name, value: take().text };
+  }
+  if (eat("AUTOEXTEND_SIZE")) {
+    eat("=");
+    if (!/^\d+$/.test(peek()?.text ?? "")) fail("Expected autoextend size");
+    let value = take().text;
+    if (/^[KMG]$/i.test(peek()?.text ?? "")) value += take().text;
+    return { name: "AUTOEXTEND_SIZE", value };
+  }
+  let name: string;
+  if (eat("CHARACTER")) {
+    need("SET");
+    name = "CHARSET";
+  } else {
+    if (
+      ![
+        "ENGINE",
+        "CHARSET",
+        "COLLATE",
+        "COMMENT",
+        "ROW_FORMAT",
+        "TABLESPACE",
+        "COMPRESSION",
+      ].some(is)
+    )
+      fail("Unsupported table option");
+    name = take().text.toUpperCase();
+  }
+  eat("=");
+  if (peek()?.kind === "string") return { name, value: take().text };
+  if (name === "COMMENT") fail("Expected comment string");
+  const value = identifier();
+  if (!/^[a-zA-Z0-9_]+$/.test(value)) fail("Invalid table option value");
+  return { name, value };
+}

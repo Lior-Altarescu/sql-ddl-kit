@@ -1,18 +1,13 @@
 import assert from "node:assert/strict";
-import {
-  copyFileSync,
-  mkdirSync,
-  readFileSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import * as api from "sql-ddl-kit";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const baseline = join(here, "api-compat-baseline");
+const legacy = join(here, "api-compat-baseline");
+const baseline = join(here, "api-compat-v0.2");
 const previous = join(baseline, "index.d.ts");
 const fixtures = join(here, "api-compat-negative.ts");
 const runtime = join(baseline, "runtime.json");
@@ -24,12 +19,8 @@ const options = {
   exactOptionalPropertyTypes: true,
   noEmit: true,
 };
-const current = ts.resolveModuleName(
-  "sql-ddl-kit",
-  fixtures,
-  options,
-  ts.sys,
-).resolvedModule?.resolvedFileName;
+const current = ts.resolveModuleName("sql-ddl-kit", fixtures, options, ts.sys)
+  .resolvedModule?.resolvedFileName;
 assert(current, "No declarations found at the package root");
 assert(
   process.argv.length === 2 ||
@@ -37,9 +28,22 @@ assert(
   "Usage: node test/api-compat.js [--snapshot]",
 );
 const snapshot = process.argv[2] === "--snapshot";
+// Separate declarations of the same class have different private brands.
+// Compare the public surface while retaining constructor and member signatures.
+const host = ts.createCompilerHost(options);
+const read = host.readFile.bind(host);
+host.readFile = (file) => {
+  const text = read(file);
+  return file.endsWith("kit.d.ts")
+    ? text?.replace(/^\s*#private;$/gm, "")
+    : text;
+};
 const program = ts.createProgram(
-  snapshot ? [current] : [previous, current, fixtures],
+  snapshot
+    ? [current]
+    : [previous, current, fixtures, join(legacy, "index.d.ts")],
   options,
+  host,
 );
 const diagnostics = ts.getPreEmitDiagnostics(program);
 if (diagnostics.length)
@@ -80,6 +84,22 @@ function checkTypes(old, candidate) {
     const after = candidate.get(name);
     assert(after, "Removed " + name);
     assert(!(after.flags & ts.TypeFlags.Any), "Untyped " + name);
+    // Unbound type parameters from different source files have distinct
+    // identities. Require an exact generic declaration and separately check
+    // PluginContext, which is itself part of the public surface.
+    if (name === "type DDLKitPlugin") {
+      const declarations = (type) =>
+        type
+          .getSymbol()
+          .getDeclarations()
+          .map((node) => node.getText());
+      assert.deepEqual(
+        declarations(after),
+        declarations(before),
+        "Changed " + name,
+      );
+      continue;
+    }
     assert(checker.isTypeAssignableTo(after, before), "Incompatible " + name);
     if (name.startsWith("type ")) {
       assert(
@@ -158,17 +178,29 @@ if (snapshot) {
     .getSourceFiles()
     .filter((f) => !program.isSourceFileDefaultLibrary(f));
   const dir = dirname(current);
+  const shared = resolve(here, "../../types");
+  const location = (file) =>
+    relative(shared, file).startsWith("..")
+      ? relative(dir, file)
+      : join("contracts", relative(shared, file));
   for (const f of files)
     assert(
-      f.isDeclarationFile &&
-        !relative(dir, resolve(f.fileName)).startsWith(".."),
+      f.isDeclarationFile && !location(resolve(f.fileName)).startsWith(".."),
       "External declaration " + f.fileName,
     );
   rmSync(baseline, { recursive: true, force: true });
   for (const f of files) {
-    const dest = join(baseline, relative(dir, resolve(f.fileName)));
+    const dest = join(baseline, location(resolve(f.fileName)));
     mkdirSync(dirname(dest), { recursive: true });
-    copyFileSync(f.fileName, dest);
+    // Pin shared contracts inside the snapshot so later workspace edits cannot change the baseline.
+    const path = relative(
+      dirname(dest),
+      join(baseline, "contracts", "index.js"),
+    ).replaceAll("\\", "/");
+    writeFileSync(
+      dest,
+      f.text.replaceAll('"sql-ddl-kit-types"', JSON.stringify("./" + path)),
+    );
   }
   writeFileSync(runtime, JSON.stringify(contract, null, 2) + "\n");
   console.log("Saved compatibility baseline", version);
@@ -177,6 +209,34 @@ if (snapshot) {
     candidate = surface(current),
     tests = surface(fixtures);
   const contract = JSON.parse(readFileSync(runtime, "utf8"));
+  // Retain the 0.1 contract and audit the exact breaking surface separately
+  // from the strict 0.2 comparison. Exhaustive AST handlers require updates.
+  const prior = surface(join(legacy, "index.d.ts"));
+  const widened = [];
+  for (const [name, type] of prior) {
+    const next = candidate.get(name);
+    if (next && !checker.isTypeAssignableTo(next, type)) {
+      assert(
+        checker.isTypeAssignableTo(type, next),
+        "Lost 0.1 inputs for " + name,
+      );
+      widened.push(name);
+    }
+  }
+  assert.deepEqual(widened.sort(), [
+    "type AlterAction",
+    "type AlterTable",
+    "type Statement",
+    "value parse",
+  ]);
+  checkTypes(
+    new Map([...prior].filter(([name]) => !widened.includes(name))),
+    candidate,
+  );
+  checkRuntime(
+    JSON.parse(readFileSync(join(legacy, "runtime.json"), "utf8")),
+    api,
+  );
   checkTypes(old, candidate);
   checkRuntime(contract, api);
   const missing = new Map(candidate);

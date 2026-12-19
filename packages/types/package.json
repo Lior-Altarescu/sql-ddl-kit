@@ -1,0 +1,32 @@
+{
+  "name": "sql-ddl-kit-types",
+  "version": "0.1.0",
+  "description": "Shared TypeScript contracts for SQL DDL Kit, its schema model and plugins.",
+  "type": "module",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts"
+    }
+  },
+  "files": [
+    "*.d.ts",
+    "LICENSE",
+    "README.md"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Lior-Altarescu/sql-ddl-kit.git",
+    "directory": "packages/types"
+  },
+  "private": false,
+  "homepage": "https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/packages/types#readme",
+  "bugs": {
+    "url": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

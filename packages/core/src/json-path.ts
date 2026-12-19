@@ -1,25 +1,9 @@
-import {
-  readPath,
-  type AdvancedStep,
-  type PathExpression,
-} from "./path-expression.js";
+import type { JsonSegment, JsonPath, DynamicJsonPath } from "sql-ddl-kit-types";
+export type { JsonSegment, JsonPath, DynamicJsonPath } from "sql-ddl-kit-types";
+import { readPath } from "./path-expression.js";
 import type { Target } from "./dialects/index.js";
 import type { Expression } from "./parser/expression.js";
 
-export type JsonSegment =
-  | { kind: "Root" }
-  | { kind: "Property"; name: string }
-  | AdvancedStep
-  | { kind: "Wildcard"; on: "array" | "object" }
-  | { kind: "Recursive" }
-  | { kind: "KeyOrIndex"; value: string };
-export type JsonPath = {
-  kind: "JsonPath";
-  raw: string;
-  mode?: "strict" | "lax";
-  expression?: PathExpression;
-  segments: JsonSegment[];
-};
 const property = (name: string): JsonSegment => ({ kind: "Property", name });
 function path(raw: string, parts: JsonSegment[]): JsonPath {
   return { kind: "JsonPath", raw, segments: [{ kind: "Root" }, ...parts] };
@@ -105,12 +89,6 @@ function pgKey(expr: Expression) {
     return path(value, [{ kind: "ArrayIndex", index: Number(value) }]);
 }
 
-export type DynamicJsonPath = {
-  kind: "DynamicJsonPath";
-  format: "path" | "key" | "keys";
-  argument: number;
-  count?: number;
-};
 export function resolveJsonPath(
   spec: DynamicJsonPath,
   value: string | number | string[],

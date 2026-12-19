@@ -1,3 +1,5 @@
+import type { Context, Diagnostic } from "sql-ddl-kit-types";
+export type { Context, Diagnostic } from "sql-ddl-kit-types";
 import { constraintDiagnostics } from "./constraints.js";
 import { validatePartition } from "./partitions.js";
 import { declaredDomains, checkDomainValue, constant } from "./domains.js";
@@ -24,17 +26,7 @@ import {
 } from "./registry.js";
 
 import { rules, literalType, mysqlCall, type Conversion } from "./types.js";
-type Context =
-  "column" | "expression" | "generated" | "index" | "check" | "default";
-export interface Diagnostic extends Span {
-  severity: "error" | "warning";
-  code: string;
-  message: string;
-  table: string;
-  column?: string;
-  function?: string;
-  context: Context;
-}
+
 export interface InferenceOptions {
   columns?: Record<string, string>;
   parameters?: string[];
@@ -66,7 +58,9 @@ export interface ValidationResult {
   version: string;
   /** False on errors, null on warnings alone, true otherwise. */
   valid: boolean | null;
-  /** True when no warnings remain. Check valid separately for errors. */
+  /** Additional definition kinds preserved by a plugin but not semantically checked. */
+  unvalidatedObjects?: string[];
+  /** True when no warnings or unchecked plugin definitions remain. */
   complete: boolean;
   columns: ColumnInfo[];
   expressions: Inference[];
@@ -83,20 +77,24 @@ export function inferExpression(
 ): InferenceResult {
   const root =
     typeof input === "string" ? parseExpression(input, target) : input;
-  const { expressions, ...result } = analyze("", target, root, options);
+  const { expressions, ...result } = validateModel(
+    buildSchema("", target),
+    target,
+    root,
+    options,
+  );
   return { ...result, ...expressions[0] };
 }
 export function validateSchema(sql: string, target: Target): ValidationResult {
-  return analyze(sql, target);
+  return validateModel(buildSchema(sql, target), target);
 }
-function analyze(
-  sql: string,
+export function validateModel(
+  db: import("../schema.js").Schema,
   target: Target,
   standalone?: Expression,
   options: InferenceOptions = {},
 ) {
-  const db = buildSchema(sql, target),
-    pg = target.dialect === "postgresql";
+  const pg = target.dialect === "postgresql";
   const { version, byName } = registry(target);
   if (target.dialect === "postgresql" && db.domains.length)
     target = {
@@ -937,7 +935,12 @@ function analyze(
       }
     if (i.where) inspect(t, i.where, "index");
   }
-  const complete = !diagnostics.some((d) => d.severity === "warning");
+  const unvalidatedObjects = [
+    ...new Set(db.objects?.map((item) => item.object)),
+  ];
+  const complete =
+    !unvalidatedObjects.length &&
+    !diagnostics.some((d) => d.severity === "warning");
   return {
     dialect: target.dialect,
     version,
@@ -947,6 +950,7 @@ function analyze(
         ? true
         : null,
     complete,
+    ...(unvalidatedObjects.length ? { unvalidatedObjects } : {}),
     columns,
     ...(domainExpressions.length ? { domainExpressions } : {}),
     expressions,

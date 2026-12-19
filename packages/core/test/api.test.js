@@ -9,6 +9,7 @@ const pg = { dialect: "postgresql", version: "19" };
 
 test("package root exposes the documented named exports", () => {
   assert.deepEqual(Object.keys(api).sort(), [
+    "DDLKit",
     "SqlSyntaxError",
     "buildSchema",
     "checkDomainValue",

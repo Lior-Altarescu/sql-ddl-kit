@@ -1,3 +1,4 @@
+import { mysqlSpatialType } from "../dialects/mysql-types.js";
 import type { Column, Constraint, CreateTable, IndexPart } from "../ast.js";
 import { children } from "../dependencies.js";
 import type { Target } from "../dialects/index.js";
@@ -17,6 +18,7 @@ type Key = Span & {
   partial?: boolean;
   method?: string;
   fulltext?: boolean;
+  spatial?: boolean;
   name?: string;
 };
 const integer = /^(tinyint|smallint|mediumint|int|integer|bigint)$/;
@@ -149,6 +151,7 @@ export function constraintDiagnostics(
       name: index.name.at(-1),
       method: index.method,
       fulltext: index.fulltext,
+      spatial: index.spatial,
     });
   const named = (t: CreateTable, n: string) =>
     t.columns.find((c) => norm(c.name) === norm(n));
@@ -226,6 +229,8 @@ export function constraintDiagnostics(
           "INDEX_UNIQUE_METHOD",
           "Unique indexes require a unique-capable access method",
         );
+      if (key.spatial && (key.parts.length !== 1 || key.parts[0].name === null))
+        report(key, "INDEX_SPATIAL_KEY", "SPATIAL requires exactly one column");
       const seen = new Set<string>();
       let total = 0;
       for (const part of key.parts) {
@@ -273,6 +278,20 @@ export function constraintDiagnostics(
               key,
               "INDEX_NO_OPERATOR_CLASS",
               "No default B-tree operator class for " + m.type,
+              col.name,
+            );
+          continue;
+        }
+        if (key.spatial) {
+          if (
+            !mysqlSpatialType(m.type) ||
+            !required(col) ||
+            part.prefix !== undefined
+          )
+            report(
+              key,
+              "INDEX_SPATIAL_COLUMN",
+              "SPATIAL requires an unprefixed NOT NULL geometry column",
               col.name,
             );
           continue;

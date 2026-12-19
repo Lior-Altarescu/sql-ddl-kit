@@ -1,6 +1,10 @@
+import { identityOption } from "../dialects/postgres-identity.js";
+import { ddlOption } from "./ddl-options.js";
+import { mysqlTableOption } from "../dialects/mysql.js";
+import { partitionGrammar } from "./partitions.js";
 import { expression } from "./expression.js";
 import { dataType } from "./data-type.js";
-import type { AlterTable, AlterAction } from "../ast.js";
+import type { AlterTable, AlterAction, DdlOptions } from "../ast.js";
 import type { Stream } from "./stream.js";
 import type { Dialect } from "../dialects/index.js";
 import type { columnGrammar } from "./columns.js";
@@ -67,7 +71,51 @@ export function alterTable(
           ...span(start),
         };
       }
+      if (dialect.identity && eat("ADD")) {
+        const identity = constraint(name);
+        if (identity.kind !== "Identity")
+          return input.fail("Expected GENERATED AS IDENTITY");
+        return { kind: "AddIdentity", name, identity, ...span(start) };
+      }
       const set = eat("SET");
+      if (dialect.identity && set && !is("NOT") && !is("DEFAULT")) {
+        const options: Record<string, string> = {};
+        let generation: "always" | "by default" | undefined;
+        const seen = new Set<string>();
+        do {
+          if (eat("GENERATED")) {
+            if (generation) input.fail("Duplicate identity generation");
+            if (eat("BY")) {
+              need("DEFAULT");
+              generation = "by default";
+            } else {
+              need("ALWAYS");
+              generation = "always";
+            }
+          } else {
+            const [key, value] = identityOption(input, seen);
+            if (
+              ![
+                "CACHE",
+                "MINVALUE",
+                "MAXVALUE",
+                "CYCLE",
+                "INCREMENT",
+                "START",
+              ].includes(key)
+            )
+              input.fail("Unsupported SET identity option");
+            options[key] = value;
+          }
+        } while (eat("SET"));
+        return {
+          kind: "SetIdentity",
+          name,
+          options,
+          generation,
+          ...span(start),
+        };
+      }
       if (!set) need("DROP");
       if (
         dialect.alterColumnType &&
@@ -100,7 +148,7 @@ export function alterTable(
     }
     if (eat("ADD")) {
       if (isTableConstraint()) {
-        const c = constraint();
+        const c = constraint(undefined, true, true);
         if (
           dialect.alterColumnType &&
           (c.kind === "ForeignKey" || c.kind === "Check") &&
@@ -203,8 +251,63 @@ export function alterTable(
   const ifExists = dialect.alterIfExists && eat("IF");
   if (ifExists) need("EXISTS");
   const only = dialect.postgresExtensions && eat("ONLY");
-  const name = qualified(),
-    actions = list(alterAction);
+  const name = qualified();
+  if (dialect.postgresExtensions && !only && (is("ATTACH") || is("DETACH"))) {
+    const attach = take().text.toUpperCase() === "ATTACH";
+    need("PARTITION");
+    const child = qualified();
+    const bound = attach
+      ? partitionGrammar(input, dialect).partitionBound()
+      : null;
+    return {
+      kind: "AlterTable",
+      name,
+      ifExists,
+      actions: [],
+      partitionLink: { child, bound },
+      ...span(start),
+    };
+  }
+  if (dialect.modifyColumn) {
+    const base = { kind: "AlterTable" as const, name, ifExists, actions: [] };
+    if (is("PARTITION")) {
+      const partitionBy = partitionGrammar(input, dialect).partitionBy()!;
+      return { ...base, partitionBy, ...span(start) };
+    }
+    if (eat("REMOVE")) {
+      need("PARTITIONING");
+      return { ...base, partitionBy: null, ...span(start) };
+    }
+    const hints: DdlOptions = {};
+    const actions: AlterAction[] = [];
+    let options: Record<string, string> | undefined;
+    do {
+      if (ddlOption(input, hints)) continue;
+      if (
+        [
+          "DEFAULT",
+          "ENGINE",
+          "AUTO_INCREMENT",
+          "CHARACTER",
+          "CHARSET",
+          "COLLATE",
+          "COMMENT",
+          "ROW_FORMAT",
+        ].some(is)
+      ) {
+        const opt = mysqlTableOption(input);
+        (options ??= {})[opt.name] = opt.value;
+      } else actions.push(alterAction());
+    } while (eat(","));
+    return {
+      ...base,
+      ...hints,
+      ...(options && { options }),
+      actions,
+      ...span(start),
+    };
+  }
+  const actions = list(alterAction);
   return {
     kind: "AlterTable",
     name,

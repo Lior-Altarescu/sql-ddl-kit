@@ -404,3 +404,15 @@ test("dropping a self-referenced unique key requires cascade", () => {
   );
   assert.throws(() => parse("SET sql_mode = CONCAT('ANSI')", my));
 });
+test("PostgreSQL extension update keeps explicit and server-default versions distinct", () => {
+  const create = "CREATE EXTENSION pg_trgm VERSION '1.3';";
+  const updates = "ALTER EXTENSION pg_trgm UPDATE TO '1.4';ALTER EXTENSION pg_trgm UPDATE;";
+  const statements = parse(updates, pg);
+  assert.equal(statements[0].kind, "AlterExtension");
+  assert.equal(statements[0].version, "'1.4'");
+  assert.equal(statements[1].version, undefined);
+  assert.deepEqual(replay(create + updates).extensions, ["pg_trgm"]);
+  assert.throws(() => buildSchema(updates, pg), /Unknown extension/);
+  assert.throws(() => parse("ALTER EXTENSION pg_trgm UPDATE TO 1.4", pg), /version string/);
+  assert.throws(() => parse(updates, my));
+});

@@ -1,0 +1,529 @@
+import { deferredForeignKeys, foreignId } from "./planning.js";
+import { specialReference } from "./normalize.js";
+import type {
+  Column,
+  Constraint,
+  CreateTable,
+  CreateIndex,
+  Schema,
+  Target,
+} from "sql-ddl-kit";
+import type { Change } from "./index.js";
+
+// Keep expression trees and identifier components. Offsets and source text
+// belong to a particular migration history, not the resulting database.
+export function snapshot(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(snapshot);
+  if (value === null || typeof value !== "object") return value;
+  const source = value as Record<string, unknown>;
+  const result: Record<string, unknown> = Object.create(null);
+  for (const field of Object.keys(source).sort()) {
+    if ("kind" in source && ["start", "end", "ifNotExists"].includes(field))
+      continue;
+    if (field === "expression" && "tree" in source) continue;
+    // Ordinary identifiers are already resolved by the parser. Quoting still
+    // distinguishes special SQL values such as CURRENT_DATE from columns.
+    if (
+      field === "quoted" &&
+      source.kind === "Reference" &&
+      !specialReference(String(source.name))
+    )
+      continue;
+    if (field === "inline" && source.kind === "CreateIndex") continue;
+    result[field] =
+      source.kind === "DataType" && source.builtIn && field === "name"
+        ? String(source[field]).toLowerCase()
+        : snapshot(source[field]);
+  }
+  return result;
+}
+
+const key = (x: unknown) => JSON.stringify(x);
+function pairs<T>(
+  a: T[],
+  b: T[],
+  id: (value: T) => string,
+  visit: (left: T | undefined, right: T | undefined) => void,
+) {
+  const left = new Map(a.map((v) => [id(v), v]));
+  const right = new Map(b.map((v) => [id(v), v]));
+  if (left.size !== a.length || right.size !== b.length)
+    throw new Error("Ambiguous object identity");
+  for (const name of new Set([...left.keys(), ...right.keys()]))
+    visit(left.get(name), right.get(name));
+}
+
+// Lift equivalent inline constraints on surviving columns. New and removed
+// columns keep their entire definition for risk assessment and DDL rendering.
+function project(table: CreateTable, surviving: Set<string>) {
+  const constraints = table.constraints.filter(
+    (c) => c.kind !== "Index" || !c.indexName,
+  );
+  const columns = table.columns.map((column) => {
+    if (!surviving.has(column.name)) return column;
+    const local = column.constraints.filter((c) => {
+      if (!["Check", "PrimaryKey", "Unique", "ForeignKey"].includes(c.kind))
+        return true;
+      constraints.push(c);
+      return false;
+    });
+    return { ...column, constraints: local };
+  });
+  return { columns, constraints };
+}
+
+export function compareStructure(before: Schema, after: Schema): Change[] {
+  for (const name of [
+    "namespaces",
+    "sessionChanges",
+    "extensions",
+    "domains",
+    "views",
+    "sequences",
+    "types",
+  ] as const) {
+    if (key(snapshot(before[name])) !== key(snapshot(after[name])))
+      throw new Error(
+        "Unsupported change to " + name + " requires manual review",
+      );
+  }
+  const changes: Change[] = [];
+  function record(
+    object: Change["object"],
+    table: string[],
+    a: unknown,
+    b: unknown,
+    name?: string[],
+  ) {
+    const left = snapshot(a),
+      right = snapshot(b);
+    if (key(left) === key(right)) return;
+    changes.push({
+      object,
+      table: [...table],
+      kind: a === undefined ? "add" : b === undefined ? "drop" : "alter",
+      ...(name && { name: [...name] }),
+      ...(a !== undefined && { before: left }),
+      ...(b !== undefined && { after: right }),
+    });
+  }
+  pairs(
+    before.tables,
+    after.tables,
+    (t) => key(t.name),
+    (a, b) => {
+      const table = (a ?? b)!.name;
+      if (!a || !b) return record("table", table, a, b);
+      const settings = ({
+        columns,
+        constraints,
+        options,
+        partitionBy,
+        partitionOf,
+        partitionOverrides,
+        ...rest
+      }: CreateTable) => rest;
+      record("table", table, settings(a), settings(b));
+      for (const name of ["partitionBy", "partitionOf"] as const)
+        record("partition", table, a[name], b[name], [name]);
+      pairs(
+        Object.entries(a.options),
+        Object.entries(b.options),
+        ([k]) => k,
+        (x, y) => record("option", table, x?.[1], y?.[1], [(x ?? y)![0]]),
+      );
+      const from = a.columns.map((c) => c.name),
+        to = b.columns.map((c) => c.name);
+      const oldNames = new Set(from),
+        newNames = new Set(to);
+      const appended = [
+        ...from.filter((n) => newNames.has(n)),
+        ...to.filter((n) => !oldNames.has(n)),
+      ];
+      if (key(appended) !== key(to)) record("columnOrder", table, from, to);
+      const left = project(a, newNames),
+        right = project(b, oldNames);
+      // Unnamed constraints are a multiset. Reordering two checks or adding a
+      // second identical check must neither invent nor hide a change.
+      function identify(list: Constraint[]) {
+        const counts = new Map<string, number>();
+        return list.map((c) => {
+          const id =
+            c.name !== undefined ? key([c.kind, c.name]) : key(snapshot(c));
+          const count = counts.get(id) ?? 0;
+          counts.set(id, count + 1);
+          return { id: key([id, count]), c };
+        });
+      }
+      pairs(
+        identify(left.constraints),
+        identify(right.constraints),
+        (x) => x.id,
+        (x, y) => {
+          const name = (x ?? y)!.c.name;
+          record(
+            "constraint",
+            table,
+            x?.c,
+            y?.c,
+            name === undefined ? undefined : [name],
+          );
+        },
+      );
+      pairs(
+        left.columns,
+        right.columns,
+        (c) => c.name,
+        (x, y) => record("column", table, x, y, [(x ?? y)!.name]),
+      );
+    },
+  );
+  pairs(
+    before.indexes,
+    after.indexes,
+    (i) => key([i.table, i.name]),
+    (a, b) => {
+      const index = (a ?? b)!;
+      record("index", index.table, a, b, index.name);
+    },
+  );
+  return changes;
+}
+
+/** Order by dependencies in the target, reversing the source edges for drops. */
+export function orderChanges(
+  changes: Change[],
+  before: Schema,
+  after: Schema,
+  target?: Target,
+): Change[] {
+  // A retargeted FK must release its old key before its replacement exists.
+  // Separate drops from additions so each can follow its own dependencies.
+  const constraintPairs: [Change, Change][] = [];
+  const releasedPrimary = new Map<string, Change>();
+  if (target?.dialect === "postgresql") {
+    for (const c of changes)
+      if (
+        c.object === "constraint" &&
+        c.kind === "drop" &&
+        (c.before as Constraint).kind === "PrimaryKey"
+      )
+        releasedPrimary.set(key(c.table), c);
+    const changedTypes = new Set(
+      changes
+        .filter(
+          (c) =>
+            c.object === "column" &&
+            c.kind === "alter" &&
+            key((c.before as Column).dataType) !==
+              key((c.after as Column).dataType),
+        )
+        .map((c) => key(c.table)),
+    );
+    changes = changes.flatMap((c): Change[] => {
+      if (c.object !== "constraint" || c.kind !== "alter") return [c];
+      const old = c.before as Constraint;
+      const updated = c.after as Constraint;
+      // Changing a CHECK and its input type together requires dropping the
+      // old expression first. It may no longer type-check on the new column.
+      const splitCheck =
+        old.kind === "Check" &&
+        updated.kind === "Check" &&
+        changedTypes.has(key(c.table)) &&
+        key(old.tree) !== key(updated.tree);
+      if (
+        !splitCheck &&
+        (old.kind !== "ForeignKey" ||
+          updated.kind !== "ForeignKey" ||
+          key([old.table, old.columns, old.references]) ===
+            key([updated.table, updated.columns, updated.references]))
+      )
+        return [c];
+      const split: [Change, Change] = [
+        {
+          kind: "drop",
+          object: c.object,
+          table: c.table,
+          name: c.name,
+          before: c.before,
+        },
+        {
+          kind: "add",
+          object: c.object,
+          table: c.table,
+          name: c.name,
+          after: c.after,
+        },
+      ];
+      constraintPairs.push(split);
+      return split;
+    });
+  }
+  const next = new Map(changes.map((c) => [c, new Set<Change>()]));
+  const degree = new Map(changes.map((c) => [c, 0]));
+  function edge(first: Change, second: Change) {
+    const links = next.get(first)!;
+    if (first === second || links.has(second)) return;
+    links.add(second);
+    degree.set(second, degree.get(second)! + 1);
+  }
+  // Names can be reused across tables. Their lifetime still has to be ordered
+  // inside the owning namespace, even when the two tables share no FK.
+  const released = new Map<string, Change>();
+  const removed = new Set<string>();
+  for (const c of changes)
+    if (c.object === "table" && c.kind === "drop")
+      removed.add(key([c.table.length === 1, c.table.at(-1)]));
+  for (const c of changes)
+    if (
+      c.object === "table" &&
+      c.kind === "add" &&
+      removed.has(key([c.table.length !== 1, c.table.at(-1)]))
+    )
+      throw new Error(
+        "Ambiguous table qualification change requires manual review",
+      );
+  function dependencies(schema: Schema, reverse: boolean) {
+    const tables = new Map<string, Change>();
+    const objects = new Map<string, Change[]>();
+    const groups = new Map<string, Change[]>();
+    const connect = (source: Change | undefined, dest: Change) => {
+      if (!source) return;
+      if (!reverse) edge(source, dest);
+      else if (source.kind === "drop" || dest.kind === "drop")
+        edge(dest, source);
+    };
+    function register(
+      table: string[],
+      type: string,
+      name: string,
+      change: Change,
+    ) {
+      const id = key([table, type, name]);
+      if (!objects.has(id)) objects.set(id, []);
+      objects.get(id)!.push(change);
+    }
+    for (const c of changes) {
+      if (c.kind === (reverse ? "add" : "drop")) continue;
+      const table = key(c.table);
+      if (!groups.has(table)) groups.set(table, []);
+      groups.get(table)!.push(c);
+      if (c.object === "table") tables.set(table, c);
+      if (c.object === "column" || c.object === "index")
+        register(
+          c.table,
+          c.object === "column" ? "Column" : "Index",
+          c.name!.join("."),
+          c,
+        );
+      if (c.object === "column" && c.kind !== "alter") {
+        // Inline constraints on new or removed columns travel with the column.
+        const node = (reverse ? c.before : c.after) as Column;
+        for (const inline of node.constraints)
+          if (inline.name) register(c.table, inline.kind, inline.name, c);
+      }
+      if (c.object === "constraint") {
+        const node = (reverse ? c.before : c.after) as Constraint;
+        register(
+          c.table,
+          node.kind,
+          node.name ?? (node.kind === "Check" ? "CHECK" : node.kind),
+          c,
+        );
+      }
+    }
+    if (target) {
+      const pg = target.dialect === "postgresql";
+      const occupied = new Set<string>();
+      function claim(
+        table: string[],
+        family: string,
+        name: string,
+        change?: Change,
+      ) {
+        const id = key([
+          table.slice(0, -1),
+          family,
+          pg ? name : name.toLowerCase(),
+        ]);
+        if (occupied.has(id))
+          throw new Error(
+            "Schema name collision for " + name + " requires manual review",
+          );
+        occupied.add(id);
+        if (!change) return;
+        if (reverse) released.set(id, change);
+        else connect(released.get(id), change);
+      }
+      const namedKeys = (t: CreateTable) =>
+        [
+          ...t.constraints,
+          ...t.columns.flatMap((col) => col.constraints),
+        ].filter(
+          (c) =>
+            c.name &&
+            (pg
+              ? c.kind === "PrimaryKey" || c.kind === "Unique"
+              : c.kind === "ForeignKey" || c.kind === "Check"),
+        );
+      for (const t of schema.tables) {
+        const table = t.name,
+          owner = tables.get(key(table));
+        if (pg) claim(table, "relation", table.at(-1)!, owner);
+        // Declarative children inherit key definitions, but PostgreSQL
+        // allocates the child index name independently.
+        const parent = t.partitionOf && schema.getTable(t.partitionOf.parent);
+        const inherited = new Set(
+          parent ? namedKeys(parent).map((c) => c.name) : [],
+        );
+        for (const c of namedKeys(t)) {
+          if (inherited.has(c.name)) continue;
+          claim(
+            table,
+            pg ? "relation" : c.kind,
+            c.name!,
+            owner ?? objects.get(key([table, c.kind, c.name]))?.[0],
+          );
+        }
+      }
+      if (pg)
+        for (const index of schema.indexes) {
+          // DROP TABLE removes its indexes implicitly. The renderer omits
+          // individual DROP INDEX statements for those indexes.
+          const owner = reverse ? tables.get(key(index.table)) : undefined;
+          claim(
+            index.table,
+            "relation",
+            index.name.at(-1)!,
+            owner ??
+              objects.get(
+                key([index.table, "Index", index.name.join(".")]),
+              )?.[0],
+          );
+        }
+    }
+    for (const t of schema.tables) {
+      const id = key(t.name),
+        owner = tables.get(id);
+      const members = groups.get(id) ?? [];
+      for (const c of members) connect(owner, c);
+      if (t.partitionOf && owner)
+        connect(tables.get(key(t.partitionOf.parent)), owner);
+      // SQL ADD COLUMN appends by default. Reordering additions can silently
+      // change SELECT * and positional inserts even when types are identical.
+      if (!reverse) {
+        let previous: Change | undefined;
+        for (const col of t.columns) {
+          const current = objects.get(key([t.name, "Column", col.name]))?.[0];
+          if (current?.kind === "add") {
+            connect(previous, current);
+            previous = current;
+          }
+        }
+      }
+    }
+    const graph = schema.dependencyGraph;
+    for (const node of graph.nodes) {
+      const dests = objects.get(key([node.table, node.kind, node.name]));
+      if (!dests) continue;
+      for (const dep of graph.dependenciesOf(node.id)) {
+        if (dep.kind !== "Column") continue;
+        const sources = objects.get(key([dep.table, "Column", dep.name])) ?? [];
+        for (const dest of dests) {
+          connect(tables.get(key(dep.table)), dest);
+          for (const source of sources) connect(source, dest);
+        }
+      }
+    }
+    // Index-backed foreign keys need a constraint or unique index in
+    // addition to the referenced columns. Ignore unrelated keys to avoid
+    // fabricating cycles when two tables reference one another.
+    const primary = new Map<string, string[]>();
+    for (const t of schema.tables) {
+      for (const c of [
+        ...t.constraints,
+        ...t.columns.flatMap((column) => column.constraints),
+      ])
+        if (c.kind === "PrimaryKey") primary.set(key(t.name), c.columns);
+    }
+    const inline = new Set(
+      schema.indexes.filter((i) => i.inline).map((i) => key([i.table, i.name])),
+    );
+    const deferred = deferredForeignKeys(schema, changes, reverse);
+    for (const fk of schema.relationships) {
+      if (deferred.has(foreignId(fk.from, fk))) continue;
+      const parent = key(fk.table),
+        child = key(fk.from);
+      // A self FK vanishes with its table, including its supporting indexes.
+      if (reverse && child === parent && tables.get(child)?.kind === "drop")
+        continue;
+      const references = fk.references.length
+        ? fk.references
+        : (primary.get(parent) ?? []);
+      const matches = (names: (string | null)[]) =>
+        names.length === references.length &&
+        references.every((n) => names.includes(n));
+      for (const dest of groups.get(child) ?? []) {
+        const value = (reverse ? dest.before : dest.after) as Constraint;
+        if (
+          dest.object !== "table" &&
+          !(
+            dest.object === "constraint" &&
+            value.kind === "ForeignKey" &&
+            value.name === fk.name &&
+            key(value.table) === parent &&
+            key(value.columns) === key(fk.columns)
+          ) &&
+          !(dest.object === "column" && fk.columns.includes(dest.name![0]))
+        )
+          continue;
+        connect(tables.get(parent), dest);
+        for (const candidate of groups.get(parent) ?? []) {
+          const node = (reverse ? candidate.before : candidate.after) as
+            Constraint | CreateIndex;
+          if (candidate.object === "index" && node.kind === "CreateIndex") {
+            // A MySQL inline index ships with CREATE TABLE itself.
+            if (
+              inline.has(key([fk.table, candidate.name])) &&
+              tables.has(parent)
+            )
+              continue;
+            if (node.unique && matches(node.columns.map((c) => c.name)))
+              connect(candidate, dest);
+          } else if (
+            (candidate.object === "constraint" &&
+              (node.kind === "Unique" || node.kind === "PrimaryKey") &&
+              matches(node.columns)) ||
+            (candidate.object === "column" &&
+              references.includes(candidate.name![0]))
+          )
+            connect(candidate, dest);
+        }
+      }
+    }
+  }
+  for (const [drop, add] of constraintPairs) edge(drop, add);
+  dependencies(before, true);
+  dependencies(after, false);
+  for (const c of changes) {
+    const previous = releasedPrimary.get(key(c.table));
+    if (
+      previous &&
+      c.object === "constraint" &&
+      c.kind === "add" &&
+      (c.after as Constraint).kind === "PrimaryKey"
+    )
+      edge(previous, c);
+  }
+  const ordered = changes.filter((c) => !degree.get(c));
+  for (const c of ordered) {
+    for (const target of next.get(c)!) {
+      const remaining = degree.get(target)! - 1;
+      degree.set(target, remaining);
+      if (!remaining) ordered.push(target);
+    }
+  }
+  if (ordered.length !== changes.length)
+    throw new Error("Cyclic schema dependencies require manual review");
+  return ordered;
+}

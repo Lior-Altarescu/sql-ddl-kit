@@ -25,7 +25,14 @@ function* walk(node) {
   for (const child of node.children ?? []) yield* walk(child);
 }
 
-for (const dir of [".", "packages/core", "packages/json-schema", "docs"]) {
+for (const dir of [
+  ".",
+  "packages/core",
+  "packages/types",
+  "packages/json-schema",
+  "packages/diff",
+  "docs",
+]) {
   for (const name of readdirSync(dir, { recursive: dir === "docs" })) {
     if (!name.endsWith(".md")) continue;
     const file = join(dir, name).replaceAll("\\", "/");
@@ -54,7 +61,7 @@ function checkLink(file, href) {
   const project = "/Lior-Altarescu/sql-ddl-kit";
   let path = decodeURIComponent(url.pathname);
   if (url.hostname === "local.invalid") {
-    if (file === npmPage)
+    if (file === npmPage || file === "packages/diff/README.md")
       assert(href.startsWith("#"), "Use absolute links on npm");
   } else {
     assert.equal(url.protocol, "https:", "Use HTTPS links");
@@ -132,9 +139,10 @@ for (const [file, { nodes, text }] of pages) {
             "mermaid",
             "Use an image for diagrams on npm",
           );
-        // JSON Schema examples run against the installed tarball in test:package.
+        // JSON Schema and diff examples run against the installed tarball in test:package.
         if (
           file !== "packages/json-schema/README.md" &&
+          file !== "packages/diff/README.md" &&
           ["js", "javascript"].includes(node.lang)
         )
           execute(node, nodes[i + 1]);
@@ -174,7 +182,7 @@ for (const node of pages.get(apiPage).nodes) {
   const name = /^(\w+)\(/.exec(node.value)?.[1];
   if (name && !["query", "dependenciesOf", "dependentsOf"].includes(name))
     documented.add(name);
-  if (["SqlSyntaxError", "postgresCatalogSQL"].includes(node.value))
+  if (["SqlSyntaxError", "postgresCatalogSQL", "DDLKit"].includes(node.value))
     documented.add(node.value);
 }
 assert.deepEqual(
