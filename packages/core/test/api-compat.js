@@ -34,6 +34,16 @@ const host = ts.createCompilerHost(options);
 const read = host.readFile.bind(host);
 host.readFile = (file) => {
   const text = read(file);
+  // Older releases derive their Target unions from this internal version tuple. Reflect
+  // only the new accepted input in memory, leaving the frozen fixture intact
+  // and retaining both assignability checks on all pre-existing versions.
+  if (
+    [baseline, legacy].some((dir) => file === join(dir, "dialects/index.d.ts"))
+  )
+    return text.replace(
+      'versions: readonly ["9.7", "26.7", "26.10"]',
+      'versions: readonly ["8.4", "9.7", "26.7", "26.10"]',
+    );
   return file.endsWith("kit.d.ts")
     ? text?.replace(/^\s*#private;$/gm, "")
     : text;

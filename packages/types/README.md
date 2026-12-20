@@ -1,3 +1,5 @@
+![SQL DDL Kit shared TypeScript declarations](https://raw.githubusercontent.com/Lior-Altarescu/sql-ddl-kit/main/docs/assets/types.svg)
+
 # sql-ddl-kit-types
 
 Shared TypeScript declarations for MySQL and PostgreSQL schema tools. Use the same types for database settings, parsed statements, schema models and plugins across SQL DDL Kit.
@@ -19,7 +21,7 @@ import type { DatabaseConfig, Schema } from "sql-ddl-kit-types";
 
 export const mysql = {
   dialect: "mysql",
-  version: "9.7"
+  version: "8.4"
 } satisfies DatabaseConfig;
 
 export const postgres = {
@@ -38,6 +40,9 @@ export function summarize(schema: Schema) {
 ```
 
 TypeScript checks the version against the dialect. For example, pairing MySQL with PostgreSQL version `"18"` fails at compile time. The `extensions` setting describes installed PostgreSQL capabilities for offline analysis.
+
+<details>
+<summary>Create a plugin that counts tables</summary>
 
 ## Write a plugin
 
@@ -62,12 +67,14 @@ With [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) 0.2.x, register th
 import { DDLKit } from "sql-ddl-kit";
 import { statistics } from "./statistics.js";
 
-const kit = new DDLKit({ dialect: "mysql", version: "9.7" }).use(statistics);
+const kit = new DDLKit({ dialect: "mysql", version: "8.4" }).use(statistics);
 const schema = kit.buildSchema("CREATE TABLE documents(id INT PRIMARY KEY);");
 console.log(kit.countTables(schema)); // 1
 ```
 
 `context.schema(input)` parses SQL or checks that a prepared model belongs to this instance. Register adapters before preparing a model. An adapter may provide `prepareSchema(sql, config)` and return a fresh schema or return `undefined` to let the next adapter handle it. The instance freezes prepared models. Treat original SQL and extended definitions as sensitive.
+
+</details>
 
 ## Which types belong here?
 

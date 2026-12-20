@@ -6,7 +6,7 @@ import {
   type Result,
 } from "sql-ddl-kit-json-schema";
 
-const kit = new DDLKit({ dialect: "mysql", version: "9.7" }).use(jsonSchema);
+const kit = new DDLKit({ dialect: "mysql", version: "8.4" }).use(jsonSchema);
 const sql = "CREATE TABLE docs(id INT PRIMARY KEY, metadata JSON)";
 const model = kit.buildSchema(sql);
 const result: Result = kit.jsonSchema(model);

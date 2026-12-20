@@ -1,42 +1,12 @@
+![SQL DDL Kit JSON Schema generator](https://raw.githubusercontent.com/Lior-Altarescu/sql-ddl-kit/main/docs/assets/json-schema.svg)
+
 # sql-ddl-kit-json-schema
 
-Generate JSON Schema Draft 2020-12 or Draft 7 from MySQL and PostgreSQL DDL. Replay migrations in memory, then describe a complete row, a create request or a partial update. No database connection is needed.
-
-The library ships TypeScript declarations and ESM for Node.js 22+. Its sole runtime dependency is [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit).
-
-## Reuse a configured parser
-
-Version 0.2.x uses core 0.2.x. Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
-
-| Mode | Use it for |
-| --- | --- |
-| `select` | A complete database row, including generated values |
-| `insert` | A create request that lets the database populate generated columns |
-| `update` | A partial change containing writable fields |
-
-```js
-import { DDLKit } from "sql-ddl-kit";
-import { jsonSchema } from "sql-ddl-kit-json-schema";
-const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(jsonSchema);
-const model = kit.buildSchema("CREATE TABLE users(id INT PRIMARY KEY);");
-console.log(JSON.stringify(Object.keys(kit.jsonSchema(model).schemas)));
-```
-
-```json
-["users"]
-```
-
-With the diff plugin also registered, the same model can contain routines, grants and policies. The generator produces documents for table rows. It includes inherited columns in supported PostgreSQL child tables. Authorization rules and stored procedures are outside JSON Schema validation.
-
-## Install
+Generate JSON Schema Draft 2020-12 or Draft 7 from MySQL or PostgreSQL DDL. Choose `select` for a row, `insert` for a create request or `update` for a patch.
 
 ```sh
 npm install sql-ddl-kit-json-schema
 ```
-
-Start with the [MySQL insert example](#mysql-insert-schema) or [PostgreSQL migrations](#postgresql-migrations). Use `generateJsonSchema(sql, options)` for SQL text. If you already have a parsed schema, `fromSchema(database, options)` avoids a second parse.
-
-[Source and tests](https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/packages/json-schema) · [Report an issue](https://github.com/Lior-Altarescu/sql-ddl-kit/issues)
 
 ## MySQL insert schema
 
@@ -54,7 +24,7 @@ const result = generateJsonSchema(`
     ) VIRTUAL,
     INDEX idx_path_sha (path_sha)
   );
-`, { dialect: "mysql", version: "26.10", mode: "insert" });
+`, { dialect: "mysql", version: "8.4", mode: "insert" });
 
 console.log(JSON.stringify(result.schemas.documents));
 ```
@@ -72,6 +42,9 @@ console.log(JSON.stringify(result.schemas.documents));
 
 The boolean schema `true` accepts every JSON value, including JSON null. The key must exist. Map JSON null to the JSON literal in the database driver if the SQL column forbids SQL NULL. Accessing `$.path` does not require the stored document to contain that property.
 
+<details>
+<summary>Validate an insert with Ajv</summary>
+
 ## Validate an insert with Ajv
 
 Install the optional validator with `npm install ajv@8`. Append this code to the MySQL example above. Compile once at startup and reuse the validator for each request.
@@ -87,6 +60,11 @@ console.log(validate.errors?.[0]?.keyword); // additionalProperties
 ```
 
 An empty metadata object also passes. If your API requires a string at `metadata.path`, add that rule to the metadata schema before compiling. The database still enforces unique indexes and foreign keys.
+
+</details>
+
+<details>
+<summary>PostgreSQL · Generate schemas after migrations</summary>
 
 ## PostgreSQL migrations
 
@@ -129,6 +107,37 @@ console.log(JSON.stringify(result.schemas.posts));
 }
 ```
 
+</details>
+
+<details>
+<summary>Reuse a configured parser</summary>
+
+## Reuse a configured parser
+
+Version 0.2.x uses core 0.2.x. Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
+
+| Mode | Use it for |
+| --- | --- |
+| `select` | A complete database row, including generated values |
+| `insert` | A create request that lets the database populate generated columns |
+| `update` | A partial change containing writable fields |
+
+```js
+import { DDLKit } from "sql-ddl-kit";
+import { jsonSchema } from "sql-ddl-kit-json-schema";
+const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(jsonSchema);
+const model = kit.buildSchema("CREATE TABLE users(id INT PRIMARY KEY);");
+console.log(JSON.stringify(Object.keys(kit.jsonSchema(model).schemas)));
+```
+
+```json
+["users"]
+```
+
+With the diff plugin also registered, the same model can contain routines, grants and policies. The generator produces documents for table rows. It includes inherited columns in supported PostgreSQL child tables. Authorization rules and stored procedures are outside JSON Schema validation.
+
+</details>
+
 ## Choose the operation
 
 | Mode | Required properties | Writable fields |
@@ -138,6 +147,9 @@ console.log(JSON.stringify(result.schemas.posts));
 | `update` | At least one property | Ordinary non-key columns |
 
 All modes reject additional properties. The write modes exclude computed columns and omit identities by default. Set `includeIdentity: true` if the application supplies identities explicitly. The server may require special syntax to override an identity. Updates still exclude primary keys. These policies describe application payloads. An SQL driver may apply different coercion or projection rules.
+
+<details>
+<summary>Options and limits</summary>
 
 ## Options
 
@@ -165,6 +177,8 @@ A nested relationship from `user_id` appears as `user`. Other foreign keys use t
 - For names inherited from JavaScript's Object prototype, such as `constructor` and `__proto__`, inspect `patternProperties` and `allOf` as well as `properties` and `required`. The generated schema checks actual keys, even if an omitted name would otherwise resolve to an inherited property.
 - A column override that matches two different dotted SQL names raises an error. Rename one of the projected fields or generate the schemas separately.
 - Use the default string representation for 64-bit integers and exact decimals. Numeric opt-ins can lose precision before the validator sees a value. Ranges cannot model every database rounding rule.
+
+</details>
 
 ## Validation and limitations
 

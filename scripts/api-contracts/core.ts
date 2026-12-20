@@ -1,7 +1,7 @@
 import { DDLKit, buildSchema, type Target } from "sql-ddl-kit";
 import type { Schema } from "sql-ddl-kit-types";
 
-const config: Target = { dialect: "mysql", version: "9.7" };
+const config: Target = { dialect: "mysql", version: "8.4" };
 const kit = new DDLKit(config);
 const sql = "CREATE TABLE docs(id INT PRIMARY KEY)";
 const standalone: Schema = buildSchema(sql, config);

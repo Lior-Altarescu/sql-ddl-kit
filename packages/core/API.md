@@ -63,7 +63,7 @@ Pass a `DatabaseConfig` to the constructor or to individual functions. Pin the v
 
 | Type | Dialect | Versions |
 | --- | --- | --- |
-| `MySQLConfig` | `"mysql"` | `"9.7"`, `"26.7"`, `"26.10"` |
+| `MySQLConfig` | `"mysql"` | `"8.4"`, `"9.7"`, `"26.7"`, `"26.10"` |
 | `PostgreSQLConfig` | `"postgresql"` | `"18"`, `"19"` |
 
 In TypeScript, use `const pg = { dialect: "postgresql", version: "19" } satisfies PostgreSQLConfig` with `import type { PostgreSQLConfig } from "sql-ddl-kit"`. See `MysqlSettings` and `PostgresSettings` for dialect options.

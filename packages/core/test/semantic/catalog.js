@@ -113,7 +113,9 @@ function mysql() {
   };
   const lines = [],
     probes = [];
-  const cols = "x INT, s VARCHAR(40), j JSON, g GEOMETRY, v VECTOR(3)";
+  const cols =
+    "x INT, s VARCHAR(40), j JSON, g GEOMETRY" +
+    (version === "8.4" ? "" : ", v VECTOR(3)");
   for (const name of [...names].sort()) {
     for (let i = 0; i <= 9; i++) {
       const sample = samples[name];
