@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateSchema, parse, generate } from "../dist/index.js";
+import { buildSchema, validateSchema, parse, generate } from "../dist/index.js";
 import { constraintCases } from "./constraint-cases.js";
 for (const dialect of ["mysql", "postgresql"])
   test(
@@ -70,5 +70,22 @@ test("index methods, generated keys and opaque extension compatibility", () => {
     { ...pg, extensions: ["citext"] },
     "create table p(x citext unique);create table t(y uuid references p(x))",
     "FK_TYPE_MISMATCH",
+  );
+});
+
+test("MySQL 8.4 retains inline REFERENCES in SQL but ignores them in the schema", () => {
+  const lts = { dialect: "mysql", version: "8.4" };
+  const ddl = `
+    CREATE TABLE p(id INT PRIMARY KEY);
+    CREATE TABLE c(x INT REFERENCES p(id), y INT, FOREIGN KEY(y) REFERENCES p(id));
+    ALTER TABLE c ADD COLUMN z INT REFERENCES p(id);`;
+  assert.equal(generate(parse(ddl, lts), lts).match(/REFERENCES/g).length, 3);
+  assert.deepEqual(
+    buildSchema(ddl, lts).relationships.map((fk) => fk.columns),
+    [["y"]],
+  );
+  assert.equal(
+    buildSchema(ddl, { ...lts, version: "9.7" }).relationships.length,
+    3,
   );
 });

@@ -24,6 +24,7 @@ const cases: [Target, string][] = [
   ],
 ];
 
+cases.push([{ dialect: "mysql", version: "8.4" }, cases[0]![1]]);
 for (const [target, ddl] of cases) {
   const ast: Statement[] = parse(ddl, target);
   const sql: string = generate(ast, target);

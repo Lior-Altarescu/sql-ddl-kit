@@ -20,6 +20,7 @@ import { numericCases } from "./numeric-live.js";
 const versions = [
   "postgres:18",
   "postgres:19",
+  "mysql:8.4",
   "mysql:9.7",
   "mysql:26.7",
   "mysql:26.10",
@@ -382,6 +383,12 @@ async function exercise(server) {
       "pgvector",
       run("SELECT extversion FROM pg_extension WHERE extname='vector'"),
     );
+  } else if (version === "8.4") {
+    const vector = "CREATE TABLE items(embedding VECTOR(3) NOT NULL);";
+    const rejected = query(vector);
+    assert.equal(rejected.status, 1);
+    assert.match(rejected.stderr, /ERROR 1064 .*VECTOR/i);
+    assert.throws(() => schema(vector, "insert"), /VECTOR is not available/);
   } else {
     // MySQL VECTOR(n) specifies a maximum. pgvector vector(n) is fixed-size.
     const vector = "CREATE TABLE items(embedding VECTOR(3) NOT NULL);";

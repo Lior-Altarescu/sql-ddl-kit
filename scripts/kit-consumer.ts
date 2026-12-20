@@ -14,7 +14,7 @@ import type {
 import { diff, type SchemaDiff } from "sql-ddl-kit-diff";
 import { jsonSchema, type Result } from "sql-ddl-kit-json-schema";
 
-const mysql: MySQLConfig = { dialect: "mysql", version: "9.7" };
+const mysql: MySQLConfig = { dialect: "mysql", version: "8.4" };
 const pg: PostgreSQLConfig = { dialect: "postgresql", version: "18" };
 const stats = {
   name: "stats",

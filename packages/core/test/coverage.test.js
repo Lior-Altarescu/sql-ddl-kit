@@ -12,6 +12,7 @@ import { migration, objects } from "./migrations.js";
 const pg = { dialect: "postgresql" },
   my = { dialect: "mysql" };
 for (const target of [
+  { ...my, version: "8.4" },
   { ...my, version: "9.7" },
   { ...my, version: "26.7" },
   { ...my, version: "26.10" },

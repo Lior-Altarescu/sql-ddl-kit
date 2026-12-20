@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 256" width="1120" height="256" role="img" aria-labelledby="title desc">
+<title id="title">Schema parser</title>
+<desc id="desc">From DDL to a dependency graph. A database links to a schema, a JSON document and an index change.</desc>
+<defs>
+<linearGradient id="bg" x2="1" y2="1"><stop stop-color="#0c1426"/><stop offset="1" stop-color="#1a2947"/></linearGradient>
+<pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#476188" opacity=".5"/></pattern>
+</defs>
+<rect width="1120" height="256" rx="24" fill="url(#bg)"/>
+<path fill="url(#dots)" d="M593 10h506v235H593z"/>
+<g font-family="DejaVu Sans, sans-serif">
+<g transform="translate(52,42)" fill="none" stroke="#85bcff" stroke-linejoin="round" stroke-width="2.6">
+<path d="M0 7 15 0 30 7 15 14Z M0 14 15 21 30 14 M0 21 15 28 30 21"/></g>
+<text x="97" y="64" font-size="21" font-family="DejaVu Sans Mono, monospace" fill="#85bcff">sql-ddl-kit</text>
+<text x="48" y="151" font-size="68" font-weight="bold" letter-spacing="-3" fill="#f8fafc">Schema parser</text>
+<text x="52" y="206" font-size="25" fill="#c5d4ec">From DDL to a dependency graph</text>
+</g>
+<g fill="none" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+<path d="M650 122H991" stroke="#85bcff" stroke-dasharray="3 9"/>
+<path d="M800 107V65Q800 42 823 42H923" stroke="#ffbf79"/>
+<path d="M800 156V196Q800 214 823 214H923" stroke="#c8a3ff"/>
+<g transform="translate(704 77)" stroke="#85bcff" fill="#18314a">
+<path d="M-64 0V100A64 22 0 0 0 64 100V0"/>
+<ellipse rx="64" ry="22" fill="#254561"/>
+<path d="M-64 34A64 22 0 0 0 64 34 M-64 67A64 22 0 0 0 64 67"/>
+<g fill="#85bcff" stroke="none"><circle cx="39" cy="28" r="4"/><circle cx="39" cy="61" r="4"/><circle cx="39" cy="94" r="4"/></g></g>
+<circle cx="800" cy="122" r="7" fill="#142038" stroke="#85bcff"/>
+<g stroke="#ffbf79"><rect x="881" y="17" width="124" height="55" rx="11" fill="#1d3151"/><path d="M881 36H1005 M914 36V72 M881 54H1005"/></g>
+<g stroke="#62eac6"><rect x="939" y="90" width="119" height="71" rx="13" fill="#272d52"/><path d="M976 106q-10 0-10 10t-9 10q9 0 9 10t10 10 M1021 106q10 0 10 10t9 10q-9 0-9 10t-10 10"/><circle cx="998" cy="119" r="2"/><circle cx="998" cy="133" r="2"/></g>
+<g stroke="#c8a3ff"><rect x="863" y="185" width="142" height="56" rx="12" fill="#273248"/><path d="M882 203h13m-6.5-6.5v13m-6.5 13h13m13-19h78m-78 19h51"/></g>
+</g></svg>

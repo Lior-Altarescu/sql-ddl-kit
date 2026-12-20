@@ -80,7 +80,7 @@ const cases = pg
     ]
   : [
       ["count(*)", "bigint"],
-      ["vector_dim(v)", "int"],
+      ...(target.version === "8.4" ? [] : [["vector_dim(v)", "int"]]),
       ["RAND()", "double"],
       ["CURRENT_TIMESTAMP", "datetime"],
       ["lower(s)", "text"],
@@ -98,7 +98,8 @@ const cases = pg
     ];
 const base = pg
   ? "s text,n integer,j jsonb,ts timestamp,tz timestamptz,v vector(3)"
-  : "s varchar(50),n int,j json,v vector(3)";
+  : "s varchar(50),n int,j json" +
+    (target.version === "8.4" ? "" : ",v vector(3)");
 const errors = [];
 for (const [i, [expr, type, storage = "stored"]] of cases.entries()) {
   const ddl = `CREATE TEMPORARY TABLE sem_${i}(${base}, val ${type} GENERATED ALWAYS AS (${expr}) ${storage});`;

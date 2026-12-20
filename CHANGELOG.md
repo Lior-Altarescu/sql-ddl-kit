@@ -4,6 +4,12 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 
+## MySQL 8.4 LTS
+
+- Use `version: "8.4"` with the parser, JSON Schema generator, diff plugin and TypeScript contracts. The parser checks 8.4 types and function availability and models ignored inline references. Risk assessments account for the InnoDB row-version limit.
+- Report reserved system column names for PostgreSQL and InnoDB. See [validation examples](docs/validation.md).
+- Simplify the package guides with illustrated introductions and runnable examples.
+
 ## sql-ddl-kit-types 0.1.0
 
 - Share configuration, syntax trees, expressions, schema models and plugin contracts in a declaration-only package.

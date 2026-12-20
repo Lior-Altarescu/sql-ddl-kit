@@ -4,7 +4,7 @@ SQL DDL Kit analyzes table DDL and selected migrations. Pin the package version 
 
 | Dialect | Version strings | Examples of modeled behavior |
 | --- | --- | --- |
-| [MySQL](mysql.md) | `9.7`, `26.7`, `26.10` | JSON extraction, signedness, character sets, SQL modes, inline indexes and generated columns |
+| [MySQL](mysql.md) | `8.4`, `9.7`, `26.7`, `26.10` | JSON extraction, signedness, character sets, SQL modes, inline indexes and generated columns |
 | [PostgreSQL](postgresql.md) | `18`, `19` | Arrays, ranges, domains, expression indexes, catalog types and extension metadata |
 
 A PostgreSQL name that the selected release does not recognize as built in can be a user-defined type. Check `DataType.builtIn` and provide a [catalog manifest](extensions.md) when resolving installed types.

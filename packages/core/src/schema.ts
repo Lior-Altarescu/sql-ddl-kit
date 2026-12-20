@@ -83,6 +83,12 @@ export function buildSchema(sql: string, target: Target): Schema {
     byTable.get(index.table)!.delete(key(index.name));
   }
   const pg = target.dialect === "postgresql";
+  // MySQL 8.4 parses inline REFERENCES but only enforces table-level FKs.
+  function removeIgnoredReferences(column: Column) {
+    column.constraints = column.constraints.filter(
+      (c) => c.kind !== "ForeignKey",
+    );
+  }
   const namespaces = new Set<string>();
   let search: string[] = [];
   const creationName = (name: string[]) =>
@@ -375,6 +381,8 @@ export function buildSchema(sql: string, target: Target): Schema {
         break;
       case "CreateTable":
         s.name = creationName(s.name);
+        if (target.version === "8.4")
+          s.columns.forEach(removeIgnoredReferences);
         if (s.mysqlLike) {
           const from = requireTable(s.mysqlLike);
           if (
@@ -805,6 +813,8 @@ export function buildSchema(sql: string, target: Target): Schema {
             removeConstraint(t, c);
             continue;
           }
+          if (target.version === "8.4" && "column" in a)
+            removeIgnoredReferences(a.column);
           const name =
             a.kind === "ChangeColumn"
               ? a.name

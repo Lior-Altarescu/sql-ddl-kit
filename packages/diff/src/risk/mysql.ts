@@ -330,9 +330,11 @@ export function mysqlRisk(
   if (engine) {
     const required =
       kind === "add" && col.constraints.some((c) => c.kind === "NotNull");
+    // MySQL raised this limit in 9.1. Table history is not in CREATE TABLE.
+    const limit = target.version === "8.4" ? 64 : 255;
     return cost(
       required ? "medium" : "low",
-      "InnoDB normally uses INSTANT. Physical row limits or prior instant changes can require a rebuild. Metadata locks can still wait." +
+      `InnoDB normally uses INSTANT. Physical row limits or reaching ${limit} row versions can require a rebuild. Metadata locks can still wait.` +
         (required
           ? " Check the default assigned to existing rows for the new NOT NULL column."
           : ""),

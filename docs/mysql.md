@@ -1,6 +1,28 @@
 # Match the MySQL session
 
-Choose `9.7`, `26.7` or `26.10`. Pin the target's initial session settings when replaying a dump. A mode change can alter how the lexer reads quotes or how the analyzer types arithmetic.
+Choose `8.4`, `9.7`, `26.7` or `26.10`. Pin the target's initial session settings when replaying a dump. A mode change can alter how the lexer reads quotes or how the analyzer types arithmetic.
+
+## MySQL 8.4 LTS
+
+Pass `{ dialect: "mysql", version: "8.4" }` to use the 8.4 catalog. For example, 8.4 accepts an inline `REFERENCES` clause on a column but creates no foreign key for it. The AST retains the clause while the replayed model reflects the database. To enforce referential integrity, declare the key on the table.
+
+```js
+import { DDLKit } from "sql-ddl-kit";
+
+const kit = new DDLKit({ dialect: "mysql", version: "8.4" });
+const parent = "CREATE TABLE parent(id INT PRIMARY KEY);";
+const inline = "CREATE TABLE child(pid INT REFERENCES parent(id));";
+const explicit = "CREATE TABLE child(pid INT, FOREIGN KEY(pid) REFERENCES parent(id));";
+console.log(kit.buildSchema(parent + inline).relationships.length);
+console.log(kit.buildSchema(parent + explicit).relationships.length);
+```
+
+```text
+0
+1
+```
+
+The 8.4 catalog contains 436 function names. This target rejects the `VECTOR` type. For InnoDB, repeated instant column changes can reach the [64 row-version limit](https://dev.mysql.com/doc/refman/8.4/en/innodb-online-ddl-operations.html). Once that happens, an eligible change may require a rebuild. The DDL alone cannot tell you the current physical row-version count.
 
 ## Signed subtraction and quoted identifiers
 

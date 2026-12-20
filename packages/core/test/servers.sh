@@ -101,4 +101,4 @@ run() (
   exit 1
 )
 if [[ $suite == --catalog || $suite == --postgis ]]; then run postgres:18; run postgres:19; exit 0; fi
-for image in postgres:18 postgres:19 mysql:9.7 mysql:26.7 mysql:26.10; do run "$image"; done
+for image in postgres:18 postgres:19 mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10; do run "$image"; done

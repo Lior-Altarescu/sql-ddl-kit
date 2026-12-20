@@ -1,4 +1,7 @@
-export function constraintCases(pg) {
+export function constraintCases(pg, version) {
+  // MySQL 8.4 accepts inline REFERENCES but does not create a foreign key.
+  // Table-level FOREIGN KEY clauses remain enforced.
+  const ignoredInline = !pg && version === "8.4";
   const parent =
     "CREATE TABLE parent(id INT PRIMARY KEY,code VARCHAR(20) UNIQUE,n BIGINT, a INT, b INT, UNIQUE(a,b));";
   const cases = [];
@@ -31,9 +34,12 @@ export function constraintCases(pg) {
   add(pg, "x INT,y INT, FOREIGN KEY(x,y) REFERENCES parent(b,a)");
   add(true, "x VARCHAR(80) REFERENCES parent(code)");
   add(true, "x CHAR(4) REFERENCES parent(code)");
-  add(false, "x INT REFERENCES parent(code)");
-  add(pg, "x BIGINT REFERENCES parent(id)");
-  add(pg, "x INT NOT NULL REFERENCES parent(id) ON DELETE SET NULL");
+  add(ignoredInline, "x INT REFERENCES parent(code)");
+  add(pg || ignoredInline, "x BIGINT REFERENCES parent(id)");
+  add(
+    pg || ignoredInline,
+    "x INT NOT NULL REFERENCES parent(id) ON DELETE SET NULL",
+  );
   add(true, "x INT, FOREIGN KEY(x) REFERENCES parent(id) ON DELETE SET NULL");
   add(
     false,
@@ -166,16 +172,25 @@ export function constraintCases(pg) {
     );
     add(true, "x INT, y INT, INDEX ((x+y))");
     add(false, "x JSON", " ENGINE=MEMORY");
-    add(false, "x INT REFERENCES parent(id) ON UPDATE CASCADE, CHECK(x>0)");
-    add(false, "x INT REFERENCES parent(id) ON DELETE SET NULL, CHECK(x>0)");
-    add(false, "x INT REFERENCES parent(id) ON DELETE SET DEFAULT, CHECK(x>0)");
+    add(
+      ignoredInline,
+      "x INT REFERENCES parent(id) ON UPDATE CASCADE, CHECK(x>0)",
+    );
+    add(
+      ignoredInline,
+      "x INT REFERENCES parent(id) ON DELETE SET NULL, CHECK(x>0)",
+    );
+    add(
+      ignoredInline,
+      "x INT REFERENCES parent(id) ON DELETE SET DEFAULT, CHECK(x>0)",
+    );
     add(true, "x INT REFERENCES parent(id) ON DELETE CASCADE, CHECK(x>0)");
     add(
-      false,
+      ignoredInline,
       "x INT REFERENCES parent(id) ON UPDATE CASCADE, y INT AS(x+1) STORED",
     );
     add(
-      false,
+      ignoredInline,
       "x INT REFERENCES parent(id) ON DELETE CASCADE, y INT AS(x+1) STORED",
     );
     add(
@@ -231,17 +246,20 @@ export function constraintCases(pg) {
     add(false, "a INT NOT NULL DEFAULT NULL");
     add(false, "a INT AUTO_INCREMENT PRIMARY KEY CHECK(a>0)");
     add(false, "a INT, b INT CHECK(a>0)");
-    add(false, "x INT UNSIGNED REFERENCES parent(id)");
-    add(false, "x VARCHAR(20) CHARSET latin1 REFERENCES parent(code)");
-    add(false, "x VARCHAR(20) COLLATE utf8mb4_bin REFERENCES parent(code)");
+    add(ignoredInline, "x INT UNSIGNED REFERENCES parent(id)");
+    add(ignoredInline, "x VARCHAR(20) CHARSET latin1 REFERENCES parent(code)");
     add(
-      false,
+      ignoredInline,
+      "x VARCHAR(20) COLLATE utf8mb4_bin REFERENCES parent(code)",
+    );
+    add(
+      ignoredInline,
       "x INT REFERENCES p_eng(a)",
       "",
       "CREATE TABLE p_eng(a int primary key) ENGINE=MyISAM;",
     );
     add(
-      false,
+      ignoredInline,
       "x VARCHAR(30) REFERENCES p_pre(a)",
       "",
       "CREATE TABLE p_pre(a VARCHAR(20), UNIQUE KEY(a(5)));",
@@ -262,6 +280,23 @@ export function constraintCases(pg) {
       "",
       "SET SESSION sql_mode='';",
     );
+  }
+  if (pg) {
+    for (const name of ["ctid", "xmin", "xmax", "cmin", "cmax", "tableoid"])
+      add(false, name + " INT");
+    add(false, "XMIN INT");
+    add(false, '"ctid" INT');
+    add(true, '"CTID" INT, oid INT, db_row_id INT');
+  } else {
+    for (const name of ["DB_ROW_ID", "db_trx_id", "Db_Roll_Ptr"])
+      add(false, "`" + name + "` INT", " ENGINE=InnoDB");
+    add(false, "db_row_id INT");
+    add(
+      true,
+      "db_row_id INT, db_roll_ptr INT, db_trx_id INT",
+      " ENGINE=MyISAM",
+    );
+    add(true, "ctid INT, tableoid INT, db_row_id_2 INT");
   }
   return { parent, cases };
 }

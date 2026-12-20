@@ -86,7 +86,7 @@ JS
   node test/render-live.js "$id" "$dialect" "$version"
   echo "$image matched desired catalog and preserved existing row"
 )
-images=(postgres:18 postgres:19 mysql:9.7 mysql:26.7 mysql:26.10 pgvector/pgvector:pg18 pgvector/pgvector:pg19)
-if [[ ${EXAMPLES_ONLY:-} == 1 || ${RISK_ONLY:-} == 1 || ${SCALE_ONLY:-} == 1 || ${IMPACT_ONLY:-} == 1 || ${SCOPE_ONLY:-} == 1 || ${PREFLIGHT_ONLY:-} == 1 || ${LARGE_ONLY:-} == 1 || ${INDEX_ONLY:-} == 1 || ${VERIFY_ONLY:-} == 1 ]]; then images=(postgres:18 postgres:19 mysql:9.7 mysql:26.7 mysql:26.10); fi
+images=(postgres:18 postgres:19 mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10 pgvector/pgvector:pg18 pgvector/pgvector:pg19)
+if [[ ${EXAMPLES_ONLY:-} == 1 || ${RISK_ONLY:-} == 1 || ${SCALE_ONLY:-} == 1 || ${IMPACT_ONLY:-} == 1 || ${SCOPE_ONLY:-} == 1 || ${PREFLIGHT_ONLY:-} == 1 || ${LARGE_ONLY:-} == 1 || ${INDEX_ONLY:-} == 1 || ${VERIFY_ONLY:-} == 1 ]]; then images=(postgres:18 postgres:19 mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10); fi
 if (( $# )); then images=("$@"); fi
 for image in "${images[@]}"; do probe "$image"; done

@@ -1,4 +1,10 @@
-# Local verification, 17 December 2026
+# Database verification
+
+The current Docker matrix includes MySQL 8.4 LTS, 9.7, 26.7 and 26.10 alongside PostgreSQL 18 and 19. Ten suites cover all six versions, with two additional PostgreSQL suites for catalog discovery and PostGIS. The 64 suite and server combinations are defined in [servers.sh](test/servers.sh).
+
+MySQL 8.4.13 checks include a 436-name function catalog, 286 collations, 151 parser comparisons and 204 inferred view types. The [version notes](../../docs/mysql.md) explain why inline references differ from table constraints.
+
+## Earlier baseline, 17 December 2026
 
 Node 26.3.1 and Docker 29.3.1. Each live suite used disposable containers
 with networking disabled. The database clients ran inside the containers.
@@ -54,8 +60,8 @@ because each npm script rebuilds the same output directory.
 - [Endurance](ENDURANCE.md) compares memory windows after warmup. A deliberate
   leak in a disposable test copy exceeded the 8 MiB allowance.
 - [GitHub Actions](../../.github/workflows/ci.yml) reads the same suite list as
-  `npm run test:matrix`. Ten suites run on all five servers. Catalog discovery
-  and PostGIS each run on both PostgreSQL versions. This gives 54 suite and
+  `npm run test:matrix`. In the original run ten suites covered five servers. Catalog discovery
+  and PostGIS each ran on both PostgreSQL versions. This gave 54 suite and
   version combinations. Each server reports its version before tests begin.
   Run `bash test/matrix.sh --list` for valid suite names.
 

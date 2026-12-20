@@ -283,7 +283,7 @@ const cases = pg
       ["s", "json"],
       ["n", "varchar(2)"],
       ["n", "date"],
-      ["n", "vector(3)"],
+      ...(target.version === "8.4" ? [] : [["n", "vector(3)"]]),
       ["j->>'$.a'", "int"],
       ["d/2", "int"],
       ["SHA2(LOWER(j->>'$.path'),256)", "char(64)"],

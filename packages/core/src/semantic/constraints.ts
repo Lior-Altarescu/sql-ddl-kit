@@ -21,6 +21,17 @@ type Key = Span & {
   spatial?: boolean;
   name?: string;
 };
+// PostgreSQL heap.c checks parsed names as-is. InnoDB compares its hidden
+// column names case-insensitively (dict_col_name_is_reserved).
+const pgSystemColumns = new Set([
+  "ctid",
+  "xmin",
+  "xmax",
+  "cmin",
+  "cmax",
+  "tableoid",
+]);
+const innodbSystemColumns = new Set(["db_row_id", "db_trx_id", "db_roll_ptr"]);
 const integer = /^(tinyint|smallint|mediumint|int|integer|bigint)$/;
 const character = /^(?:national )?(?:n?var)?char(?:acter)?(?: varying)?$/;
 const binary = /^(var)?binary$/;
@@ -361,6 +372,20 @@ export function constraintDiagnostics(
       row = 0,
       nullable = 0;
     for (const col of table.columns) {
+      if (
+        pg
+          ? pgSystemColumns.has(col.name)
+          : innodb && innodbSystemColumns.has(norm(col.name))
+      )
+        report(
+          col,
+          "RESERVED_SYSTEM_COLUMN",
+          col.name +
+            " conflicts with a " +
+            (pg ? "PostgreSQL" : "hidden InnoDB") +
+            " system column",
+          col.name,
+        );
       const m = info.get(col)!,
         def = col.constraints.find((c) => c.kind === "Default"),
         identity = has(col, "Identity"),
