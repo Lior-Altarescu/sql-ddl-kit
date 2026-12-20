@@ -50,6 +50,7 @@ test("SQL three-valued domain checks defer unsupported constructs", () => {
     ["value = 1", "a", null],
     ["value = 1.23", 1, null],
     ["value ~ 'a'", "a", null],
+    ["value +", 1, null],
     ["unknown_fn(value)>1", 3, null],
     ["value::integer>0", "1", null],
     ["value * 2 > 1", 3, null],

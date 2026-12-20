@@ -20,3 +20,15 @@ export function registerPrepared(
 export function inputModel(sql: string, config: Target, options: DiffOptions) {
   return getPrepared(sql, options) ?? buildSchema(sql, config);
 }
+
+// The standalone comparator groups positional edits and reports unsupported
+// PostgreSQL moves. Replay uses the underlying structural comparison.
+const automatic = new WeakSet<DiffOptions>();
+export function automaticOptions(): DiffOptions {
+  const options = {};
+  automatic.add(options);
+  return options;
+}
+export function isAutomatic(options: DiffOptions) {
+  return automatic.has(options);
+}

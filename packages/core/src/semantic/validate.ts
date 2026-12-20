@@ -1,3 +1,6 @@
+import { queryScopes } from "./query.js";
+import { namedWindowIssue } from "../parser/subquery.js";
+import { windowIssue } from "../parser/window.js";
 import type { Context, Diagnostic } from "sql-ddl-kit-types";
 export type { Context, Diagnostic } from "sql-ddl-kit-types";
 import { constraintDiagnostics } from "./constraints.js";
@@ -29,6 +32,7 @@ import { rules, literalType, mysqlCall, type Conversion } from "./types.js";
 
 export interface InferenceOptions {
   columns?: Record<string, string>;
+  tables?: Record<string, Record<string, string>>;
   parameters?: string[];
   destination?: string;
 }
@@ -156,6 +160,7 @@ export function validateModel(
     pg,
     version,
     db.extensions,
+    enumLabels,
     target.dialect === "postgresql" ? target.plugins : undefined,
     target.dialect === "postgresql" && !!target.catalogCollations,
     initial.types,
@@ -211,9 +216,33 @@ export function validateModel(
     }
     const start = diagnostics.length;
     const restricted = context === "generated" || context === "index";
+    // A PostgreSQL ARRAY constructor is typed from a direct cast, never
+    // implicitly from the column receiving its result.
+    const arrayCasts = new WeakMap<Expression, string>();
+    const shapes = new WeakMap<Expression, { size: string; fixed: boolean }>();
+    let queryDepth = 0;
+    const scopes = queryScopes(
+      pg,
+      options.tables,
+      settings.typeName,
+      model.common,
+      visit,
+    );
     function visit(e: Expression): TypedExpression {
       const issue = (code: string, message: string, warning = false) =>
         report(e, code, message, undefined, warning);
+      if (e.kind === "Reference" && queryDepth) {
+        const f = scopes.lookup(e.name, issue);
+        if (f)
+          return {
+            kind: e.kind,
+            name: e.name.join("."),
+            type: f.type,
+            start: e.start,
+            end: e.end,
+            children: [],
+          };
+      }
       if (e.kind === "Reference" && standalone && options.columns) {
         const ref = e.name.at(-1)!;
         const key = Object.keys(options.columns).find((k) =>
@@ -234,8 +263,21 @@ export function validateModel(
         }
       }
       let attrs: Attributes | undefined;
-      const inputs = children(e).map(visit);
+      if (pg && e.kind === "Cast" && e.dataType.dimensions.length)
+        arrayCasts.set(e.operand, settings.typeName(e.dataType));
+      const hint = arrayCasts.get(e);
+      if (hint && (e.kind === "Group" || e.kind === "Array"))
+        for (const item of e.items) arrayCasts.set(item, hint);
+      const inputs = e.kind === "Subquery" ? [] : children(e).map(visit);
       let type = infer(e, inputs);
+      // Parentheses and array casts preserve the constructor dimensions.
+      if (
+        e.kind === "Group" ||
+        (e.kind === "Cast" && e.dataType.dimensions.length)
+      ) {
+        const shape = shapes.get(e.kind === "Group" ? e.items[0] : e.operand);
+        if (shape) shapes.set(e, shape);
+      }
       let size = expressionSize(e, type, inputs, pg, settings.increment);
       if (e.kind === "Reference") {
         const ref = e.name.at(-1)!;
@@ -285,7 +327,13 @@ export function validateModel(
       e: Expression,
       inputs: TypedExpression[],
     ): string | undefined {
-      const args = inputs.map((n) => n.type);
+      const aggregate = e.kind === "Call" ? e.aggregate : undefined;
+      const arity = e.kind === "Call" ? e.args.length : inputs.length;
+      const args = (
+        aggregate
+          ? inputs.slice(0, arity + (aggregate.withinGroup?.length ?? 0))
+          : inputs
+      ).map((n) => n.type);
       function issue(code: string, message: string, warning = false) {
         report(e, code, message, undefined, warning);
       }
@@ -307,6 +355,77 @@ export function validateModel(
         );
         indexes.forEach((i) => convert(i, type));
         return type;
+      }
+      if (e.kind === "Subquery") {
+        if (context !== "expression")
+          issue(
+            "DISALLOWED_SUBQUERY",
+            "Subqueries are not allowed in " + context + " expressions",
+          );
+        const problem = namedWindowIssue(e, pg, children);
+        if (problem) issue("INVALID_WINDOW", problem);
+        queryDepth++;
+        const fields = scopes.query(e, issue, inputs);
+        queryDepth--;
+        if (e.mode === "exists") return pg ? "boolean" : "int";
+        if (fields.length > 1) {
+          if (e === root || e.mode === "array")
+            issue(
+              "SUBQUERY_ARITY",
+              "A scalar or array subquery must select one column",
+            );
+          return "record";
+        }
+        const value = fields[0]?.type;
+        // MySQL exposes full-width INT fields through a scalar subquery as
+        // BIGINT. Small literal expressions retain their narrower metadata.
+        if (!pg && value) {
+          if (["tinyint", "smallint", "mediumint"].includes(value))
+            return "int";
+          const projected = e.select.items[0].expression;
+          const wide = (x: Expression): boolean =>
+            x.kind === "Reference" ||
+            (x.kind === "Literal" && x.text === "*") ||
+            (x.kind === "Call" && x.args.some(wide));
+          if (value === "int" && (e.setOperations.length || wide(projected)))
+            return "bigint";
+        }
+        return e.mode === "array" && value ? value + "[]" : value;
+      }
+      if (e.kind === "Call" && e.sqlJson) {
+        const j = e.sqlJson,
+          fn = e.name[0].toLowerCase();
+        const columnOrQuery = (x: Expression): boolean =>
+          x.kind === "Reference" ||
+          x.kind === "Subquery" ||
+          children(x).some(columnOrQuery);
+        for (const mode of [j.onEmpty, j.onError]) {
+          if (typeof mode === "object") {
+            const arg = mode.defaultArgument;
+            if (columnOrQuery(e.args[arg]))
+              issue(
+                "INVALID_JSON_DEFAULT",
+                "SQL/JSON defaults cannot contain column references or queries",
+              );
+            if (pg && j.returning) convert(arg, settings.typeName(j.returning));
+          }
+        }
+        if (!j.returning) {
+          if (j.construction)
+            return j.construction === "serialize" ? "text" : "json";
+          return !pg
+            ? "varchar"
+            : fn === "json_exists"
+              ? "boolean"
+              : fn === "json_query"
+                ? "jsonb"
+                : "text";
+        }
+        const dt = j.returning;
+        validateType(dt, issue);
+        if (!pg && /^(un)?signed/i.test(dt.name)) return "bigint";
+        if (!pg && /^char$/i.test(dt.name)) return "varchar";
+        return settings.typeName(dt) + (dt.dimensions.length ? "[]" : "");
       }
       if (e.kind === "Collate") return args[0];
       if (e.kind === "Parameter") {
@@ -342,23 +461,93 @@ export function validateModel(
         return common(values);
       }
       if (e.kind === "Array") {
+        const hint = arrayCasts.get(e);
+        if (!e.items.length && !hint) {
+          issue(
+            "UNTYPED_EMPTY_ARRAY",
+            "Cast the empty array to an explicit array type",
+          );
+          return;
+        }
+        // PostgreSQL defers shape checks to execution unless constant folding
+        // evaluates the constructor while creating a generated column.
+        const rows = e.items.map((entry) => shapes.get(entry));
+        const known = rows.filter((row) => row !== undefined);
+        const fixed = e.items.every(
+          (entry, i) => entry.kind === "Literal" || rows[i]?.fixed,
+        );
+        if (new Set(known.map((row) => row.size)).size > 1) {
+          issue(
+            "ARRAY_DIMENSION_MISMATCH",
+            "Array elements must have matching dimensions",
+            !fixed || context === "default" || context === "check",
+          );
+        } else if (
+          known.length < rows.length &&
+          args.some((t) => t?.endsWith("[]"))
+        ) {
+          // The type OID alone tells us neither the rank nor the lower bounds.
+          issue(
+            "UNRESOLVED_ARRAY_DIMENSIONS",
+            "Actual subarray dimensions and lower bounds are required",
+            true,
+          );
+        } else {
+          // ExecEvalArrayExpr collapses all-empty subarrays to a single empty array.
+          const size =
+            !rows.length || known[0]?.size === ""
+              ? ""
+              : rows.length + "/" + (known[0]?.size ?? "");
+          if (size.split("/").length > 7)
+            issue(
+              "ARRAY_RANK_LIMIT",
+              "PostgreSQL supports at most six array dimensions",
+              !fixed || context === "default" || context === "check",
+            );
+          shapes.set(e, { size, fixed });
+        }
+        if (hint) {
+          const target = args.some((t) => t?.endsWith("[]"))
+            ? hint + "[]"
+            : hint;
+          args.forEach((from, i) => {
+            if (model.conversion(from, target) === "incompatible")
+              issue("INVALID_CAST", "Cannot cast array element to " + target);
+            convert(i, target);
+          });
+          return hint + "[]";
+        }
         const item = common(args.map((_, i) => i));
+        // Arrays of every rank have the same PostgreSQL array type OID.
+        if (item?.endsWith("[]")) return item;
         return item ? item + "[]" : undefined;
       }
       if (e.kind === "Subscript") {
-        const t = args[0];
-        if (t?.endsWith("[]")) {
-          if (
-            args[1] &&
-            ["incompatible", "explicit"].includes(
-              model.conversion(args[1], "integer"),
-            )
-          )
-            issue("INVALID_SUBSCRIPT", "Array subscript requires an integer");
-          convert(1, "integer");
-          return t.slice(0, -2);
+        // PostgreSQL interprets consecutive dimensions as one access.
+        // A colon in any dimension makes the entire result an array.
+        let source = inputs[0],
+          operand = e.operand;
+        let sliced = !!e.slice;
+        while (operand.kind === "Subscript") {
+          sliced ||= !!operand.slice;
+          operand = operand.operand;
+          source = source.children[0];
         }
-        if (t === "jsonb") return t;
+        const t = source.type;
+        if (t?.endsWith("[]")) {
+          for (const bound of e.slice ? inputs[1].children : [inputs[1]]) {
+            if (
+              bound.type &&
+              ["incompatible", "explicit"].includes(
+                model.conversion(bound.type, "integer"),
+              )
+            )
+              issue("INVALID_SUBSCRIPT", "Array subscript requires an integer");
+            convert(1, "integer", bound);
+          }
+          return sliced ? t : t.slice(0, -2);
+        }
+        if (t === "jsonb" && !sliced) return t;
         if (t && t !== "parameter")
           issue("INVALID_SUBSCRIPT", "Cannot subscript " + t);
         return;
@@ -376,6 +565,32 @@ export function validateModel(
         return literalType(e.text, pg);
       }
       if (e.kind === "Unary") {
+        if (e.operator === "AT LOCAL")
+          return infer(
+            {
+              kind: "Call",
+              name: ["pg_catalog", "timezone"],
+              args: [e.operand],
+              start: e.start,
+              end: e.end,
+            },
+            inputs,
+          );
+        if (e.operator === "ISNULL" || e.operator === "NOTNULL")
+          return "boolean";
+        if (e.operator.startsWith("IS ")) {
+          if (
+            args[0] &&
+            !["json", "jsonb", "bytea", "parameter"].includes(args[0]) &&
+            model.rank(args[0], "text") < 0
+          )
+            issue(
+              "OPERATOR_TYPE_MISMATCH",
+              "IS JSON requires JSON, text or bytea",
+            );
+          return "boolean";
+        }
+        if (e.operator.startsWith("INTERVAL ")) return "interval";
         if (e.operator === "NOT" || e.operator === "!") {
           if (
             pg &&
@@ -395,7 +610,56 @@ export function validateModel(
         );
       }
       if (e.kind === "Binary") {
-        const op = e.operator.replace(/^NOT /, "");
+        const op = e.operator.replace(/^NOT /, "").replace(/ SYMMETRIC$/, "");
+        if (op === "OVERLAPS") {
+          if (
+            e.left.kind !== "List" ||
+            e.left.items.length !== 2 ||
+            e.right.kind !== "List" ||
+            e.right.items.length !== 2
+          ) {
+            issue("INVALID_CONDITION", "OVERLAPS requires two pairs");
+            return;
+          }
+          return infer(
+            {
+              kind: "Call",
+              name: ["pg_catalog", "overlaps"],
+              args: [...e.left.items, ...e.right.items],
+              start: e.start,
+              end: e.end,
+            },
+            [...inputs[0].children, ...inputs[1].children],
+          );
+        }
+        if (
+          e.quantifier &&
+          e.right.kind === "Subquery" &&
+          e.right.mode === "scalar"
+        ) {
+          if (pg) model.operator(op, args[0], args[1], issue, restricted);
+          return pg ? "boolean" : "int";
+        }
+        if (e.quantifier) {
+          const array = args[1];
+          if (!array?.endsWith("[]"))
+            issue("INVALID_CONDITION", "Expected array after " + e.quantifier);
+          else {
+            const result = model.operator(
+              op,
+              args[0],
+              array.slice(0, -2),
+              issue,
+              restricted,
+            );
+            if (result && result !== "boolean")
+              issue(
+                "INVALID_CONDITION",
+                "Quantified comparison must return boolean",
+              );
+          }
+          return "boolean";
+        }
         if (op === "||" && settings.modes.has("PIPES_AS_CONCAT"))
           return mysqlCall("concat", args, undefined, model.common, issue);
         if (
@@ -414,9 +678,15 @@ export function validateModel(
             "IS DISTINCT FROM",
             "IS NOT DISTINCT FROM",
             "LIKE",
+            "REGEXP",
+            "RLIKE",
+            "SOUNDS LIKE",
+            "ILIKE",
+            "SIMILAR TO",
+            "MEMBER OF",
           ].includes(op)
         ) {
-          if (pg && op === "LIKE") {
+          if (pg && ["LIKE", "ILIKE", "SIMILAR TO"].includes(op)) {
             for (const [i, arg] of args.entries()) {
               if (arg && arg !== "bytea" && model.rank(arg, "text") < 0)
                 issue("OPERATOR_TYPE_MISMATCH", "LIKE requires text or bytea");
@@ -462,6 +732,26 @@ export function validateModel(
                   ),
               );
           return pg ? "boolean" : "int";
+        }
+        if (
+          !pg &&
+          ["+", "-"].includes(op) &&
+          e.right.kind === "Unary" &&
+          e.right.operator.startsWith("INTERVAL ")
+        )
+          return temporalResult(args[0], e.right.operator);
+        // PostgreSQL resolves AT TIME ZONE as timezone(zone, value).
+        if (op === "AT TIME ZONE") {
+          return infer(
+            {
+              kind: "Call",
+              name: ["pg_catalog", "timezone"],
+              args: [e.right, e.left],
+              start: e.start,
+              end: e.end,
+            },
+            [inputs[1], inputs[0]],
+          );
         }
         return model.operator(op, args[0], args[1], issue, restricted, convert);
       }
@@ -516,6 +806,18 @@ export function validateModel(
               "INVALID_DEFAULT_REFERENCE",
               "Invalid reference to " + ref + " in DEFAULT",
             );
+          if (
+            pg &&
+            context === "index" &&
+            col.constraints.some(
+              (c) => c.kind === "Generated" && c.storage !== "stored",
+            )
+          )
+            report(
+              e,
+              "VIRTUAL_COLUMN_INDEX",
+              "Cannot index a PostgreSQL virtual column",
+            );
           if (!pg && context === "check" && column && column !== col)
             report(
               e,
@@ -562,6 +864,24 @@ export function validateModel(
         }
         name = ref.toLowerCase();
       } else {
+        if (pg && e.name.length === 1 && e.name[0] === "trim") {
+          const side =
+            e.trimDirection === "LEADING"
+              ? "ltrim"
+              : e.trimDirection === "TRAILING"
+                ? "rtrim"
+                : "btrim";
+          return infer(
+            {
+              ...e,
+              name: ["pg_catalog", side],
+              args: e.args.slice().reverse(),
+            },
+            inputs.slice().reverse(),
+          );
+        }
+        if (!pg && e.trimDirection)
+          return mysqlCall("trim", args, undefined, model.common, issue);
         if (e.usingCharset)
           return e.usingCharset.toLowerCase() === "binary"
             ? "varbinary"
@@ -572,6 +892,13 @@ export function validateModel(
       }
       const fail = (code: string, reason: string, warning = false) =>
         report(e, code, name + " " + reason, name, warning);
+      if (aggregate && context !== "expression") {
+        fail(
+          "DISALLOWED_" + context.toUpperCase() + "_FUNCTION",
+          "cannot use aggregate or window clauses in this context",
+        );
+        return;
+      }
       let candidates = byName.get(name) ?? [];
       if (qualifier === "pg_catalog" && pg)
         candidates = candidates.filter((f) => !f.extension);
@@ -606,7 +933,54 @@ export function validateModel(
         );
         return;
       }
-      let matches = available.filter((f) => acceptsArity(f, args.length));
+      if (aggregate) {
+        const c = aggregate;
+        if (!queryDepth && (typeof c.over === "string" || c.over?.base))
+          fail(
+            "UNRESOLVED_WINDOW",
+            "requires a surrounding WINDOW definition",
+            true,
+          );
+        const invalid = windowIssue(c, pg, name, arity);
+        if (invalid) fail("INVALID_WINDOW", invalid);
+        if (
+          !available.some(
+            (f) => f.kind === "aggregate" || (c.over && f.kind === "window"),
+          )
+        )
+          fail("INVALID_AGGREGATE", "does not support these clauses");
+        if (
+          c.over &&
+          (c.quantifier === "DISTINCT" ||
+            c.orderBy ||
+            c.withinGroup ||
+            (!pg && name === "group_concat"))
+        )
+          fail(
+            "INVALID_WINDOW",
+            "does not support ordered or distinct aggregation over a window",
+          );
+        if (c.filter) {
+          const type =
+            inputs[arity + (c.orderBy?.length ?? c.withinGroup?.length ?? 0)]
+              .type;
+          if (
+            !available.some(
+              (f) => f.kind === "aggregate" && acceptsArity(f, args.length),
+            ) ||
+            (type && model.rank(type, "boolean") < 0)
+          )
+            fail(
+              "INVALID_FILTER",
+              "requires an aggregate and a boolean filter",
+            );
+        }
+      }
+      const countDistinct =
+        !pg && name === "count" && aggregate?.quantifier === "DISTINCT";
+      let matches = available.filter((f) =>
+        acceptsArity(f, countDistinct ? 1 : args.length),
+      );
       if (!matches.length) {
         fail(
           "INVALID_ARGUMENT_COUNT",
@@ -663,6 +1037,27 @@ export function validateModel(
           true,
         );
       if (!pg) {
+        if (e.kind === "Call") {
+          const delta = e.args[1];
+          if (
+            ["date_add", "date_sub", "adddate", "subdate"].includes(name) &&
+            delta?.kind === "Unary" &&
+            delta.operator.startsWith("INTERVAL ")
+          )
+            return temporalResult(args[0], delta.operator);
+          if (name === "timestampadd" && e.args[0].kind === "Literal")
+            return temporalResult(args[2], e.args[0].text);
+        }
+        if (["row_number", "rank", "dense_rank", "ntile"].includes(name))
+          return "bigint";
+        if (
+          ["lag", "lead", "first_value", "last_value", "nth_value"].includes(
+            name,
+          )
+        )
+          return args[0];
+        if (["cume_dist", "percent_rank"].includes(name)) return "double";
+        if (name === "group_concat") return "text";
         const type = mysqlCall(
           name,
           args,
@@ -1003,4 +1398,13 @@ function invalidLiteral(text: string, to: string) {
       raw,
     );
   return false;
+}
+
+function temporalResult(type: string | undefined, unit: string) {
+  if (type === "date" && !/(hour|minute|second)/i.test(unit)) return "date";
+  if (type === "time" && !/(day|week|month|quarter|year)/i.test(unit))
+    return "time";
+  return type && ["datetime", "timestamp", "time", "date"].includes(type)
+    ? "datetime"
+    : "varchar";
 }

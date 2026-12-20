@@ -101,8 +101,7 @@ function normalizeType(
     args.push("1");
 }
 
-// Unwrap the outside of a complete expression only. Parentheses further
-// down may affect precedence, and MySQL distinguishes expression defaults.
+// MySQL distinguishes parenthesized expression defaults from constants.
 function normalizeConstraint(c: Constraint, target: Target) {
   if (
     c.kind === "ForeignKey" ||
@@ -114,9 +113,7 @@ function normalizeConstraint(c: Constraint, target: Target) {
   }
   if (c.kind === "Generated" && c.storage === null) c.storage = "virtual";
   if (!("tree" in c)) return;
-  if (target.dialect !== "mysql" || c.kind !== "Default")
-    while (c.tree.kind === "Group") c.tree = c.tree.items[0];
-  visit(c.tree);
+  c.tree = visit(c.tree, target.dialect === "mysql" && c.kind === "Default");
 }
 
 // The parser already folds unquoted names according to the dialect. Retain
@@ -126,27 +123,59 @@ export function specialReference(name: string) {
     name,
   );
 }
-function visit(e: Expression) {
+// Precedence is already encoded by Binary nodes. Preserve parentheses that
+// separate chained subscripts, e.g. (a[1:2])[1] has different slice semantics.
+function visit(e: Expression, preserveGroup = false): Expression {
+  while (!preserveGroup && e.kind === "Group") e = e.items[0];
   if (e.kind === "Reference" && e.quoted && !specialReference(e.name[0]))
     e.quoted = false;
-  if (e.kind === "Call") e.args.forEach(visit);
-  if ("operand" in e) visit(e.operand);
-  if ("items" in e) e.items.forEach(visit);
+  if (e.kind === "Call") e.args = e.args.map((x) => visit(x));
+  if ("operand" in e) e.operand = visit(e.operand, e.kind === "Subscript");
+  if ("items" in e) e.items = e.items.map((x) => visit(x));
+  if (e.kind === "Subscript") e.index = visit(e.index);
+  if (e.kind === "Case") {
+    if (e.subject) e.subject = visit(e.subject);
+    for (const b of e.branches) {
+      b.when = visit(b.when);
+      b.then = visit(b.then);
+    }
+    if (e.otherwise) e.otherwise = visit(e.otherwise);
+  }
   if (e.kind === "Literal" && /^(true|false|null)$/i.test(e.text))
     e.text = e.text.toUpperCase();
   if (e.kind === "Binary") {
     if (e.operator === "!=") e.operator = "<>";
-    visit(e.left);
-    visit(e.right);
+    e.left = visit(e.left);
+    e.right = visit(e.right);
+    if (e.escape) e.escape = visit(e.escape);
   }
+  return e;
 }
 
 /** Comparison-only projection. Keep source names and the original AST for DDL rendering. */
 export function normalizeSchema(schema: Schema, target: Target): Schema {
-  const { tables, indexes } = structuredClone({
-    tables: schema.tables,
-    indexes: schema.indexes,
-  });
+  // Copy only the paths that normalization writes. In particular, visit()
+  // edits expression descendants, so constraint trees need an isolated copy.
+  const copyConstraint = (c: Constraint) =>
+    "tree" in c ? structuredClone(c) : { ...c };
+  const tables = schema.tables.map((table) => ({
+    ...table,
+    options: { ...table.options },
+    constraints: table.constraints.map(copyConstraint),
+    columns: table.columns.map((column) => ({
+      ...column,
+      dataType: {
+        ...column.dataType,
+        arguments: [...column.dataType.arguments],
+        modifiers: [...column.dataType.modifiers],
+      },
+      constraints: column.constraints.map(copyConstraint),
+    })),
+  }));
+  const indexes = schema.indexes.map((index) => ({
+    ...index,
+    columns: index.columns.map((part) => ({ ...part })),
+  }));
   for (const index of indexes) {
     if (target.dialect === "postgresql" && index.method === "btree")
       delete index.method;

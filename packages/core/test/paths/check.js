@@ -200,7 +200,7 @@ assert.equal(
 console.log("Verified nested generated column and graph on", image);
 import { advanced, functions } from "./advanced.js";
 advanced(sql, target, image);
-functions(sql, target, image);
+await functions(sql, target, image);
 
 import { pathSyntax } from "./syntax.js";
 const { valid, invalid } = pathSyntax(pg);

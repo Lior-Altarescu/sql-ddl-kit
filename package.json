@@ -10,7 +10,7 @@
     "test:json-schema": "npm run build && npm run coverage -w sql-ddl-kit-json-schema && npm run test:package -w sql-ddl-kit-json-schema",
     "test:json-schema:live": "npm run build && npm run test:live -w sql-ddl-kit-json-schema",
     "pack:json-schema": "npm run test:json-schema && npm audit --audit-level=low && bash scripts/pack-json-schema.sh",
-    "test:docs": "npm run build && node scripts/check-docs.mjs",
+    "test:docs": "npm run build:kit && node scripts/check-docs.mjs",
     "test:servers": "npm run test:servers --workspace=sql-ddl-kit",
     "bench": "npm run bench --workspace=sql-ddl-kit",
     "test:real": "npm run test:real --workspace=sql-ddl-kit",
@@ -40,6 +40,10 @@
     "pack:core": "bash scripts/pack-core.sh",
     "security:check": "npm audit --audit-level=low && bash scripts/test-hook.sh && npm run pack:core",
     "test:diff": "npm run build && npm run release:check -w sql-ddl-kit-diff",
+    "test:diff:automatic": "npm run build && npm run test:automatic -w sql-ddl-kit-diff",
+    "test:diff:fuzz": "npm run build && npm run test:fuzz -w sql-ddl-kit-diff",
+    "test:diff:compatibility": "npm run build && npm run test:compatibility -w sql-ddl-kit-diff",
+    "test:diff:transitions": "npm run build && npm run test:transitions -w sql-ddl-kit-diff",
     "test:diff:live": "npm run build && npm run test:matrix -w sql-ddl-kit-diff",
     "pack:diff": "npm run test:diff && npm audit --audit-level=low && bash scripts/pack-diff.sh",
     "build:kit": "npm run build && npm run build -w sql-ddl-kit-json-schema && npm run build -w sql-ddl-kit-diff",
@@ -52,6 +56,8 @@
     "test:kit:live": "npm run build:kit && node scripts/test-kit.mjs --live"
   },
   "devDependencies": {
+    "mysql2": "3.27.0",
+    "pg": "8.23.1",
     "prettier": "^3.10.3",
     "typescript": "^5.9.3"
   },

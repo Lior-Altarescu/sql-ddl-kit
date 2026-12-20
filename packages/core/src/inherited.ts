@@ -72,5 +72,6 @@ export function expandInheritance(model: Schema) {
     model.indexes,
     model.implicitIndexes,
     model.views,
+    false,
   );
 }

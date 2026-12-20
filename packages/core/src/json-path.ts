@@ -1,4 +1,9 @@
-import type { JsonSegment, JsonPath, DynamicJsonPath } from "sql-ddl-kit-types";
+import type {
+  SQLJSONOptions,
+  JsonSegment,
+  JsonPath,
+  DynamicJsonPath,
+} from "sql-ddl-kit-types";
 export type { JsonSegment, JsonPath, DynamicJsonPath } from "sql-ddl-kit-types";
 import { readPath } from "./path-expression.js";
 import type { Target } from "./dialects/index.js";
@@ -19,7 +24,10 @@ function unwrap(e: Expression): Expression {
 function literal(expr: Expression, pg: boolean, noEscapes = false) {
   const e = unwrap(expr);
   if (e.kind !== "Literal") return;
-  const text = e.text.replace(/^_\w+\s*/, "");
+  return stringLiteral(e.text, pg, noEscapes);
+}
+function stringLiteral(input: string, pg: boolean, noEscapes: boolean) {
+  const text = input.replace(/^_\w+\s*/, "");
   if (pg && text.startsWith("$")) {
     const tag = text.slice(0, text.indexOf("$", 1) + 1);
     if (tag) return text.slice(tag.length, -tag.length);
@@ -140,10 +148,27 @@ export function annotatePaths(e: Expression, pg: boolean, noEscapes = false) {
       if (unwrap(arg).kind !== "Literal") dynamic(argument, "path");
       return;
     }
+    addRaw(raw);
+  }
+  function addRaw(raw: string) {
     try {
       add(parseJsonPath(raw, { dialect: pg ? "postgresql" : "mysql" }));
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
+    }
+  }
+  // Each NESTED PATH establishes a new context. Preserve relative paths
+  // in declaration order without concatenating roots across contexts.
+  function tablePaths(columns: NonNullable<SQLJSONOptions["tableColumns"]>) {
+    for (const c of columns) {
+      if ("ordinality" in c) continue;
+      if ("name" in c && c.path === undefined) {
+        add(path("$." + JSON.stringify(c.name), [property(c.name)]));
+        continue;
+      }
+      const raw = stringLiteral(c.path!, pg, noEscapes);
+      if (raw !== undefined) addRaw(raw);
+      if ("nested" in c) tablePaths(c.nested);
     }
   }
   if (e.kind === "Binary") {
@@ -162,8 +187,12 @@ export function annotatePaths(e: Expression, pg: boolean, noEscapes = false) {
   else if (e.kind === "Call") {
     const fn = e.name.at(-1)!.toLowerCase(),
       args = e.args;
-    if (pg) {
-      if (/^jsonb?_extract_path(_text)?$/.test(fn)) {
+    if (e.sqlJson?.tableColumns) {
+      sqlPath(args[1]);
+      tablePaths(e.sqlJson.tableColumns);
+    } else if (pg) {
+      if (e.sqlJson && !e.sqlJson.construction) sqlPath(args[1]);
+      else if (/^jsonb?_extract_path(_text)?$/.test(fn)) {
         const keys = args.slice(1).map((a) => literal(a, true));
         if (keys.length && keys.every((v): v is string => v !== undefined))
           add(pgKeys(keys, JSON.stringify(keys)));

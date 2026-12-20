@@ -14,6 +14,14 @@ npm install --save-dev sql-ddl-kit-types
 
 Use `import type` so TypeScript removes the import from the emitted JavaScript. If your library exposes these types in its published declarations, install the package as a regular dependency so consumers can resolve them.
 
+One `DatabaseConfig` works with all three constructors. Pass it to `new DDLKit(config)`, `new JSONSchemaGenerator(config)` or `new SchemaDiff(config)` after importing the constructor from its runtime package. Each accepts SQL directly through its own operation.
+
+For a complete typed consumer, see [the four-package integration example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/scripts/kit-consumer.ts). It shares a single `DatabaseConfig` and `Schema` between the parser, JSON Schema generator and diff plugin.
+
+## Upgrading to 0.2
+
+Use with core 0.3, JSON Schema 0.3 and diff 0.2. The runtime packages share the same database configuration. Exhaustive switches on `Expression.kind` must handle `Subquery`. Switches on `AlterAction.kind` must handle `SetExpression`, which carries the generated column name, original expression and its parsed tree.
+
 ## Keep dialects and versions together
 
 ```ts
@@ -61,7 +69,7 @@ export const statistics = {
 } satisfies DDLKitPlugin;
 ```
 
-With [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) 0.2.x, register the plugin on a configured instance.
+With [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) 0.3.x, register the plugin on a configured instance.
 
 ```ts
 import { DDLKit } from "sql-ddl-kit";
@@ -85,6 +93,6 @@ console.log(kit.countTables(schema)); // 1
 | `Schema`, `DependencyGraph` | Replayed tables, relationships and dependencies |
 | `DDLKitPlugin`, `PluginContext` | Add methods to a configured instance |
 
-Core 0.2.x re-exports the shared declarations. Import operation-specific options and results from the JSON Schema or diff package.
+Core 0.3.x re-exports the shared declarations. Import operation-specific options and results from the JSON Schema or diff package.
 
 [Source repository](https://github.com/Lior-Altarescu/sql-ddl-kit) · [Report an issue](https://github.com/Lior-Altarescu/sql-ddl-kit/issues)

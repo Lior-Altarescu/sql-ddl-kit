@@ -81,7 +81,8 @@ export function normalize(name: string, pg: boolean): string {
     .replace(/\([^()]*\)/g, "")
     .replace(/\s+unsigned$/, "")
     .trim();
-  if (base.endsWith("[]")) return normalize(base.slice(0, -2), pg) + "[]";
+  if (base.endsWith("[]"))
+    return normalize(base.replace(/(?:\[\])+$/, ""), pg) + "[]";
   const map = pg ? aliases : mysqlAliases;
   return Object.hasOwn(map, base) ? map[base] : base;
 }
@@ -101,6 +102,7 @@ export function rules(
   pg: boolean,
   version: string,
   extensions: string[],
+  enumLabels: ReadonlyMap<string, readonly string[]>,
   plugins: readonly PostgresPlugin[] = [],
   discovered = false,
   types?: ReadonlyMap<string, import("../dialects/settings.js").ExtensionType>,
@@ -224,6 +226,7 @@ export function rules(
             ? 3
             : 1;
     if (p === '"any"' || p.startsWith("any")) {
+      if (p === "anyenum" && !enumLabels.has(arg)) return -1;
       if (
         p.endsWith("range") &&
         (!arg.endsWith("range") ||
@@ -390,7 +393,7 @@ export function literalType(text: string, pg: boolean) {
   const typed = /^(date|time|timestamp|interval)\s*'/i.exec(text);
   if (typed) return normalize(typed[1], pg);
   if (/^null$/i.test(text)) return "null";
-  if (/^(true|false)$/i.test(text)) return pg ? "boolean" : "int";
+  if (/^(true|false|unknown)$/i.test(text)) return pg ? "boolean" : "int";
   if (/^\d+$/.test(text)) {
     const n = BigInt(text);
     return n <= 2147483647n

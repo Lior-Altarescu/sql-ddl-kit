@@ -140,7 +140,7 @@ export function advanced(sql, target, image) {
   );
 }
 
-export function functions(sql, target, image) {
+export async function functions(sql, target, image) {
   const pg = target.dialect === "postgresql";
   const common = [
     ["CHAR_LENGTH(s)", 3],
@@ -205,8 +205,8 @@ export function functions(sql, target, image) {
     );
     results.push((rejected ? "-" : "+") + expr);
     if (rejected) {
-      assert.throws(
-        () => sql(rendered),
+      await assert.rejects(
+        async () => sql(rendered),
         (e) => /immutable|disallowed function|not allowed/i.test(e.stderr),
       );
       continue;
@@ -217,7 +217,7 @@ export function functions(sql, target, image) {
     );
     expected.push([expr, want]);
   }
-  const rows = sql(batch.join("\n")).split("\n");
+  const rows = (await sql(batch.join("\n"))).split("\n");
   assert.equal(rows.length, expected.length);
   for (const [i, [expr, want]] of expected.entries()) {
     const [result, direct] = rows[i].split(pg ? "|" : "\t");

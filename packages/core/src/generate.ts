@@ -1,3 +1,6 @@
+import { callSQL } from "./parser/window.js";
+import { querySQL } from "./parser/subquery.js";
+import { jsonSQL } from "./parser/sql-json.js";
 import { partitionSQL } from "./parser/partitions.js";
 import type {
   IndexPart,
@@ -46,6 +49,8 @@ export function generate(
   }
   function expr(e: Expression): string {
     switch (e.kind) {
+      case "Subquery":
+        return querySQL(e, expr, id, type, d.postgresExtensions);
       case "Case":
         return (
           "CASE" +
@@ -59,6 +64,14 @@ export function generate(
       case "Collate":
         return expr(e.operand) + " COLLATE " + path(e.collation);
       case "Subscript":
+        if (e.slice && e.index.kind === "List") {
+          const items = e.index.items.map(expr);
+          const lower =
+            e.slice === "both" || e.slice === "lower" ? items[0] : "";
+          const upper =
+            e.slice === "both" || e.slice === "upper" ? items.at(-1) : "";
+          return expr(e.operand) + "[" + lower + ":" + upper + "]";
+        }
         return expr(e.operand) + "[" + expr(e.index) + "]";
       case "Parameter":
       case "Literal":
@@ -72,6 +85,33 @@ export function generate(
           ? e.name[0]
           : path(e.name);
       case "Call":
+        if (e.sqlJson) return jsonSQL(e, expr, type, id);
+        if (e.syntax === "groupingSets")
+          return "GROUPING SETS (" + e.args.map(expr).join(", ") + ")";
+        if (e.syntax === "position")
+          return "POSITION(" + e.args.map(expr).join(" IN ") + ")";
+        if (e.trimDirection)
+          return (
+            "TRIM(" +
+            e.trimDirection +
+            (e.args.length === 2 ? " " + expr(e.args[0]) : "") +
+            " FROM " +
+            expr(e.args.at(-1)!) +
+            ")"
+          );
+        if (e.syntax === "overlay") {
+          const [source, replacement, start, count] = e.args.map(expr);
+          return (
+            "OVERLAY(" +
+            source +
+            " PLACING " +
+            replacement +
+            " FROM " +
+            start +
+            (count ? " FOR " + count : "") +
+            ")"
+          );
+        }
         if (e.usingCharset)
           return (
             "CONVERT(" + expr(e.args[0]) + " USING " + id(e.usingCharset) + ")"
@@ -89,27 +129,37 @@ export function generate(
                 : id(n),
             )
             .join(".") +
-          "(" +
-          e.args.map(expr).join(", ") +
-          ")"
+          (e.aggregate
+            ? callSQL(e.args, e.aggregate, expr, id)
+            : "(" + e.args.map(expr).join(", ") + ")")
         );
       case "Unary":
+        if (
+          e.operator.startsWith("IS") ||
+          e.operator === "NOTNULL" ||
+          e.operator === "AT LOCAL"
+        )
+          return expr(e.operand) + " " + e.operator;
+        if (e.operator.startsWith("INTERVAL "))
+          return "INTERVAL " + expr(e.operand) + " " + e.operator.slice(9);
         return e.operator + " " + expr(e.operand);
       case "Binary":
         return (
           expr(e.left) +
           " " +
           e.operator +
+          (e.quantifier ? " " + e.quantifier : "") +
           " " +
-          (e.operator.endsWith("BETWEEN") && e.right.kind === "List"
+          (e.operator.includes("BETWEEN") && e.right.kind === "List"
             ? e.right.items.map(expr).join(" AND ")
-            : expr(e.right))
+            : expr(e.right)) +
+          (e.escape ? " ESCAPE " + expr(e.escape) : "")
         );
       case "List":
       case "Group":
         return "(" + e.items.map(expr).join(", ") + ")";
       case "Array":
-        return "ARRAY[" + e.items.map(expr).join(", ") + "]";
+        return (e.nested ? "[" : "ARRAY[") + e.items.map(expr).join(", ") + "]";
       case "Cast":
         return (
           "CAST(" +
@@ -297,6 +347,14 @@ export function generate(
           " TYPE " +
           type(a.dataType) +
           (a.using ? " USING " + expr(a.using) : "")
+        );
+      case "SetExpression":
+        return (
+          "ALTER COLUMN " +
+          id(a.name) +
+          " SET EXPRESSION AS (" +
+          expr(a.tree) +
+          ")"
         );
       case "SetDefault":
         return "ALTER COLUMN " + id(a.name) + " SET DEFAULT " + expr(a.tree);

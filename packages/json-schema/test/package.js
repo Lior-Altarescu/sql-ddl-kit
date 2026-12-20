@@ -55,7 +55,7 @@ try {
   const samples = [
     ...readme.matchAll(/```js\n((?:(?!```)[^])*?)```\s*```json\n([^]*?)```/g),
   ];
-  assert.equal(samples.length, 3);
+  assert.equal(samples.length, 4);
   for (const [, js, out] of samples)
     assert.deepEqual(
       JSON.parse(
@@ -68,7 +68,7 @@ try {
   writeFileSync(
     join(cwd, "consumer.mts"),
     `import {generateJsonSchema,type Options,type Result} from 'sql-ddl-kit-json-schema'
- const options:Options={dialect:'mysql',mode:'insert'}
+ const options:Options={dialect:'mysql',mode:'insert',includeGeneratedExpressions:true}
  const r:Result=generateJsonSchema('CREATE TABLE t(id INT)', options)
  console.log(r.schemas.t.properties.id)`,
   );
@@ -91,7 +91,7 @@ try {
     pack.size,
     "bytes,",
     pack.files.length,
-    "files. Three README outputs and strict TypeScript consumer passed.",
+    "files. Four README outputs and strict TypeScript consumer passed.",
   );
 } finally {
   rmSync(cwd, { recursive: true, force: true });

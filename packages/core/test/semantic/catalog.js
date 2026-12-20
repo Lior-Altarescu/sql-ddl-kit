@@ -1,44 +1,45 @@
+import { connect } from "../live-client.js";
+import { specialArguments, probeArgs } from "./special-arguments.js";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 const [id, image, mode, html] = process.argv.slice(2);
 const [engine, version] = image.split(":");
-const run = (args, input) =>
-  execFileSync("docker", ["exec", "-i", id, ...args], {
-    input,
-    encoding: "utf8",
-    maxBuffer: 32e6,
-  }).trim();
 const file = fileURLToPath(
   new URL(
     "../../src/semantic/" + image.replace(":", "-") + ".ts",
     import.meta.url,
   ),
 );
-function postgres() {
-  const psql = ["psql", "-U", "postgres", "-XqAt", "-v", "ON_ERROR_STOP=1"];
-  // Only run on a fresh, isolated fixture server.
-  const text = run(
-    psql,
-    `SELECT format('CREATE EXTENSION IF NOT EXISTS %I CASCADE',name) FROM pg_available_extensions WHERE installed_version IS NULL ORDER BY name
-\\gexec
-SELECT concat_ws('|',p.proname,p.prokind,p.provolatile,p.proretset::int,p.pronargdefaults,
+async function postgres(run) {
+  // Create extensions in name order on a fresh, isolated fixture database.
+  const extensions = await run(
+    "SELECT format('CREATE EXTENSION IF NOT EXISTS %I CASCADE;',name) FROM pg_available_extensions WHERE installed_version IS NULL ORDER BY name;",
+  );
+  if (extensions) await run(extensions);
+  const text =
+    await run(`SELECT concat_ws('|',p.proname,p.prokind,p.provolatile,p.proretset::int,p.pronargdefaults,
  coalesce(format_type(nullif(p.provariadic,0),null),''),
  format_type(p.prorettype,null),coalesce(e.extname,''),
  array_to_string(ARRAY(SELECT format_type(a,null) FROM unnest(p.proargtypes) a),';'))
 FROM pg_proc p JOIN pg_namespace n ON p.pronamespace=n.oid
 LEFT JOIN pg_depend d ON d.classid='pg_proc'::regclass AND d.objid=p.oid AND d.deptype='e'
 LEFT JOIN pg_extension e ON d.refobjid=e.oid
-WHERE n.nspname='pg_catalog' OR e.oid IS NOT NULL;`,
-  );
-  const casts = run(
-    psql,
+WHERE n.nspname='pg_catalog' OR e.oid IS NOT NULL;`);
+  const casts = await run(
     "SELECT '@cast|'||format_type(castsource,null)||'|'||format_type(casttarget,null) FROM pg_cast WHERE castcontext='i';",
   );
   return (text + "\n" + casts).split("\n").sort().join("\n");
 }
-function mysql() {
-  const client = ["mysql", "-uroot", "-NBr", "ddl_test"];
+async function mysql(run) {
+  // Keep the two --force batches. Their line numbers locate each rejected probe.
+  const client = [
+    "mysql",
+    ...(process.env.KIT_SOCKET_DIR ? ["--socket=/kit/mysql.sock"] : []),
+    "-uroot",
+    "-NBr",
+    process.env.KIT_DATABASE || "ddl_test",
+  ];
   const list = new URL("./names-" + version + ".txt", import.meta.url);
   const page = html
     ? readFileSync(html, "utf8")
@@ -73,28 +74,19 @@ function mysql() {
   if (page) writeFileSync(list, [...names].sort().join("\n") + "\n");
   else
     for (const n of readFileSync(list, "utf8").trim().split("\n")) names.add(n);
-  const help = run(
-    client,
+  const help = await run(
     "SELECT t.name FROM mysql.help_topic t JOIN mysql.help_category c USING(help_category_id) WHERE t.name REGEXP '^[a-zA-Z_][a-zA-Z_0-9]*$' AND t.description LIKE CONCAT('Syntax:',CHAR(10),t.name,'(%') AND c.name NOT IN ('Internal Functions','Data Types','Enterprise Encryption Functions','Loadable Functions')",
   );
   for (const name of help.split("\n")) if (name) names.add(name.toUpperCase());
   names.delete("EXISTS");
   if (names.size < 390) throw Error("Incomplete MySQL manual");
   const samples = {
+    ...specialArguments,
     JSON_DUALITY_OBJECT: "'x':x",
-    EXTRACT: "YEAR FROM x",
-    POSITION: "'a' IN x",
-    JSON_VALUE: "j,'$.x'",
     JSON_SCHEMA_VALID: "'{}', j",
     JSON_SCHEMA_VALIDATION_REPORT: "'{}', j",
     JSON_SEARCH: "j,'one','x',NULL",
-    CAST: "x AS CHAR",
-    CONVERT: "x, CHAR",
-    DATE_ADD: "x,INTERVAL 1 DAY",
-    DATE_SUB: "x,INTERVAL 1 DAY",
     GET_FORMAT: "DATE,'USA'",
-    TIMESTAMPADD: "DAY,1,x",
-    TIMESTAMPDIFF: "DAY,x,x",
     VECTOR_DIM: "STRING_TO_VECTOR(s)",
     VECTOR_TO_STRING: "STRING_TO_VECTOR(s)",
     STRING_TO_VECTOR: "s",
@@ -118,16 +110,7 @@ function mysql() {
     (version === "8.4" ? "" : ", v VECTOR(3)");
   for (const name of [...names].sort()) {
     for (let i = 0; i <= 9; i++) {
-      const sample = samples[name];
-      const args =
-        sample &&
-        (["EXTRACT", "CAST"].includes(name)
-          ? 1
-          : ["POSITION", "LINESTRING"].includes(name)
-            ? 2
-            : sample.split(",").length) === i
-          ? sample
-          : Array(i).fill("x").join(",");
+      const args = probeArgs(name, i, samples[name]);
       lines.push(
         "CREATE TEMPORARY TABLE probe(" +
           cols +
@@ -200,7 +183,13 @@ function mysql() {
     )
     .join("\n");
 }
-const data = engine === "postgres" ? postgres() : mysql();
+const { sql, close } = await connect(id, image);
+let data;
+try {
+  data = engine === "postgres" ? await postgres(sql) : await mysql(sql);
+} finally {
+  await close();
+}
 const source =
   "// Generated by test/semantic/catalog.js from " +
   image +

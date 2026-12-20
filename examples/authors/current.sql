@@ -1,0 +1,4 @@
+CREATE TABLE authors (
+  id INT PRIMARY KEY,
+  email VARCHAR(255) NOT NULL
+);

@@ -14,19 +14,29 @@ Requires Node.js 22 or later. The package ships ESM and TypeScript declarations.
 
 ## Configure a parser once
 
+Use `parse(sql)` to inspect statements. Use `buildSchema(sql)` when you need to inspect the resulting tables after replaying DDL. The standalone diff and JSON Schema packages accept raw SQL directly.
+
 ```js
 import { DDLKit } from "sql-ddl-kit";
 
 const kit = new DDLKit({ dialect: "postgresql", version: "18" });
-const schema = kit.buildSchema("CREATE TABLE users(id INT PRIMARY KEY);");
-console.log(kit.validate(schema).valid);
+const statements = kit.parse("CREATE TABLE users(id INT PRIMARY KEY);");
+console.log(statements[0].kind);
 ```
 
 ```text
-true
+CreateTable
 ```
 
 Use `{ dialect: "mysql", version: "8.4" }` for MySQL 8.4 LTS. Pinning the version selects its function catalog and rejects unsupported types such as `VECTOR`.
+
+## Reuse the schema
+
+Pass SQL directly to `kit.parse(sql)` or `kit.validate(sql)`. For a single task, `JSONSchemaGenerator.generate(sql)` and `SchemaDiff.compare(current, desired)` are instance methods in the companion packages. To share work across plugins, call `kit.buildSchema(sql)` once and reuse that model on the same kit instance. The [offline review example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) validates the desired model, generates an insert schema and compares it with the current table definition. Check both `valid` and `complete` when interpreting validation results.
+
+## Change a formula
+
+PostgreSQL `ALTER TABLE products ALTER COLUMN total SET EXPRESSION AS (price + coalesce(tax, 0))` produces a `SetExpression` action. Replay the statement with the original definition to refresh the dependency graph. In TypeScript, also handle `Subquery` when switching on expression kinds. See [the upgrade guide](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-0.3.md).
 
 ## Parse a table
 
@@ -152,7 +162,7 @@ Syntax failures throw `SqlSyntaxError` with a position. Schema replay can also t
 <details>
 <summary>TypeScript, plugins and public API</summary>
 
-Core 0.2.x re-exports `DatabaseConfig`, `Schema` and the plugin interfaces from [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). This dependency contains declarations only. You can import both the runtime class and types from core.
+Core 0.3.x re-exports `DatabaseConfig`, `Schema` and the plugin interfaces from [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). This dependency contains declarations only. You can import both the runtime class and types from core.
 
 ```ts
 import { DDLKit, type DatabaseConfig, type Schema } from "sql-ddl-kit";

@@ -46,7 +46,7 @@ jobs:
           test "$result" = success
       - run: npm ci --ignore-scripts
       - run: npm run release:check
-      - run: node scripts/check-docs.mjs
+      - run: npm run test:docs
       - run: bash scripts/install-gitleaks.sh
       - run: npm run security:check
       - name: Validate packed release and npm dependencies

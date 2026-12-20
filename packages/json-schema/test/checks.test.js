@@ -139,3 +139,16 @@ test("Unsupported CHECKs warn without guessing, including NULL, coercions and SQ
   assert.equal(partial.properties.n.minimum, 2);
   assert.equal(partial.warnings.length, 1);
 });
+test("PostgreSQL BETWEEN SYMMETRIC preserves either order of literal bounds", () => {
+  for (const sql of [
+    "n BETWEEN SYMMETRIC 7 AND -2",
+    "n BETWEEN SYMMETRIC -2 AND 7",
+  ]) {
+    assert.deepEqual(mapped(sql).n, {
+      type: "integer",
+      minimum: -2,
+      maximum: 7,
+    });
+  }
+  assert.equal(translate("n BETWEEN SYMMETRIC 5 AND other").warnings.length, 1);
+});

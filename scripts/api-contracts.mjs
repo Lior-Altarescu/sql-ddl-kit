@@ -102,9 +102,9 @@ try {
     run("runtime.mjs", folder);
     run("app.js");
     if (folder === "core")
-      checkVersions(cwd, "sql-ddl-kit-types", ["0.0.9", "0.2.0"]);
+      checkVersions(cwd, "sql-ddl-kit-types", ["0.1.0", "0.3.0"]);
     if (folder === "diff" || folder === "json-schema")
-      checkVersions(cwd, "sql-ddl-kit", ["0.1.2", "0.3.0"]);
+      checkVersions(cwd, "sql-ddl-kit", ["0.2.0", "0.4.0"]);
     console.log(process.version, folder, "offline API contracts passed");
   }
 } finally {

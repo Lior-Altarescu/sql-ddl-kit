@@ -1,13 +1,12 @@
-import { inputModel } from "./prepared.js";
 import { parse, type Target } from "sql-ddl-kit";
 import {
   planMigration,
+  planWithPreview,
   previewDDL,
   type DiffOptions,
   type SchemaInput,
   type Rename,
 } from "./analysis.js";
-import { readSnapshot } from "./introspect.js";
 
 export interface DeploymentOptions extends DiffOptions {
   /** Recreate explicitly selected trailing columns after verifying every value is null. */
@@ -50,22 +49,59 @@ export function planDeployment(
 ) {
   if (options.transaction && target.dialect !== "postgresql")
     throw new Error("Transaction wrapping requires standard PostgreSQL DDL");
-  const plan = planMigration(before, after, target, options);
+  const { plan, source, sql, renames, blocked } = planWithPreview(
+    before,
+    after,
+    target,
+    options,
+  );
+  if (blocked)
+    return {
+      ...plan,
+      forwardSQL: "",
+      rollbackSQL: null,
+      rollbackReason: blocked,
+    };
+  // The public result exposes risks, not the internal suggestion list.
+  // Never infer a move or repeat a potentially quadratic set of candidates.
+  if (plan.suggestions.length) {
+    const hints = new Map<string, string>();
+    for (const candidate of plan.suggestions) {
+      const key =
+        candidate.object === "column"
+          ? [candidate.table, candidate.from]
+          : [candidate.from];
+      hints.set(
+        JSON.stringify(key),
+        candidate.ambiguous
+          ? "Multiple possible rename mappings exist. Supply explicit renames to preserve the intended values."
+          : "Possible rename to " +
+              JSON.stringify(candidate.to) +
+              ". Supply an explicit rename to preserve existing data.",
+      );
+    }
+    for (const c of plan.changes) {
+      if (c.kind !== "drop" || (c.object !== "column" && c.object !== "table"))
+        continue;
+      const hint = hints.get(
+        JSON.stringify(
+          c.object === "column" ? [c.table, c.name![0]] : [c.table],
+        ),
+      );
+      if (hint) c.risk.reasons.push(hint);
+    }
+  }
   const indexes = plan.changes.every(
     (c) => c.object === "index" && c.kind === "add",
   );
-  let forwardSQL = previewDDL(before, after, target, options);
+  let forwardSQL = sql;
   const statements = indexes ? parse(forwardSQL, target) : [];
   // InnoDB may discard an automatically created supporting index when a
   // covering index is added. SHOW CREATE cannot prove its provenance.
   const coversForeignKey =
     target.dialect === "mysql" &&
     indexes &&
-    inputModel(
-      typeof before === "string" ? before : readSnapshot(before, target),
-      target,
-      options,
-    ).relationships.some((fk) =>
+    source.relationships.some((fk) =>
       statements.some(
         (s) =>
           s.kind === "CreateIndex" &&
@@ -81,11 +117,13 @@ export function planDeployment(
     ((indexes &&
       statements.every((s) => s.kind === "CreateIndex" && !s.ifNotExists)) ||
       plan.changes.every((c) => c.kind === "rename"));
-  let rollbackSQL = reversible
-    ? previewDDL(after, before, target, {
-        renames: inverseRenames(options.renames ?? []),
-      })
-    : null;
+  let rollbackSQL = plan.identical
+    ? ""
+    : reversible
+      ? previewDDL(after, before, target, {
+          renames: inverseRenames(renames),
+        })
+      : null;
   if (options.transaction && !outerTransaction && forwardSQL) {
     forwardSQL = "BEGIN;\n" + forwardSQL + "\nCOMMIT;";
     if (rollbackSQL) rollbackSQL = "BEGIN;\n" + rollbackSQL + "\nCOMMIT;";

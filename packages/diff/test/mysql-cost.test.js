@@ -63,7 +63,7 @@ test("MySQL VARCHAR length prefix depends on maximum bytes, not just characters"
 test("MySQL type changes distinguish metadata, storage width, clipping and rounding", () => {
   const strict = { sqlMode: "STRICT_TRANS_TABLES" };
   assert.equal(shift("int", "int default 10").level, "low");
-  assert.equal(shift("int", "int not null").level, "high");
+  assert.equal(shift("int", "int not null", strict).level, "high");
   assert.equal(shift("int", "bigint").level, "high");
   assert.equal(shift("bigint", "int", strict).level, "high");
   assert.equal(shift("int", "int unsigned").level, "critical");
