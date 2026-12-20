@@ -100,6 +100,8 @@ function execute(block, next) {
     process.execPath,
     [
       permission,
+      // Resolve imports through the allowed workspace paths under Node permissions.
+      "--preserve-symlinks",
       ...[
         "node_modules/sql-ddl-kit",
         "node_modules/sql-ddl-kit-diff",
