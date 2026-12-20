@@ -15,6 +15,154 @@ export type Setting = {
   value: string;
   collation?: string;
 };
+type QueryTable =
+  | {
+      group: QueryTable;
+      joins: SelectArm["joins"];
+      alias?: string;
+      columns: string[];
+    }
+  | {
+      functions: {
+        call: Extract<Expression, { kind: "Call" }>;
+        definitions: { name: string; type: DataType }[];
+      }[];
+      rowsFrom: boolean;
+      ordinality: boolean;
+      lateral: boolean;
+      alias?: string;
+      columns: string[];
+    }
+  | {
+      name: string[];
+      alias?: string;
+      only?: boolean;
+      partitions?: string[];
+      hints?: {
+        action: "USE" | "IGNORE" | "FORCE";
+        scope?: "JOIN" | "GROUP BY" | "ORDER BY";
+        indexes: string[];
+      }[];
+      sample?: {
+        method: string[];
+        args: Expression[];
+        repeatable?: Expression;
+      };
+    }
+  | {
+      query: Subquery;
+      lateral: boolean;
+      alias?: string;
+      columns: string[];
+    };
+export type SelectArm = {
+  values?: Expression[][];
+  grouped?: Subquery;
+  withRollup?: boolean;
+  groupDistinct?: boolean;
+  dual?: boolean;
+  modifiers?: (
+    "STRAIGHT_JOIN" | "SQL_SMALL_RESULT" | "SQL_BIG_RESULT" | "SQL_NO_CACHE"
+  )[];
+  distinct: boolean;
+  distinctOn?: Expression[];
+  items: { expression: Expression; alias?: string; wildcard?: string[] }[];
+  from?: QueryTable;
+  joins: {
+    kind: "LEFT" | "RIGHT" | "FULL" | "INNER" | "CROSS" | ",";
+    table: QueryTable;
+    natural?: boolean;
+    straight?: boolean;
+    using?: string[];
+    on?: Expression;
+  }[];
+  where?: Expression;
+  groupBy: Expression[];
+  having?: Expression;
+  windows?: {
+    name: string;
+    spec: Exclude<AggregateClauses["over"], string | undefined>;
+  }[];
+};
+export type Subquery = Span & {
+  kind: "Subquery";
+  mode: "scalar" | "exists" | "array";
+  recursive: boolean;
+  ctes: {
+    name: string;
+    columns: string[];
+    materialized?: boolean;
+    search?: {
+      order: "BREADTH" | "DEPTH";
+      columns: string[];
+      sequence: string;
+    };
+    cycle?: {
+      columns: string[];
+      mark: string;
+      values?: { to: Expression; default: Expression };
+      path: string;
+    };
+    query: Subquery;
+  }[];
+  select: SelectArm;
+  setOperations: {
+    operator: "UNION" | "EXCEPT" | "INTERSECT";
+    all: boolean;
+    select: SelectArm;
+  }[];
+  orderBy: WindowSort[];
+  limitAll?: boolean;
+  fetch?: "ONLY" | "WITH TIES";
+  locks?: {
+    strength:
+      | "UPDATE"
+      | "SHARE"
+      | "NO KEY UPDATE"
+      | "KEY SHARE"
+      | "READ ONLY"
+      | "LOCK IN SHARE MODE";
+    tables?: string[][];
+    wait?: "NOWAIT" | "SKIP LOCKED";
+  }[];
+  limit?: Expression;
+  offset?: Expression;
+};
+export type JSONBehavior =
+  | "NULL"
+  | "ERROR"
+  | "TRUE"
+  | "FALSE"
+  | "UNKNOWN"
+  | "EMPTY ARRAY"
+  | "EMPTY OBJECT"
+  | { defaultArgument: number };
+type JSONTableColumn =
+  | { nested: JSONTableColumn[]; path: string; pathName?: string }
+  | { name: string; ordinality: true }
+  | {
+      name: string;
+      type: DataType;
+      exists: boolean;
+      path?: string;
+      options: SQLJSONOptions;
+    };
+export type SQLJSONOptions = {
+  tableColumns?: JSONTableColumn[];
+  pathName?: string;
+  construction?: "object" | "array" | "scalar" | "serialize" | "parse";
+  formats?: Record<number, "JSON" | "UTF8" | "UTF16" | "UTF32">;
+  onNull?: "ABSENT" | "NULL";
+  unique?: boolean;
+  format?: "JSON" | "UTF8" | "UTF16" | "UTF32";
+  passing?: { name: string; format?: SQLJSONOptions["format"] }[];
+  returning?: DataType;
+  outputFormat?: SQLJSONOptions["format"];
+  wrapper?: "WITH" | "WITH CONDITIONAL" | "WITHOUT";
+  quotes?: "KEEP" | "OMIT";
+  onEmpty?: JSONBehavior;
+  onError?: JSONBehavior;
+};
 export type Expression = Span & {
   jsonPaths?: JsonPath[];
   dynamicPaths?: DynamicJsonPath[];
@@ -26,8 +174,15 @@ export type Expression = Span & {
         otherwise?: Expression;
       }
     | { kind: "Collate"; operand: Expression; collation: string[] }
+    | Subquery
     | { kind: "Parameter"; text: string }
-    | { kind: "Subscript"; operand: Expression; index: Expression }
+    | {
+        kind: "Subscript";
+        operand: Expression;
+        /** Slices carry a List containing only the supplied bounds, in order. */
+        index: Expression;
+        slice?: "both" | "lower" | "upper" | "open";
+      }
     | { kind: "Literal"; text: string }
     | { kind: "Reference"; name: string[]; quoted?: boolean }
     | {
@@ -35,13 +190,24 @@ export type Expression = Span & {
         name: string[];
         args: Expression[];
         extractField?: string;
+        aggregate?: AggregateClauses;
         usingCharset?: string;
+        sqlJson?: SQLJSONOptions;
+        trimDirection?: "BOTH" | "LEADING" | "TRAILING";
+        syntax?: "position" | "overlay" | "groupingSets";
       }
     | { kind: "Unary"; operator: string; operand: Expression }
-    | { kind: "Binary"; operator: string; left: Expression; right: Expression }
+    | {
+        kind: "Binary";
+        operator: string;
+        left: Expression;
+        right: Expression;
+        escape?: Expression;
+        quantifier?: "ALL" | "ANY" | "SOME";
+      }
     | { kind: "Group"; items: Expression[] }
     | { kind: "List"; items: Expression[] }
-    | { kind: "Array"; items: Expression[] }
+    | { kind: "Array"; items: Expression[]; nested?: boolean }
     | { kind: "Cast"; operand: Expression; dataType: DataType; array?: boolean }
   );
 export type PathExpression =
@@ -244,6 +410,12 @@ export type AlterAction = Span &
         generation?: "always" | "by default";
         options: Record<string, string>;
       }
+    | {
+        kind: "SetExpression";
+        name: string;
+        expression: string;
+        tree: Expression;
+      }
     | { kind: "SetDefault"; name: string; tree: Expression }
     | { kind: "DropDefault" | "SetNotNull" | "DropNotNull"; name: string }
     | {
@@ -397,3 +569,34 @@ export type DropObject = Node<"DropView" | "DropSequence" | "DropDomain"> & {
   ifExists: boolean;
 };
 export {};
+export type WindowSort = {
+  expression: Expression;
+  direction?: "ASC" | "DESC";
+  nulls?: "FIRST" | "LAST";
+};
+export type WindowBound =
+  | { direction: "CURRENT ROW" }
+  | { direction: "PRECEDING" | "FOLLOWING"; offset: Expression | "UNBOUNDED" };
+export type WindowFrame = {
+  unit: "ROWS" | "RANGE" | "GROUPS";
+  start: WindowBound;
+  end?: WindowBound;
+  exclude?: "CURRENT ROW" | "GROUP" | "TIES" | "NO OTHERS";
+};
+export type AggregateClauses = {
+  quantifier?: "DISTINCT" | "ALL";
+  orderBy?: WindowSort[];
+  separator?: string;
+  withinGroup?: WindowSort[];
+  filter?: Expression;
+  fromFirst?: true;
+  nulls?: "IGNORE" | "RESPECT";
+  over?:
+    | string
+    | {
+        base?: string;
+        partitionBy?: Expression[];
+        orderBy?: WindowSort[];
+        frame?: WindowFrame;
+      };
+};

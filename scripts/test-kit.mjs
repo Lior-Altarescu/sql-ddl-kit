@@ -1,3 +1,5 @@
+import assert from "node:assert/strict";
+import { expressionTargets } from "../packages/core/test/expression-targets.js";
 import {
   mkdtempSync,
   readFileSync,
@@ -61,6 +63,45 @@ try {
     "upgrade.ts",
   ]);
   run(process.execPath, ["app.js"]);
+  // Run the actual CLI example outside the workspace against only the packed files.
+  copyFileSync("examples/review.mjs", join(dir, "review.mjs"));
+  writeFileSync(
+    join(dir, "ambiguous.sql"),
+    "CREATE TABLE contacts(id INT PRIMARY KEY, other VARCHAR(255) NOT NULL);",
+  );
+  for (const file of ["current.sql", "desired.sql"])
+    copyFileSync("examples/contacts/" + file, join(dir, file));
+  for (const { dialect, version } of expressionTargets) {
+    const review = (desired = "desired.sql") =>
+      JSON.parse(
+        execFileSync(
+          process.execPath,
+          ["review.mjs", dialect, version, "current.sql", desired],
+          { cwd: dir, encoding: "utf8" },
+        ),
+      );
+    const unmapped = review("ambiguous.sql");
+    assert.equal(unmapped.result.risk.level, "critical");
+    assert.equal(unmapped.result.rollbackSQL, null);
+    assert.match(unmapped.result.sql, /DROP COLUMN/);
+    assert.match(unmapped.result.sql, /ADD COLUMN/);
+    assert.equal(unmapped.result.identical, false);
+    const mapped = review();
+    assert.equal(mapped.validation.complete, true);
+    assert.match(mapped.result.sql, /DROP COLUMN .email./);
+    assert.match(mapped.result.sql, /ADD COLUMN .email_address./);
+    assert.equal(mapped.result.risk.level, "critical");
+    assert.equal(mapped.result.rollbackSQL, null);
+    assert.deepEqual(mapped.insertSchemas.contacts.required, [
+      "id",
+      "email_address",
+    ]);
+  }
+  console.log(
+    "Packed replacement review passed for",
+    expressionTargets.length,
+    "version configurations.",
+  );
   execFileSync(process.execPath, ["upgrade.js"], { cwd: dir });
   console.log(
     "All four offline tarballs passed TypeScript and runtime integration checks.",

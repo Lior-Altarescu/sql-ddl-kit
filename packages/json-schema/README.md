@@ -8,14 +8,16 @@ Generate JSON Schema Draft 2020-12 or Draft 7 from MySQL or PostgreSQL DDL. Choo
 npm install sql-ddl-kit-json-schema
 ```
 
+Create one generator per database configuration. The generator uses the column names in the supplied SQL as property names. A changed property name does not migrate existing JSON documents. Pass raw SQL to `generate(sql)` for read schemas or choose a different mode per call.
+
 ## MySQL insert schema
 
 The database fills the primary key and computes a hash from a JSON path. An insert request only needs the metadata. A JSON path in a generated expression does not make that key mandatory in the payload. Add a request constraint if every document must include a path.
 
 ```js
-import { generateJsonSchema } from "sql-ddl-kit-json-schema";
+import { JSONSchemaGenerator } from "sql-ddl-kit-json-schema";
 
-const result = generateJsonSchema(`
+const sql = `
   CREATE TABLE documents (
     id INT AUTO_INCREMENT PRIMARY KEY,
     metadata JSON NOT NULL,
@@ -24,7 +26,10 @@ const result = generateJsonSchema(`
     ) VIRTUAL,
     INDEX idx_path_sha (path_sha)
   );
-`, { dialect: "mysql", version: "8.4", mode: "insert" });
+`;
+
+const generator = new JSONSchemaGenerator({ dialect: "mysql", version: "8.4" });
+const result = generator.generate(sql, { mode: "insert" });
 
 console.log(JSON.stringify(result.schemas.documents));
 ```
@@ -41,6 +46,8 @@ console.log(JSON.stringify(result.schemas.documents));
 ```
 
 The boolean schema `true` accepts every JSON value, including JSON null. The key must exist. Map JSON null to the JSON literal in the database driver if the SQL column forbids SQL NULL. Accessing `$.path` does not require the stored document to contain that property.
+
+If you already use `sql-ddl-kit`, register the `jsonSchema` plugin on your kit and reuse prepared models with `kit.jsonSchema(model, { mode: "insert" })`. See the [review example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) for a shared workflow. The `generateJsonSchema(sql, options)` function also remains available.
 
 <details>
 <summary>Validate an insert with Ajv</summary>
@@ -114,7 +121,7 @@ console.log(JSON.stringify(result.schemas.posts));
 
 ## Reuse a configured parser
 
-Version 0.2.x uses core 0.2.x. Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
+Version 0.3.x uses core 0.3.x. Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
 
 | Mode | Use it for |
 | --- | --- |
@@ -137,6 +144,33 @@ console.log(JSON.stringify(Object.keys(kit.jsonSchema(model).schemas)));
 With the diff plugin also registered, the same model can contain routines, grants and policies. The generator produces documents for table rows. It includes inherited columns in supported PostgreSQL child tables. Authorization rules and stored procedures are outside JSON Schema validation.
 
 </details>
+
+## Inspect generated columns
+
+Set `includeGeneratedExpressions: true` to include the original expression and its direct inputs on read schemas. The default omits SQL. Insert and update schemas still exclude generated columns.
+
+```js
+import { generateJsonSchema } from "sql-ddl-kit-json-schema";
+
+const { schemas } = generateJsonSchema(
+  `CREATE TABLE orders (
+    subtotal INT, tax INT,
+    total INT GENERATED ALWAYS AS (subtotal + tax) STORED
+  )`,
+  { dialect: "postgresql", version: "18", includeGeneratedExpressions: true }
+);
+console.log(JSON.stringify(schemas.orders.properties.total["x-sql-generated"]));
+```
+
+```json
+{
+  "sourceSql": "subtotal + tax",
+  "storage": "stored",
+  "dependencies": ["subtotal", "tax"]
+}
+```
+
+`sourceSql` preserves the original DDL expression, including literals. Review it before sharing schemas. A migration can rename a column, so `dependencies` uses the current column names. Omitted storage appears as `null`. Strict Ajv users can register the annotation with `ajv.addKeyword("x-sql-generated")` before compiling. JSON Schema does not evaluate SQL.
 
 ## Choose the operation
 
@@ -186,4 +220,4 @@ Use Ajv 8 with the matching draft and ajv-formats for date, time and UUID valida
 
 The result includes `schemas` keyed by qualified table name, `diagnostics`, `keys`, `indexes`, `implicitIndexes` and `relationships`. Inspect diagnostics before exposing a schema as an API contract. Default values are annotations. Computed defaults remain in the database. SQL syntax errors are thrown by the core library.
 
-The translator covers selected single-field CHECKs including bounds, BETWEEN, membership and character length. Cross-field comparisons, uniqueness, foreign keys, collation semantics and server-specific coercion still need database enforcement. Inferred JSON hints cover simple property chains. Provide trusted overrides for required nested fields and custom serialization. As with any generated schema, inspect untrusted input and constrain SQL size and token counts before compiling it.
+The translator covers selected single-field CHECKs including bounds, BETWEEN, PostgreSQL BETWEEN SYMMETRIC, membership and character length. Cross-field comparisons, uniqueness, foreign keys, collation semantics and server-specific coercion still need database enforcement. Inferred JSON hints cover simple property chains. Provide trusted overrides for required nested fields and custom serialization. As with any generated schema, inspect untrusted input and constrain SQL size and token counts before compiling it.

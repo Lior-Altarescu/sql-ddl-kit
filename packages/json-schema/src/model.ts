@@ -17,6 +17,8 @@ export interface JsonSchemaOptions {
   jsonColumns?: "permissive" | "inferred" | "explicit";
   relationships?: "flat" | "nested";
   includeIdentity?: boolean;
+  /** Include original generation SQL and current column dependencies on read schemas. */
+  includeGeneratedExpressions?: boolean;
 }
 export interface Diagnostic {
   severity: "warning";

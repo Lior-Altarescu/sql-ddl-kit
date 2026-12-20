@@ -4,6 +4,20 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 
+## Core 0.3.0 · JSON Schema 0.3.0 · Diff 0.2.0 · Types 0.2.0
+
+- **Diff 0.2.0** adds `new SchemaDiff(config).compare(currentSQL, desiredSQL)`. It matches columns by name on both databases. Different names produce a destructive drop and addition. Simple replacements share one ALTER statement. PostgreSQL physical moves require manual review. Existing plugin and function calls keep their explicit rename behavior.
+- **JSON Schema 0.3.0** adds `new JSONSchemaGenerator(config).generate(sql)` for direct SQL input with the same configuration as the parser and comparator.
+
+- **Diff 0.2.0** shares analysis between risk assessment and SQL generation while retaining independent replay. Destructive changes now include possible rename explanations. On MySQL, changing a nullable integer to `NOT NULL` can replace stored nulls with zero outside strict mode. The risk level accounts for this behavior.
+
+- **Types 0.2.0 and core 0.3.0** expand the AST with `Subquery` and PostgreSQL `SetExpression`. Exhaustive TypeScript switches need new branches. Scoped inference accepts table metadata. MySQL dependency lookup now matches column names case-insensitively.
+- **Diff 0.2.0** ignores redundant expression grouping in more contexts, preserves meaningful precedence and emits PostgreSQL expression changes. MySQL and PostgreSQL report different physical work for virtual columns. MySQL changes preserve inline checks and use ALTER COLUMN for compatible default-only edits.
+- **Core and diff** detect PostgreSQL virtual column index dependencies. Diff adds explicit PostgreSQL text conversions, orders MySQL composite foreign key replacements, and refines InnoDB partition, comment and row format risk estimates.
+- **JSON Schema 0.3.0** adds optional generated-column metadata and handles PostgreSQL symmetric range checks.
+
+See the [upgrade guide](docs/migration-0.3.md) for a runnable example.
+
 ## MySQL 8.4 LTS
 
 - Use `version: "8.4"` with the parser, JSON Schema generator, diff plugin and TypeScript contracts. The parser checks 8.4 types and function availability and models ignored inline references. Risk assessments account for the InnoDB row-version limit.

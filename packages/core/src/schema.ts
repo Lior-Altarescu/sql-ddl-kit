@@ -144,6 +144,24 @@ export function buildSchema(sql: string, target: Target): Schema {
       throw new Error("Duplicate column " + to);
     const from = col.name,
       replace = (n: string) => (n === from ? to : n);
+    // MySQL error 3959. Unlike PostgreSQL it cannot retarget a CHECK
+    // during CHANGE COLUMN or RENAME COLUMN.
+    if (
+      !pg &&
+      constraints(t).some(
+        (c) =>
+          c.kind === "Check" &&
+          Array.from(references(c.tree)).some(
+            (ref) => ref.at(-1)!.toLowerCase() === from.toLowerCase(),
+          ),
+      )
+    ) {
+      throw new Error(
+        "MySQL cannot rename column " +
+          from +
+          " referenced by a CHECK constraint",
+      );
+    }
     col.name = to;
     for (const expr of [
       ...(t.partitionBy?.keys ?? []),
@@ -858,6 +876,19 @@ export function buildSchema(sql: string, target: Target): Schema {
               );
               break;
             }
+            case "SetExpression": {
+              const generated = col.constraints.find(
+                (c) => c.kind === "Generated",
+              );
+              if (!generated) throw new Error("Missing Generated on " + name);
+              Object.assign(generated, {
+                tree: a.tree,
+                expression: a.expression,
+                start: a.start,
+                end: a.end,
+              });
+              break;
+            }
             case "DropExpression":
             case "DropIdentity": {
               const kind =
@@ -870,9 +901,10 @@ export function buildSchema(sql: string, target: Target): Schema {
             case "ChangeColumn":
             case "ModifyColumn":
               if (a.column.name !== name) renameColumn(t, col, a.column.name);
-              // MySQL preserves indexes when a column definition is replaced.
+              // MySQL retains keys and CHECK constraints on MODIFY and CHANGE.
               for (const c of col.constraints)
-                if (
+                if (c.kind === "Check") a.column.constraints.push(c);
+                else if (
                   (c.kind === "PrimaryKey" || c.kind === "Unique") &&
                   !a.column.constraints.some((k) => k.kind === c.kind)
                 )
@@ -996,6 +1028,7 @@ export function buildSchema(sql: string, target: Target): Schema {
       [...indexes, ...inline],
       implicitIndexes,
       views.values(),
+      !pg,
     ),
     namespaces: [...namespaces],
     sessionChanges,

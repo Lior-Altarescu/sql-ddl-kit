@@ -110,10 +110,20 @@ function translate(
     if (constraint) return { name, constraint };
     return;
   }
-  if (op === "BETWEEN" && numeric && right.kind === "List") {
+  if (
+    (op === "BETWEEN" || op === "BETWEEN SYMMETRIC") &&
+    numeric &&
+    right.kind === "List"
+  ) {
     const [minimum, maximum] = right.items.map(literal);
     if (typeof minimum === "number" && typeof maximum === "number")
-      return { name, constraint: { minimum, maximum } };
+      return {
+        name,
+        constraint:
+          op === "BETWEEN SYMMETRIC" && minimum > maximum
+            ? { minimum: maximum, maximum: minimum }
+            : { minimum, maximum },
+      };
     return;
   }
   const bound = bounds.get(op);

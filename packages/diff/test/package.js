@@ -142,7 +142,12 @@ try {
   const suite = join(tmp, "node_modules", pkg.name, "test");
   mkdirSync(suite);
   const cases = readdirSync("test").filter((f) => f.endsWith(".test.js"));
-  for (const f of [...cases, "sandbox.js"])
+  for (const f of [
+    ...cases,
+    "sandbox.js",
+    "expression-fixtures.js",
+    "seeded-pairs.js",
+  ])
     copyFileSync(join("test", f), join(suite, f));
   run(process.execPath, [
     "--test",

@@ -102,6 +102,12 @@ function execute(block, next) {
       permission,
       ...[
         "node_modules/sql-ddl-kit",
+        "node_modules/sql-ddl-kit-diff",
+        "node_modules/sql-ddl-kit-json-schema",
+        "packages/diff/package.json",
+        "packages/diff/dist",
+        "packages/json-schema/package.json",
+        "packages/json-schema/dist",
         "packages/core/dist",
         "packages/core/package.json",
         "packages/core/examples",

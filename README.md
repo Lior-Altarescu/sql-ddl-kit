@@ -21,8 +21,7 @@ npm install sql-ddl-kit
 import { DDLKit } from "sql-ddl-kit";
 
 const kit = new DDLKit({ dialect: "mysql", version: "8.4" });
-const schema = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
-console.log(kit.validate(schema).valid);
+console.log(kit.validate("CREATE TABLE docs(id INT PRIMARY KEY);").valid);
 ```
 
 ```text
@@ -50,23 +49,59 @@ npm install sql-ddl-kit sql-ddl-kit-json-schema sql-ddl-kit-diff
 
 ```ts
 import { DDLKit } from "sql-ddl-kit";
-import { jsonSchema } from "sql-ddl-kit-json-schema";
-import { diff } from "sql-ddl-kit-diff";
+import { JSONSchemaGenerator } from "sql-ddl-kit-json-schema";
+import { SchemaDiff } from "sql-ddl-kit-diff";
 
-const kit = new DDLKit({ dialect: "postgresql", version: "18" })
-  .use(jsonSchema)
-  .use(diff);
+const config = { dialect: "postgresql", version: "18" } as const;
+const current = "CREATE TABLE docs(id INT PRIMARY KEY);";
+const desired = "CREATE TABLE docs(id INT PRIMARY KEY, title TEXT);";
 
-const source = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
-const desired = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY, title TEXT);");
+const kit = new DDLKit(config);
+const statements = kit.parse(desired);
 
-const validation = kit.validate(desired);
-const insert = kit.jsonSchema(desired, { mode: "insert" });
-const result = kit.diff(source, desired);
+const generator = new JSONSchemaGenerator(config);
+const insert = generator.generate(desired, { mode: "insert" });
+
+const diff = new SchemaDiff(config);
+const result = diff.compare(current, desired);
 // result.sql is ALTER TABLE "docs" ADD COLUMN "title" TEXT;
 ```
 
-The diff plugin returns SQL for review. It never runs the statements. Check `result.risk.level` and the `table_locks` value for each change before deploying.
+Each package accepts SQL directly. For a comparison alone, install only `sql-ddl-kit-diff`. Review `result.risk.level` and each change’s `table_locks` before using the SQL.
+
+## Is this a rename?
+
+**A changed column name means a drop and an addition.** On MySQL and PostgreSQL, `compare()` matches columns by name. Replacing `email` with `email_address` would discard the addresses even when both columns have the same type and position. The preview marks that change **critical** and returns `rollbackSQL: null`.
+
+```mermaid
+flowchart LR
+  A["Two CREATE TABLE statements"] --> B{"Same column name?"}
+  B -->|No| C["DROP + ADD · critical"]
+  B -->|Yes| D["Compare type, attributes and position"]
+  C --> E["Review risk"]
+  D --> E
+  style A fill:#dbeafe,color:#172554,stroke:#2563eb
+  style B fill:#fef3c7,color:#451a03,stroke:#d97706
+  style C fill:#ffe4e6,color:#881337,stroke:#e11d48
+  style D fill:#dcfce7,color:#14532d,stroke:#16a34a
+  style E fill:#ede9fe,color:#4c1d95,stroke:#7c3aed
+```
+
+If you intend to preserve the values, use the [explicit rename API](packages/diff/README.md#review-a-possible-rename). A simple replacement can share one ALTER statement. Changes involving indexes or constraints can require multiple statements.
+
+Try [the offline review program](examples/review.mjs) from a built checkout. Both commands print SQL, risk, rollback guidance, validation findings and insert schemas.
+
+```sh
+npm run build:kit
+node examples/review.mjs mysql 8.4 examples/contacts/current.sql examples/contacts/desired.sql
+node examples/review.mjs postgresql 19 examples/contacts/current.sql examples/contacts/desired.sql
+```
+
+The example replaces a required column without a default. PostgreSQL rejects this operation on a populated table. Check `result.identical` first. Empty SQL with `identical: false` means the plan needs review. Check `validation.complete` before relying on validation results.
+
+## What happens when a formula changes?
+
+Changing `price + tax` to `price + coalesce(tax, 0)` changes what customers see when tax is missing. [Walk through the generated DDL, table rewrite risk and JSON Schema output](docs/migration-0.3.md) for a single pricing change.
 
 ## Trace a JSON key to its index
 

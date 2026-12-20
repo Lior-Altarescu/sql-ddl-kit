@@ -34,6 +34,31 @@ const host = ts.createCompilerHost(options);
 const read = host.readFile.bind(host);
 host.readFile = (file) => {
   const text = read(file);
+  // 0.3 also widens AlterAction. Declare the expected new branch independently
+  // so a drift in its shape fails the bidirectional compatibility checks.
+  if ([legacy, baseline].some((dir) => file === join(dir, "ast.d.ts"))) {
+    const marker = "export type AlterAction = Span & (";
+    assert(text.includes(marker));
+    return text.replace(
+      marker,
+      marker +
+        '{ kind: "SetExpression"; name: string; expression: string; tree: Expression } | ',
+    );
+  }
+  // Subquery is an intentional new output variant. Existing AST consumers
+  // with exhaustive switches need a new branch. Compare the historical
+  // variants unchanged, adding only that named variant to the two mirrors.
+  if (
+    [legacy, baseline].some(
+      (dir) => file === join(dir, "parser/expression.d.ts"),
+    )
+  ) {
+    assert(text.includes("export type Expression = Span & {"));
+    return text.replace(
+      "export type Expression = Span & {",
+      'export type Expression = import("sql-ddl-kit-types").Subquery | Span & {',
+    );
+  }
   // Older releases derive their Target unions from this internal version tuple. Reflect
   // only the new accepted input in memory, leaving the frozen fixture intact
   // and retaining both assignability checks on all pre-existing versions.
@@ -280,7 +305,7 @@ if (snapshot) {
     /changed runtime behavior/,
   );
   console.log(
-    "Compatible with",
+    "Added Subquery and SetExpression. Remaining contracts checked against",
     contract.version,
     "across",
     old.size,

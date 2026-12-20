@@ -813,7 +813,8 @@ export function pgObjectDiff(
     transaction && sql ? "BEGIN;\n" + sql + "\nCOMMIT;" : sql;
   return {
     identical: base.identical && changes.length === 0,
-    sql: wrap(statements.join("\n")),
+    // Withhold the entire plan if any base-table change requires review.
+    sql: !base.identical && !base.forwardSQL ? "" : wrap(statements.join("\n")),
     risk: {
       level,
       changes: [

@@ -166,3 +166,11 @@ test("defaults, checks, partial indexes and final schema replay", () => {
     ["VIRTUAL_COLUMN_INDEX"],
   );
 });
+
+test("PostgreSQL rejects virtual references in functional and partial indexes", () => {
+  for (const suffix of ["((lower(y)))", "(n) WHERE y IS NOT NULL"]) {
+    const sql = ddl("lower(s)", "virtual") + " CREATE INDEX i ON t" + suffix;
+    assert.deepEqual(codes(sql, pg), ["VIRTUAL_COLUMN_INDEX"]);
+    assert.deepEqual(codes(sql.replace("virtual", "stored"), pg), []);
+  }
+});

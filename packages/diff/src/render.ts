@@ -1,6 +1,9 @@
+import { stationaryColumns } from "./mysql-position.js";
 import { identityActions } from "./pg-identity.js";
 import {
   generate,
+  parse,
+  type AlterTable,
   getCollations,
   type MysqlTarget,
   type AlterAction,
@@ -15,7 +18,7 @@ import {
 import type { Change } from "./index.js";
 import { splitDeferredKeys } from "./planning.js";
 
-import { enumCast, epochCast, textToInteger } from "./casts.js";
+import { enumCast, epochCast, textInputCast } from "./casts.js";
 
 const equal = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
@@ -29,8 +32,11 @@ function definition(column: Column): Column {
   return {
     ...column,
     constraints: column.constraints.filter((c) => {
-      if (c.kind === "Check" || c.kind === "ForeignKey")
-        manual("Redefining a column with an inline check or reference");
+      // CHECK changes are rendered separately. Repeating an inline CHECK
+      // would duplicate an unnamed check or collide with a retained name.
+      if (c.kind === "Check") return false;
+      if (c.kind === "ForeignKey")
+        manual("Redefining a column with an inline reference");
       return c.kind !== "PrimaryKey" && c.kind !== "Unique";
     }),
   };
@@ -65,6 +71,25 @@ function pgColumn(
       value = attribute(b, kind);
     if (equal(old, value)) continue;
     if (value?.kind === "Identity") continue;
+    if (
+      value?.kind === "Generated" &&
+      old?.kind === "Generated" &&
+      old.storage === value.storage &&
+      !typeChanged &&
+      !old.name &&
+      !value.name
+    ) {
+      // Emit the original expression. Its comparison tree lacks parentheses.
+      const generated = column.constraints.find((c) => c.kind === "Generated")!;
+      actions.push({
+        ...span,
+        kind: "SetExpression",
+        name,
+        tree: generated.tree,
+        expression: generated.expression,
+      });
+      continue;
+    }
     if (value)
       manual("Adding or rewriting a PostgreSQL " + kind + " expression");
     if (old?.kind === "Generated" && old.storage !== "stored")
@@ -84,21 +109,7 @@ function pgColumn(
       kind: "AlterType",
       ...epochCast(a, b, name, epochUnit),
       ...enumCast(a, b, name, before, after),
-      ...(textToInteger(a, b)
-        ? {
-            using: {
-              ...span,
-              kind: "Cast" as const,
-              operand: {
-                ...span,
-                kind: "Reference" as const,
-                name: [name],
-                quoted: true,
-              },
-              dataType: column.dataType,
-            },
-          }
-        : {}),
+      ...textInputCast(a, b, column, span),
       name,
       dataType: column.dataType,
     });
@@ -263,6 +274,7 @@ export function renderChanges(
   target: Target,
   options: {
     transactional?: boolean;
+    groupReplacements?: boolean;
     epochUnit?: "seconds" | "milliseconds";
   } = {},
 ): string {
@@ -344,6 +356,44 @@ export function renderChanges(
   }
   const pendingPrimary = new Map<string, AlterAction>();
   const converted = new Set<string>();
+  // Keep a plain replacement in one statement. A separate DROP could
+  // commit before a rejected ADD, or leave MySQL without a visible column.
+  // Keep the existing dependency order for keys, expressions and partitions.
+  const replacements = new Map<string, AlterAction[]>();
+  if (options.groupReplacements) {
+    const groups = new Map<string, Change[]>();
+    for (const change of changes) {
+      const key = JSON.stringify(change.table);
+      const group = groups.get(key) ?? [];
+      group.push(change);
+      groups.set(key, group);
+    }
+    for (const [key, group] of groups) {
+      if (
+        !group.every(
+          (c) =>
+            c.object === "column" && (c.kind === "add" || c.kind === "drop"),
+        ) ||
+        !group.some((c) => c.kind === "drop") ||
+        !group.some((c) => c.kind === "add")
+      )
+        continue;
+      const desired = rightTables.get(key)!;
+      if (
+        desired.partitionOf ||
+        desired.columns.some((c) =>
+          c.constraints.some(
+            (k) =>
+              k.kind === "Generated" ||
+              k.kind === "AutoIncrement" ||
+              k.kind === "ForeignKey",
+          ),
+        )
+      )
+        continue;
+      replacements.set(key, []);
+    }
+  }
   const visibleColumns = new Map<string, Set<string>>();
   for (const change of changes) {
     const { kind, object, table, name } = change;
@@ -357,6 +407,19 @@ export function renderChanges(
     const { start, end } = (right ?? left)!;
     const span = { start, end };
     function alter(action: AlterAction | AlterAction[], finish = false) {
+      const batch = replacements.get(tableId);
+      if (batch) {
+        if (!batch.length)
+          statements.push({
+            ...span,
+            kind: "AlterTable",
+            name: table,
+            ifExists: false,
+            actions: batch,
+          });
+        batch.push(...(Array.isArray(action) ? action : [action]));
+        return;
+      }
       (finish ? final : statements).push({
         ...span,
         kind: "AlterTable",
@@ -586,7 +649,10 @@ export function renderChanges(
         if (
           old.kind === "ForeignKey" &&
           before.implicitIndexes.some(
-            (i) => equal(i.table, table) && equal(i.columns, old.columns),
+            (i) =>
+              equal(i.table, table) &&
+              equal(i.columns, old.columns) &&
+              !after.implicitIndexes.some((nextIndex) => equal(i, nextIndex)),
           )
         )
           manual(
@@ -657,22 +723,25 @@ export function renderChanges(
       }
     } else if (object === "columnOrder") {
       if (!mysql) manual("PostgreSQL column order");
-      // Run after additions and drops. Move only columns that are out of place.
-      const order = left!.columns
-        .filter((c) => right!.columns.some((r) => r.name === c.name))
-        .map((c) => c.name);
-      for (const c of right!.columns)
-        if (!order.includes(c.name)) order.push(c.name);
+      // Added columns have been appended. Equal-length subsequences
+      // preferentially retain existing columns.
+      const order = left!.columns.map((c) => c.name);
+      const desired = right!.columns.map((c) => c.name);
+      const known = new Set(order);
+      const added = desired.filter((name) => !known.has(name));
+      const keep = stationaryColumns(
+        [...order, ...added],
+        desired,
+        new Set(added),
+      );
       right!.columns.forEach((column, i) => {
-        if (order[i] === column.name) return;
-        order.splice(order.indexOf(column.name), 1);
-        order.splice(i, 0, column.name);
+        if (keep.has(column.name)) return;
         alter(
           {
             ...span,
             kind: "ModifyColumn",
             column: definition(column),
-            position: i ? { after: order[i - 1] } : { first: true },
+            position: i ? { after: desired[i - 1] } : { first: true },
           },
           true,
         );
@@ -728,7 +797,7 @@ export function renderChanges(
       }
       const key = name![0];
       const column = right!.columns.find((c) => c.name === key);
-      if (mysql) {
+      if (mysql && !replacements.has(tableId)) {
         // Each ALTER commits separately. In-memory replay can pass through
         // zero visible columns, but MySQL rejects that intermediate state.
         let visible = visibleColumns.get(tableId);
@@ -782,9 +851,42 @@ export function renderChanges(
             { ...span, kind: "AddConstraint", constraint: supporting },
           ]);
         } else alter(add);
-      } else if (mysql)
+      } else if (mysql) {
+        const withoutDefault = (c: Column) => ({
+          ...c,
+          constraints: c.constraints.filter((k) => k.kind !== "Default"),
+        });
+        if (
+          equal(
+            withoutDefault(change.before as Column),
+            withoutDefault(change.after as Column),
+          )
+        ) {
+          const value = column.constraints.find((c) => c.kind === "Default");
+          // ALTER COLUMN accepts literals or parenthesized expressions.
+          // A bare CURRENT_TIMESTAMP is legal only in the full definition.
+          // DROP DEFAULT disables implicit NULL on nullable columns. Use
+          // the complete target definition to restore omission semantics.
+          if (
+            value &&
+            (value.tree.kind === "Literal" || value.tree.kind === "Group")
+          ) {
+            alter({ ...span, kind: "SetDefault", name: key, tree: value.tree });
+            continue;
+          }
+        }
+        const virtual = (c: Column) =>
+          c.constraints.some(
+            (k) => k.kind === "Generated" && k.storage === "virtual",
+          );
+        if (
+          virtual(change.before as Column) !== virtual(change.after as Column)
+        )
+          manual(
+            "MySQL cannot switch a virtual column to or from physical storage using MODIFY",
+          );
         alter({ ...span, kind: "ModifyColumn", column: definition(column) });
-      else
+      } else
         for (const a of pgColumn(
           change,
           column,
@@ -835,4 +937,82 @@ export function renderChanges(
   return [prefix, generate([...statements, ...final], target), suffix]
     .filter(Boolean)
     .join("\n");
+}
+
+// Only combine independent edits on one table. Never move work across
+// constraint/index changes or reorder edits to expression dependencies.
+export function optimizeMysqlColumns(
+  source: Schema,
+  after: Schema,
+  sql: string,
+  target: MysqlTarget,
+  onMove?: (table: string[], column: string) => void,
+): string {
+  if (!sql.includes("MODIFY COLUMN")) return sql;
+  const statements = parse(sql, target);
+  const first = statements[0];
+  if (first.kind !== "AlterTable") return sql;
+  const renamed = new Map<string, string>();
+  const edited = new Set<string>();
+  const changed = new Set<string>();
+  for (const s of statements) {
+    if (
+      s.kind !== "AlterTable" ||
+      !equal(first.name, s.name) ||
+      s.actions.length !== 1
+    )
+      return sql;
+    const action = s.actions[0];
+    if (action.kind === "RenameColumn") {
+      renamed.set(action.to, action.name);
+      changed.add(action.to);
+    } else if (action.kind === "ModifyColumn") {
+      if (!action.position) {
+        edited.add(action.column.name);
+        changed.add(action.column.name);
+      }
+    } else return sql;
+  }
+  const right = after.getTable(first.name)!;
+  if (
+    right.columns.some((c) =>
+      c.constraints.some(
+        (k) =>
+          k.kind === "Generated" ||
+          k.kind === "ForeignKey" ||
+          (k.kind === "Default" && k.tree.kind !== "Literal"),
+      ),
+    )
+  )
+    return sql;
+  const names = new Map([...renamed].map(([to, from]) => [from, to]));
+  const original = source
+    .getTable(first.name)!
+    .columns.map((c) => names.get(c.name) ?? c.name);
+  const desired = right.columns.map((c) => c.name);
+  const keep = stationaryColumns(original, desired, changed);
+  const result: AlterTable[] = [];
+  const span = { start: first.start, end: first.end };
+  right.columns.forEach((column, i) => {
+    const current = column.name;
+    const old = renamed.get(current);
+    const move = !keep.has(current);
+    if (!move && !changed.has(current)) return;
+    const action: AlterAction =
+      old && !move && !edited.has(current)
+        ? { ...span, kind: "RenameColumn", name: old, to: current }
+        : {
+            ...span,
+            ...(old
+              ? ({ kind: "ChangeColumn", name: old } as const)
+              : ({ kind: "ModifyColumn" } as const)),
+            column: definition(column),
+          };
+    if (move && action.kind !== "RenameColumn") {
+      action.position = i ? { after: desired[i - 1] } : { first: true };
+      onMove?.(first.name, current);
+    }
+    result.push({ ...first, actions: [action] });
+  });
+  return generate(result, target);
 }

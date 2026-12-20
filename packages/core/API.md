@@ -81,6 +81,10 @@ absent when the modifier is omitted. Replay skips propagation to partitions
 for these statements. Check individual operations against PostgreSQL because
 some changes must apply to every partition.
 
+### Expression changes in 0.3.0
+
+The expression union includes `Subquery` and the ALTER action union includes PostgreSQL `SetExpression`. Update exhaustive switches. The latter stores the column name, source expression and parsed tree. Schema replay replaces the expression of an existing generated column and preserves its storage mode. `inferExpression` accepts `tables` as a map from table names to column type maps, alongside `columns` for the outer scope.
+
 ### Table changes in 0.2.0
 
 Check the optional properties on `AlterTable` as well as its `actions` array. A statement containing only a table option or partition change has no column actions.

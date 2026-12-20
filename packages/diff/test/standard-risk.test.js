@@ -133,3 +133,29 @@ test("MySQL 8.4 rejects unsupported VECTOR before generating DDL", () => {
     /VECTOR is not available/,
   );
 });
+
+test("InnoDB table options and complete partition layouts have distinct costs", () => {
+  const change = (source, desired) =>
+    diffSchemas(source, desired, mysql).risk.changes[0];
+  const base = table(),
+    set = (s) => base.replace(";", " " + s + ";");
+  const partition = set("PARTITION BY HASH(id) PARTITIONS 2");
+  for (const risk of [change(base, partition), change(partition, base)]) {
+    assert.equal(risk.algorithm, "COPY");
+    assert.equal(risk.table_locks, "writes_blocked");
+  }
+  assert.equal(change(base, set("COMMENT='sale'")).level, "low");
+  assert.equal(change(base, set("ROW_FORMAT=COMPACT")).algorithm, "INPLACE");
+  assert.equal(change(base, set("AUTO_INCREMENT=5")).algorithm, null);
+  for (const index of ["FULLTEXT", "SPATIAL"]) {
+    const ddl =
+      table(", v " + (index === "FULLTEXT" ? "TEXT" : "POINT NOT NULL")) +
+      "CREATE " +
+      index +
+      " INDEX ix ON t(v);";
+    assert.equal(
+      change(ddl, ddl.replace("InnoDB", "InnoDB ROW_FORMAT=DYNAMIC")).algorithm,
+      null,
+    );
+  }
+});
