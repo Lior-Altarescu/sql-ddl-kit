@@ -1,3 +1,4 @@
+import { tsc } from "./tsc.mjs";
 import assert from "node:assert/strict";
 import { expressionTargets } from "../packages/core/test/expression-targets.js";
 import {
@@ -9,7 +10,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 const dir = mkdtempSync(join(tmpdir(), "ddl-plugins-"));
 try {
@@ -50,7 +50,7 @@ try {
   if (!example) throw new Error("Missing migration example");
   writeFileSync(join(dir, "upgrade.ts"), example);
   run(process.execPath, [
-    fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
+    tsc,
     "--strict",
     "--target",
     "ES2022",
