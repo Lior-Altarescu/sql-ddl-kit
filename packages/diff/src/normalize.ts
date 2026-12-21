@@ -1,3 +1,4 @@
+import { normalizeIdentityOptions } from "./pg-identity.js";
 import type {
   Constraint,
   DataType,
@@ -103,6 +104,7 @@ function normalizeType(
 
 // MySQL distinguishes parenthesized expression defaults from constants.
 function normalizeConstraint(c: Constraint, target: Target) {
+  if (c.kind === "Identity") c.options = normalizeIdentityOptions(c.options);
   if (
     c.kind === "ForeignKey" ||
     c.kind === "PrimaryKey" ||
@@ -113,7 +115,8 @@ function normalizeConstraint(c: Constraint, target: Target) {
   }
   if (c.kind === "Generated" && c.storage === null) c.storage = "virtual";
   if (!("tree" in c)) return;
-  c.tree = visit(c.tree, target.dialect === "mysql" && c.kind === "Default");
+  const mysql = target.dialect === "mysql";
+  c.tree = visit(c.tree, mysql, mysql && c.kind === "Default");
 }
 
 // The parser already folds unquoted names according to the dialect. Retain
@@ -125,29 +128,41 @@ export function specialReference(name: string) {
 }
 // Precedence is already encoded by Binary nodes. Preserve parentheses that
 // separate chained subscripts, e.g. (a[1:2])[1] has different slice semantics.
-function visit(e: Expression, preserveGroup = false): Expression {
+function visit(
+  e: Expression,
+  mysql: boolean,
+  preserveGroup = false,
+): Expression {
   while (!preserveGroup && e.kind === "Group") e = e.items[0];
   if (e.kind === "Reference" && e.quoted && !specialReference(e.name[0]))
     e.quoted = false;
-  if (e.kind === "Call") e.args = e.args.map((x) => visit(x));
-  if ("operand" in e) e.operand = visit(e.operand, e.kind === "Subscript");
-  if ("items" in e) e.items = e.items.map((x) => visit(x));
-  if (e.kind === "Subscript") e.index = visit(e.index);
+  if (e.kind === "Call") {
+    // MySQL routine names are case-insensitive, but a database qualifier
+    // can be case-sensitive. PostgreSQL quoted routine names stay exact.
+    const last = e.name.length - 1;
+    if (mysql && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name[last]))
+      e.name[last] = e.name[last].toLowerCase();
+    e.args = e.args.map((x) => visit(x, mysql));
+  }
+  if ("operand" in e)
+    e.operand = visit(e.operand, mysql, e.kind === "Subscript");
+  if ("items" in e) e.items = e.items.map((x) => visit(x, mysql));
+  if (e.kind === "Subscript") e.index = visit(e.index, mysql);
   if (e.kind === "Case") {
-    if (e.subject) e.subject = visit(e.subject);
+    if (e.subject) e.subject = visit(e.subject, mysql);
     for (const b of e.branches) {
-      b.when = visit(b.when);
-      b.then = visit(b.then);
+      b.when = visit(b.when, mysql);
+      b.then = visit(b.then, mysql);
     }
-    if (e.otherwise) e.otherwise = visit(e.otherwise);
+    if (e.otherwise) e.otherwise = visit(e.otherwise, mysql);
   }
   if (e.kind === "Literal" && /^(true|false|null)$/i.test(e.text))
     e.text = e.text.toUpperCase();
   if (e.kind === "Binary") {
     if (e.operator === "!=") e.operator = "<>";
-    e.left = visit(e.left);
-    e.right = visit(e.right);
-    if (e.escape) e.escape = visit(e.escape);
+    e.left = visit(e.left, mysql);
+    e.right = visit(e.right, mysql);
+    if (e.escape) e.escape = visit(e.escape, mysql);
   }
   return e;
 }
@@ -177,6 +192,12 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
     columns: index.columns.map((part) => ({ ...part })),
   }));
   for (const index of indexes) {
+    const mysql = target.dialect === "mysql";
+    if (index.where) index.where = visit(structuredClone(index.where), mysql);
+    for (const part of index.columns) {
+      if (part.expression)
+        part.expression = visit(structuredClone(part.expression), mysql);
+    }
     if (target.dialect === "postgresql" && index.method === "btree")
       delete index.method;
     if (index.method || index.fulltext) continue;

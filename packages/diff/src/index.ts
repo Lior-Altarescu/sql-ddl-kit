@@ -138,7 +138,13 @@ export const diff: DDLKitPlugin<{
         const local = { ...options };
         const models = new Map<string, Schema>();
         function input(value: SchemaInput | Schema, sourceSide = false) {
-          if (typeof value === "string" || !("getTable" in value)) return value;
+          // Pass invalid JavaScript inputs to the same snapshot validator as diffSchemas.
+          if (
+            typeof value !== "object" ||
+            value === null ||
+            !("getTable" in value)
+          )
+            return value;
           const sql = context.source(value);
           if (
             withoutSeeds.has(value) &&
