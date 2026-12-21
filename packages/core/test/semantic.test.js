@@ -41,6 +41,20 @@ for (const target of [my, pg]) {
     );
   });
 }
+test("MySQL 8.4 rejects newer vector functions and retains SHA2", () => {
+  const lts = { ...my, version: "8.4" };
+  const expression = ddl("VECTOR_TO_STRING(STRING_TO_VECTOR(s))");
+  assert.deepEqual(codes(expression, lts), [
+    "FUNCTION_UNAVAILABLE",
+    "FUNCTION_UNAVAILABLE",
+  ]);
+  assert.deepEqual(codes(expression, { ...my, version: "9.7" }), []);
+  assert.equal(getFunctions(lts, "STRING_TO_VECTOR").length, 0);
+  assert.deepEqual(getFunctions(lts, "SHA2")[0].arities, [2]);
+  assert.deepEqual(codes(ddl("SHA2(LOWER(s),256)"), lts), []);
+  assert.deepEqual(codes(ddl("MD5(s)"), lts), []);
+});
+
 test("catalog versions and mutation isolation", () => {
   const old = { ...pg, version: "18" },
     recent = { ...pg, version: "19" };
@@ -151,4 +165,12 @@ test("defaults, checks, partial indexes and final schema replay", () => {
     codes(ddl("lower(s)", "virtual") + " CREATE INDEX bad ON t(y);", pg),
     ["VIRTUAL_COLUMN_INDEX"],
   );
+});
+
+test("PostgreSQL rejects virtual references in functional and partial indexes", () => {
+  for (const suffix of ["((lower(y)))", "(n) WHERE y IS NOT NULL"]) {
+    const sql = ddl("lower(s)", "virtual") + " CREATE INDEX i ON t" + suffix;
+    assert.deepEqual(codes(sql, pg), ["VIRTUAL_COLUMN_INDEX"]);
+    assert.deepEqual(codes(sql.replace("virtual", "stored"), pg), []);
+  }
 });

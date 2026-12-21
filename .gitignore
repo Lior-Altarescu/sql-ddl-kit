@@ -47,3 +47,6 @@ coverage/
 .vscode/
 .idea/
 .DS_Store
+
+# Local release archives and verification logs
+/local-releases/

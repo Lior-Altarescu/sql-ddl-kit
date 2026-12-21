@@ -4,7 +4,7 @@ import { strict as assert } from "node:assert";
 import { performance } from "node:perf_hooks";
 const count = 1000;
 for (const dialect of ["mysql", "postgresql"]) {
-  const options = { dialect, mode: "insert" };
+  const options = { dialect };
   const ddl = Array.from(
     { length: count },
     (_, i) =>

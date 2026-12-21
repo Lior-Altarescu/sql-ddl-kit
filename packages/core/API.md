@@ -63,7 +63,7 @@ Pass a `DatabaseConfig` to the constructor or to individual functions. Pin the v
 
 | Type | Dialect | Versions |
 | --- | --- | --- |
-| `MySQLConfig` | `"mysql"` | `"9.7"`, `"26.7"`, `"26.10"` |
+| `MySQLConfig` | `"mysql"` | `"8.4"`, `"9.7"`, `"26.7"`, `"26.10"` |
 | `PostgreSQLConfig` | `"postgresql"` | `"18"`, `"19"` |
 
 In TypeScript, use `const pg = { dialect: "postgresql", version: "19" } satisfies PostgreSQLConfig` with `import type { PostgreSQLConfig } from "sql-ddl-kit"`. See `MysqlSettings` and `PostgresSettings` for dialect options.
@@ -80,6 +80,10 @@ PostgreSQL `ALTER TABLE ONLY` sets `AlterTable.only` to `true`. The field is
 absent when the modifier is omitted. Replay skips propagation to partitions
 for these statements. Check individual operations against PostgreSQL because
 some changes must apply to every partition.
+
+### Expression changes in 0.3.0
+
+The expression union includes `Subquery` and the ALTER action union includes PostgreSQL `SetExpression`. Update exhaustive switches. The latter stores the column name, source expression and parsed tree. Schema replay replaces the expression of an existing generated column and preserves its storage mode. `inferExpression` accepts `tables` as a map from table names to column type maps, alongside `columns` for the outer scope.
 
 ### Table changes in 0.2.0
 

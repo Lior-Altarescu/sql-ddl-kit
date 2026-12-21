@@ -14,7 +14,7 @@ function compile(schema) {
   assert.ok(ajv.validateSchema(json));
   return ajv.compile(json);
 }
-test("migrations, enum defaults, arrays, nullable boundaries and write policies", () => {
+test("migrations, enum defaults, arrays, nullable boundaries and complete rows", () => {
   const sql =
     "CREATE TYPE status AS ENUM ('draft','live'); CREATE TABLE posts (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title varchar(120) NOT NULL, state status NOT NULL DEFAULT 'draft', tags text[] NOT NULL, metadata jsonb); ALTER TABLE posts ADD COLUMN rating int CHECK (rating BETWEEN 1 AND 5);";
   const db = buildSchema(sql, pg);
@@ -22,59 +22,54 @@ test("migrations, enum defaults, arrays, nullable boundaries and write policies"
     const {
       schemas: { posts },
       diagnostics,
-    } = fromSchema(db, { ...pg, draft, mode: "insert" });
+    } = fromSchema(db, { ...pg, draft });
     assert.deepEqual(diagnostics, []);
-    assert.deepEqual(posts.required, ["title", "tags"]);
+    assert.deepEqual(posts.required, [
+      "id",
+      "title",
+      "state",
+      "tags",
+      "metadata",
+      "rating",
+    ]);
     assert.equal(posts.properties.state.default, "draft");
-    const insert = compile(posts),
-      minimal = { title: "Hello", tags: ["sql", null] };
-    assert.ok(insert(minimal));
-    assert.ok(insert({ ...minimal, rating: null }));
+    const validate = compile(posts);
+    const row = {
+      id: "9",
+      title: "Hello",
+      state: "draft",
+      tags: ["sql", null],
+      metadata: null,
+      rating: 5,
+    };
+    assert.ok(validate(row));
+    assert.ok(validate({ ...row, rating: null }));
+    for (const key of posts.required) {
+      const partial = { ...row };
+      delete partial[key];
+      assert.ok(!validate(partial), key);
+    }
     for (const bad of [
-      { id: "9" },
+      { id: 9 },
       { state: "deleted" },
       { rating: 6 },
       { tags: [3] },
       { title: null },
       { title: "a".repeat(121) },
     ])
-      assert.equal(insert({ ...minimal, ...bad }), false);
-    const update = compile(
-      fromSchema(db, { ...pg, draft, mode: "update" }).schemas.posts,
-    );
-    assert.ok(update({ rating: 1 }));
-    assert.ok(!update({}));
-    assert.ok(!update({ id: "3" }));
-    const row = compile(fromSchema(db, { ...pg, draft }).schemas.posts);
-    assert.ok(
-      row({ ...minimal, id: "9", metadata: null, state: "draft", rating: 5 }),
-    );
-    assert.ok(!row(minimal));
+      assert.ok(!validate({ ...row, ...bad }));
   }
 });
-test("document insert, generated, identity and key policy", () => {
+test("documents include generated, identity and key fields", () => {
   const sql =
     "CREATE TABLE documents (id INT AUTO_INCREMENT PRIMARY KEY, metadata JSON NOT NULL, path_sha CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(metadata ->> '$.path'), 256)) VIRTUAL, INDEX idx_path_sha(path_sha))";
   const row = generate(sql, my).schemas.documents;
   assert.equal(row.properties.path_sha.readOnly, true);
   assert.ok(compile(row)({ id: 2, metadata: {}, path_sha: null }));
-  const create = compile(
-    generate(sql, { ...my, mode: "insert" }).schemas.documents,
-  );
-  assert.ok(create({ metadata: { path: "A/B" } }));
-  assert.ok(!create({}));
-  assert.ok(!create({ metadata: {}, path_sha: null }));
-  assert.ok(
-    compile(
-      generate(sql, { ...my, mode: "insert", includeIdentity: true }).schemas
-        .documents,
-    )({ id: 1, metadata: [] }),
-  );
-  const t = generate("create table t(id int, k int, primary key(id,k))", {
-    ...my,
-    mode: "update",
-  }).schemas.t;
-  assert.deepEqual(Object.keys(t.properties), []);
+  assert.ok(!compile(row)({ metadata: {} }));
+  const t = generate("create table t(id int,k int,primary key(id,k))", my)
+    .schemas.t;
+  assert.deepEqual(t.required, ["id", "k"]);
   assert.ok(!compile(t)({}));
 });
 test("inferred hints are nonbinding, respect JSON paths and avoid object prototype pollution", () => {
@@ -148,10 +143,6 @@ test("cycles, separate roots, composite foreign keys and escaped references", ()
     { ...pg, relationships: "nested" },
   );
   assert.equal(out.diagnostics[0].code, "UNRESOLVED_RELATIONSHIP");
-  assert.throws(
-    () => generate("", { ...pg, relationships: "nested", mode: "insert" }),
-    /select/,
-  );
 });
 test("literal and expression defaults, incomplete checks and malformed options", () => {
   const res = generate(
@@ -181,9 +172,8 @@ test("literal and expression defaults, incomplete checks and malformed options",
     generate(ddl, pg).diagnostics.some((d) => d.code === "NOT_VALID_CHECK"),
   );
   assert.equal(
-    generate(ddl, { ...pg, mode: "insert" }).schemas.t.properties.i
-      .exclusiveMinimum,
-    0,
+    generate(ddl, pg).schemas.t.properties.i.exclusiveMinimum,
+    undefined,
   );
   for (const opt of [
     { mode: "typo" },
@@ -207,9 +197,9 @@ test("JSON-producing generated columns stay read-only; metadata is separate", ()
   assert.equal(r.indexes[0].name[0], "ix");
   assert.equal(r.keys.t[0].kind, "Unique");
   assert.ok(
-    !Object.hasOwn(
-      generate("create table t(id serial, x int)", { ...my, mode: "insert" })
-        .schemas.t.properties,
+    Object.hasOwn(
+      generate("create table t(id serial, x int)", { ...my }).schemas.t
+        .properties,
       "id",
     ),
   );

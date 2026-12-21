@@ -69,13 +69,33 @@ try {
     await db.execute(drop.forwardSQL);
     assert.equal(await versions(), 3);
     assert.equal(await identity(), original);
+    if (version === "8.4") {
+      // Row versions are physical history, invisible in the two definitions.
+      assert.match(add.changes[0].risk.reasons.join(" "), /64 row versions/);
+      for (let i = 3; i < 64; i++)
+        await db.execute(i % 2 ? add.forwardSQL : drop.forwardSQL);
+      assert.equal(await versions(), 64);
+      assert.equal(await identity(), original);
+      // Version 64 leaves the column present. An ordinary DROP can rebuild.
+      await db.execute(drop.forwardSQL);
+      assert.notEqual(await identity(), original);
+      assert.equal(await versions(), 0);
+      assert.equal(
+        Number((await db.query("SELECT id FROM risk_probe"))[0].id),
+        1,
+      );
+      console.log(
+        "MySQL 8.4 default DROP rebuilt after 64 row versions and preserved the key",
+      );
+    }
+    const beforeStored = await identity();
     const stored =
       "CREATE TABLE risk_probe(id INT PRIMARY KEY, amount INT GENERATED ALWAYS AS (id+1) STORED) ENGINE=InnoDB;";
     const generate = planDeployment(reduced, stored, target);
     assert.equal(generate.changes[0].risk.algorithm, "COPY");
     assert.doesNotMatch(generate.forwardSQL, /ALGORITHM|LOCK=/);
     await db.execute(generate.forwardSQL);
-    assert.notEqual(await identity(), original);
+    assert.notEqual(await identity(), beforeStored);
     assert.equal(await versions(), 0);
     assert.equal(
       String((await db.query("SELECT amount FROM risk_probe"))[0].amount),

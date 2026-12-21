@@ -83,13 +83,14 @@ export function advanced(sql, target, image) {
     assert.equal(parseExpression(expr, target).jsonPaths?.[0].raw, raw);
   }
   if (!pg) {
-    assert.throws(
-      () =>
-        sql(
-          "CREATE TABLE md5_test(j VARCHAR(30), x CHAR(32) GENERATED ALWAYS AS (MD5(j)) STORED);",
-        ),
-      (e) => /disallowed function|not allowed/i.test(e.stderr),
-    );
+    const md5 =
+      "CREATE TABLE md5_test(j VARCHAR(30), x CHAR(32) GENERATED ALWAYS AS (MD5(j)) STORED);";
+    if (target.version === "8.4") sql(md5);
+    else
+      assert.throws(
+        () => sql(md5),
+        (e) => /disallowed function|not allowed/i.test(e.stderr),
+      );
     for (const raw of ["$.nums[*] ? (@ > 3)", "$.nums[1 + 1]"])
       assert.throws(
         () => sql(query("JSON_EXTRACT(j,'" + raw + "')")),
@@ -139,7 +140,7 @@ export function advanced(sql, target, image) {
   );
 }
 
-export function functions(sql, target, image) {
+export async function functions(sql, target, image) {
   const pg = target.dialect === "postgresql";
   const common = [
     ["CHAR_LENGTH(s)", 3],
@@ -195,7 +196,7 @@ export function functions(sql, target, image) {
     const rendered = generate(parse(ddl, target), target);
     const rejected = pg
       ? expr.startsWith("CONCAT(")
-      : /^(MD5|SHA1?)\(/.test(expr);
+      : target.version !== "8.4" && /^(MD5|SHA1?)\(/.test(expr);
     assert.equal(
       validateSchema(ddl, pg ? { ...target, extensions: ["pgcrypto"] } : target)
         .valid,
@@ -204,8 +205,8 @@ export function functions(sql, target, image) {
     );
     results.push((rejected ? "-" : "+") + expr);
     if (rejected) {
-      assert.throws(
-        () => sql(rendered),
+      await assert.rejects(
+        async () => sql(rendered),
         (e) => /immutable|disallowed function|not allowed/i.test(e.stderr),
       );
       continue;
@@ -216,7 +217,7 @@ export function functions(sql, target, image) {
     );
     expected.push([expr, want]);
   }
-  const rows = sql(batch.join("\n")).split("\n");
+  const rows = (await sql(batch.join("\n"))).split("\n");
   assert.equal(rows.length, expected.length);
   for (const [i, [expr, want]] of expected.entries()) {
     const [result, direct] = rows[i].split(pg ? "|" : "\t");

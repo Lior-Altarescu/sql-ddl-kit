@@ -93,3 +93,21 @@ test("PostgreSQL lock profiles distinguish index builds, drops and deferred vali
       "conditional",
     );
 });
+test("PostgreSQL numeric and temporal type modifiers distinguish wider precision from a scale change", () => {
+  for (const [from, to, level, rewrite] of [
+    ["numeric", "numeric(8)", "critical", true],
+    ["time", "time(0)", "critical", true],
+    ["timetz(4)", "timetz(2)", "critical", true],
+    ["numeric(8,2)", "numeric(9,2)", "low", false],
+    ["numeric(8,2)", "numeric(9,3)", "high", true],
+    ["numeric(8,2)", "numeric(7,2)", "high", true],
+    ["numeric(8,2)", "numeric", "low", false],
+    ["time(2)", "time(4)", "low", false],
+    ["timestamp(2)", "timestamp(5) not null", "high", false],
+  ]) {
+    const profile = risk(table(from), table(to));
+    assert.equal(profile.level, level);
+    assert.equal(profile.tableRebuild, rewrite);
+    assert.equal(profile.lock, "ACCESS EXCLUSIVE");
+  }
+});

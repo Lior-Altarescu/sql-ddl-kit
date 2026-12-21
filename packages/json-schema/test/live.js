@@ -20,6 +20,7 @@ import { numericCases } from "./numeric-live.js";
 const versions = [
   "postgres:18",
   "postgres:19",
+  "mysql:8.4",
   "mysql:9.7",
   "mysql:26.7",
   "mysql:26.10",
@@ -138,16 +139,14 @@ async function exercise(server) {
     7: formats(new Ajv()),
   };
   // Validate the serialized schema a consumer sees, including both drafts.
-  function schema(ddl, mode, draft = "2020-12", options = target) {
+  function schema(ddl, draft = "2020-12", options = target) {
     return JSON.parse(
-      JSON.stringify(
-        generateJsonSchema(ddl, { ...options, mode, draft }).schemas,
-      ),
+      JSON.stringify(generateJsonSchema(ddl, { ...options, draft }).schemas),
     );
   }
-  function validate(ddl, table, mode, options) {
+  function validate(ddl, table, options) {
     const checks = Object.entries(validators).map(([draft, ajv]) => {
-      const value = schema(ddl, mode, draft, options)[table];
+      const value = schema(ddl, draft, options)[table];
       assert(value, table);
       assert.equal(
         value.$schema,
@@ -162,7 +161,7 @@ async function exercise(server) {
         assert.equal(
           check(row),
           expected,
-          JSON.stringify({ server, table, mode, row, errors: check.errors }),
+          JSON.stringify({ server, table, row, errors: check.errors }),
         );
     };
   }
@@ -219,9 +218,14 @@ async function exercise(server) {
     " NOT NULL, amount DECIMAL(5,2) NOT NULL, units SMALLINT NOT NULL DEFAULT 1 CHECK(units>=1));" +
     "ALTER TABLE articles ADD COLUMN rating INT CHECK(rating BETWEEN 1 AND 5);";
   run(ddl);
-  const add = validate(ddl, "articles", "insert");
-  const edit = validate(ddl, "articles", "update");
-  const select = validate(ddl, "articles", "select");
+  const select = validate(ddl, "articles");
+  const complete = (row) => ({
+    id: 1,
+    state: "draft",
+    units: 1,
+    rating: null,
+    ...row,
+  });
   const base = {
     title: "Hello",
     quota: pg ? "9223372036854775807" : "18446744073709551615",
@@ -257,7 +261,7 @@ async function exercise(server) {
     ]),
   ];
   for (const [row, ok] of probes)
-    compare(add, row, insert("articles", row), ok);
+    compare(select, complete(row), insert("articles", row), ok);
   run(insert("articles", base) + ";");
   for (const [field, value, ok] of [
     ["rating", 5, true],
@@ -268,8 +272,8 @@ async function exercise(server) {
     ["state", null, false],
   ]) {
     compare(
-      edit,
-      { [field]: value },
+      select,
+      complete({ ...base, [field]: value }),
       "UPDATE articles SET " + field + "=" + literal(value),
       ok,
     );
@@ -292,10 +296,9 @@ async function exercise(server) {
     },
     true,
   );
-  // These are API policies. Servers can allow explicit auto-increment keys.
-  add({ ...base, id: 123 }, false);
-  edit({ id: 123 }, false);
-  edit({}, false);
+  select(base, false);
+  select({ ...base, id: 123 }, false);
+  select({}, false);
 
   const documents = readFileSync(
     new URL(
@@ -305,19 +308,14 @@ async function exercise(server) {
     "utf8",
   );
   run(documents);
-  const createDoc = validate(documents, "documents", "insert");
-  const readDoc = validate(documents, "documents", "select");
-  compare(
-    createDoc,
-    { metadata: {}, path_sha: "forged" },
-    "INSERT INTO documents(metadata,path_sha) VALUES ('{}','forged')",
-    false,
-  );
-  compare(
-    createDoc,
-    {},
-    "INSERT INTO documents " + (pg ? "DEFAULT VALUES" : "() VALUES ()"),
-    false,
+  const readDoc = validate(documents, "documents");
+  readDoc({ metadata: {} }, false);
+  readDoc({ id: 1, metadata: {} }, false);
+  readDoc({ id: 1, metadata: {}, path_sha: null, extra: true }, false);
+  assert.notEqual(
+    query("INSERT INTO documents(metadata,path_sha) VALUES ('{}','forged');")
+      .status,
+    0,
   );
   for (const metadata of [
     { path: "A/B", nested: [{ value: 2 }] },
@@ -328,7 +326,7 @@ async function exercise(server) {
     // SQL NULL and JSON null are distinct. Persist null as the JSON token.
     const expr = literal(JSON.stringify(metadata));
     const statement = "INSERT INTO documents(metadata) VALUES (" + expr + ")";
-    compare(createDoc, { metadata }, statement, true);
+    readDoc({ metadata }, false);
     const row = run(
       statement +
         "; SELECT " +
@@ -346,14 +344,13 @@ async function exercise(server) {
     const vector =
       "CREATE EXTENSION vector; CREATE DOMAIN positives AS INT NOT NULL CHECK (VALUE>0); CREATE TABLE items (n positives, embedding vector(3) NOT NULL, tags text[] NOT NULL);";
     run(vector);
-    const check = validate(vector, "items", "insert");
+    const check = validate(vector, "items");
     // A fresh application receives only the table declaration and the exported
     // catalog, without replaying the extension or domain definitions.
     const catalogTarget = postgresTarget(JSON.parse(run(postgresCatalogSQL)));
     const fromCatalog = validate(
       vector.slice(vector.indexOf("CREATE TABLE")),
       "items",
-      "insert",
       catalogTarget,
     );
     for (const [n, embedding, ok] of [
@@ -382,11 +379,17 @@ async function exercise(server) {
       "pgvector",
       run("SELECT extversion FROM pg_extension WHERE extname='vector'"),
     );
+  } else if (version === "8.4") {
+    const vector = "CREATE TABLE items(embedding VECTOR(3) NOT NULL);";
+    const rejected = query(vector);
+    assert.equal(rejected.status, 1);
+    assert.match(rejected.stderr, /ERROR 1064 .*VECTOR/i);
+    assert.throws(() => schema(vector), /VECTOR is not available/);
   } else {
     // MySQL VECTOR(n) specifies a maximum. pgvector vector(n) is fixed-size.
     const vector = "CREATE TABLE items(embedding VECTOR(3) NOT NULL);";
     run(vector);
-    const check = validate(vector, "items", "insert");
+    const check = validate(vector, "items");
     for (const embedding of [[], [1], [1, 2, 3], [1, 2, 3, 4]]) {
       compare(
         check,
@@ -405,18 +408,13 @@ async function exercise(server) {
   );
 
   function catalog(name, ddl, stage) {
-    const writable = pg
-      ? "is_identity = 'NO' AND is_generated = 'NEVER'"
-      : "extra NOT LIKE '%auto_increment%' AND extra NOT LIKE '%STORED GENERATED%' AND extra NOT LIKE '%VIRTUAL GENERATED%'";
     const rows = run(`
       SELECT table_name, column_name, is_nullable,
-        CASE WHEN is_nullable='NO' AND column_default IS NULL AND ${writable} THEN 1 ELSE 0 END,
         CASE WHEN data_type IN ('varchar','character varying','char','character')
           THEN character_maximum_length ELSE 0 END
       FROM information_schema.columns WHERE table_schema='${name}';`);
     const columns = rows.split("\n").map((row) => row.split("\t"));
-    const model = schema(ddl, "select");
-    const inserts = schema(ddl, "insert");
+    const model = schema(ddl);
     const ajv = validators["2020-12"];
     const expected = new Set(columns.map(([t, c]) => t + "." + c));
     const actual = new Set();
@@ -431,15 +429,10 @@ async function exercise(server) {
         actual.add(table + "." + column);
     }
     assert.deepEqual(actual, expected);
-    for (const [t, c, nullable, required, width] of columns) {
+    for (const [t, c, nullable, width] of columns) {
       const key = t + "." + c;
       const check = ajv.compile(model[t].properties[c]);
       assert.equal(check(null), nullable === "YES", key + " nullability");
-      assert.equal(
-        (inserts[t].required ?? []).includes(c),
-        required === "1",
-        key + " insert requirement",
-      );
       if (Number(width) > 0 && Number(width) <= 65535) {
         assert(
           !check("x".repeat(Number(width) + 1)),
@@ -453,7 +446,7 @@ async function exercise(server) {
       Object.keys(model).length,
       "tables",
       columns.length,
-      "columns, nullability, text bounds and insert requirements matched",
+      "columns, nullability, text bounds and complete row properties matched",
     );
     return model;
   }

@@ -3,6 +3,7 @@ export type {FunctionSignature} from "sql-ddl-kit-types";
 import { resolveDialect, type Target } from "../dialects/index.js";
 import pg18 from "./postgres-18.js";
 import pg19 from "./postgres-19.js";
+import my84 from "./mysql-8.4.js";
 import my97 from "./mysql-9.7.js";
 import my267 from "./mysql-26.7.js";
 import my2610 from "./mysql-26.10.js";
@@ -11,6 +12,7 @@ import my2610 from "./mysql-26.10.js";
 const snapshots: Record<string, string> = {
   "18": pg18,
   "19": pg19,
+  "8.4": my84,
   "9.7": my97,
   "26.7": my267,
   "26.10": my2610,

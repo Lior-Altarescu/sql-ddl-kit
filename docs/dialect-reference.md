@@ -133,6 +133,7 @@ describes the ordinary stored-column case. Other restrictions can apply.
 
 | Server snapshot | Registry evidence |
 | --- | --- |
+| MySQL 8.4.13 | 436 names |
 | MySQL 9.7.4 | 442 names |
 | MySQL 26.7.0 | 441 names |
 | MySQL 26.10.0 | 442 names |
@@ -140,6 +141,7 @@ describes the ordinary stored-column case. Other restrictions can apply.
 | PostgreSQL 19.0 | 4,686 pg_proc entries |
 
 MySQL names come from the built-in reference for
+[8.4](https://dev.mysql.com/doc/refman/8.4/en/built-in-function-reference.html),
 [9.7](https://dev.mysql.com/doc/refman/9.7/en/built-in-function-reference.html),
 [26.7](https://dev.mysql.com/doc/refman/26.7/en/built-in-function-reference.html)
 and [26.10](https://dev.mysql.com/doc/refman/26.10/en/built-in-function-reference.html),
@@ -176,6 +178,7 @@ validator does not validate every intermediate migration state.
 
 | Server | Accepted types and aliases | Rejected declarations | Differential cases |
 | --- | ---: | ---: | ---: |
+| MySQL 8.4.13 | 88 | 15 | 151 |
 | MySQL 9.7.4 | 90 | 13 | 153 |
 | MySQL 26.7.0 | 90 | 13 | 153 |
 | MySQL 26.10.0 | 90 | 13 | 153 |
@@ -335,7 +338,7 @@ column reference. See the [MySQL example](../packages/core/examples/advanced.mys
 [server tests](../packages/core/test/paths/advanced.js).
 
 The following results apply to stored generated columns on the tested
-MySQL 9.7, 26.7, 26.10 and PostgreSQL 18, 19 servers.
+MySQL 8.4, 9.7, 26.7, 26.10 and PostgreSQL 18, 19 servers.
 
 | Expression family | MySQL | PostgreSQL |
 | --- | --- | --- |

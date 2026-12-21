@@ -1,7 +1,8 @@
-import { inputModel } from "./prepared.js";
+import { combineColumnChanges, reviewReason, type Moves } from "./automatic.js";
+import { isAutomatic, inputModel } from "./prepared.js";
 import { resolveKeys } from "./pg-unnamed.js";
 import { planObjects, comparisonBase } from "./objects.js";
-import { renderChanges } from "./render.js";
+import { renderChanges, optimizeMysqlColumns } from "./render.js";
 import { readSnapshot, type SchemaSnapshot } from "./introspect.js";
 import {
   buildSchema,
@@ -43,6 +44,7 @@ export type ObjectKind =
 export interface Change {
   kind: "add" | "drop" | "alter" | "rename";
   previousName?: string[];
+  changes?: ("rename" | "type" | "position" | "attributes")[];
   object: ObjectKind;
   table: string[];
   name?: string[];
@@ -122,6 +124,35 @@ function analyze(
   afterSql = ddl(afterSql, target);
   const source = inputModel(beforeSql, target, options),
     after = inputModel(afterSql, target, options);
+  // PostgreSQL rejects virtual generated columns anywhere in an index,
+  // including expression arguments and partial-index predicates.
+  if (target.dialect === "postgresql") {
+    const graph = after.dependencyGraph;
+    for (const table of after.tables) {
+      for (const column of table.columns) {
+        if (
+          !column.constraints.some(
+            (c) => c.kind === "Generated" && c.storage !== "stored",
+          )
+        )
+          continue;
+        const node = graph.column(table.name, column.name)!;
+        if (
+          graph
+            .dependentsOf(node.id)
+            .some(
+              (d) =>
+                d.kind === "Index" ||
+                d.kind === "PrimaryKey" ||
+                d.kind === "Unique",
+            )
+        )
+          throw new Error(
+            "PostgreSQL cannot index virtual generated column " + column.name,
+          );
+      }
+    }
+  }
   const prefix = planRenames(source, after, target, options.renames ?? []);
   const before = prefix.sql
     ? buildSchema(beforeSql + "\n;\n" + prefix.sql, target)
@@ -133,7 +164,15 @@ function analyze(
     ...tableChanges,
     ...objects.afterTables,
   ];
-  return { before, after, prefix, changes, objects, tableChanges };
+  return {
+    source,
+    before,
+    after,
+    prefix,
+    changes,
+    objects,
+    tableChanges,
+  };
 }
 
 /** Inspect structural nodes and risks without requiring SQL rendering. */
@@ -177,12 +216,21 @@ export function planMigration(
   target: Target,
   options: DiffOptions = {},
 ) {
-  const { prefix, changes, before, after } = analyze(
-    beforeSql,
-    afterSql,
+  return assessMigration(
+    analyze(beforeSql, afterSql, target, options),
     target,
     options,
   );
+}
+
+type Analysis = ReturnType<typeof analyze>;
+
+function assessMigration(
+  analysis: Analysis,
+  target: Target,
+  options: DiffOptions,
+) {
+  const { prefix, changes, before, after } = analysis;
   requireParents(after);
   const assessed = assessChanges(
     [...prefix.changes, ...changes],
@@ -194,7 +242,7 @@ export function planMigration(
     summary: summarize(assessed),
     identical: assessed.length === 0,
     changes: assessed,
-    suggestions: suggestRenames(before, after),
+    suggestions: isAutomatic(options) ? [] : suggestRenames(before, after),
   };
 }
 
@@ -205,13 +253,50 @@ export function previewDDL(
   target: Target,
   options: DiffOptions & { transaction?: boolean } = {},
 ): string {
-  const { before, after, prefix, changes, objects, tableChanges } = analyze(
-    beforeSql,
-    afterSql,
-    target,
-    options,
-  );
-  requireParents(after);
+  const analysis = analyze(beforeSql, afterSql, target, options);
+  requireParents(analysis.after);
+  return renderPreview(analysis, beforeSql, afterSql, target, options);
+}
+
+// Scope the shared models to this call. Replaying the emitted DDL below
+// still builds an independent schema from the original source and SQL.
+export function planWithPreview(
+  beforeSql: SchemaInput,
+  afterSql: SchemaInput,
+  target: Target,
+  options: DiffOptions & { transaction?: boolean },
+) {
+  const analysis = analyze(beforeSql, afterSql, target, options);
+  const plan = assessMigration(analysis, target, options);
+  const renames = options.renames ?? [];
+  const moves: Moves = new Map();
+  const blocked =
+    isAutomatic(options) &&
+    reviewReason(plan.changes, target.dialect === "postgresql");
+  const sql = blocked
+    ? ""
+    : renderPreview(analysis, beforeSql, afterSql, target, options, moves);
+  if (isAutomatic(options)) {
+    plan.changes = combineColumnChanges(
+      plan.changes,
+      moves,
+      analysis.source,
+      target,
+    );
+    plan.summary = summarize(plan.changes);
+  }
+  return { source: analysis.source, plan, sql, renames, blocked };
+}
+
+function renderPreview(
+  analysis: Analysis,
+  beforeSql: SchemaInput,
+  afterSql: SchemaInput,
+  target: Target,
+  options: DiffOptions & { transaction?: boolean },
+  moves: Moves = new Map(),
+): string {
+  const { before, after, prefix, changes, objects, tableChanges } = analysis;
   const keys =
     target.dialect === "postgresql"
       ? resolveKeys(
@@ -225,6 +310,7 @@ export function previewDDL(
   const tableSQL = renderChanges(before, after, tableChanges, target, {
     transactional: options.transaction === true,
     epochUnit: options.epochUnit,
+    groupReplacements: isAutomatic(options),
   });
   // A new label cannot be used until commit. Permit unrelated table
   // operations, but retain the barrier for casts, values and expressions
@@ -265,9 +351,23 @@ export function previewDDL(
     )
       throw new Error("Commit enum additions before dependent table changes");
   }
-  const sql = [prefix.sql, objects.prefix, tableSQL, objects.suffix]
+  let sql = [prefix.sql, objects.prefix, tableSQL, objects.suffix]
     .filter(Boolean)
     .join("\n");
+  if (isAutomatic(options) && target.dialect === "mysql") {
+    sql = optimizeMysqlColumns(
+      analysis.source,
+      after,
+      sql,
+      target,
+      (table, name) => {
+        const key = JSON.stringify(table);
+        const columns = moves.get(key) ?? [];
+        columns.push(name);
+        moves.set(key, columns);
+      },
+    );
+  }
   if (
     (prefix.changes.length || changes.length) &&
     (!sql ||

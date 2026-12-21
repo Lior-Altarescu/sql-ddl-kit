@@ -1,6 +1,8 @@
+import { getHeapStatistics } from "node:v8";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { SchemaDiff } from "../dist/index.js";
 import { parse } from "sql-ddl-kit";
 import { compareSchemas, previewDDL } from "../dist/analysis.js";
 
@@ -34,10 +36,19 @@ if (!size) {
   }
   const [nodes, parseMs] = measure(() => parse(before, target));
   assert.equal(nodes.length, Number(size));
-  const [changes, diffMs] = measure(() => compareSchemas(before, after, target));
+  const [changes, diffMs] = measure(() =>
+    compareSchemas(before, after, target),
+  );
   assert.equal(changes.length, 1);
   const [sql, previewMs] = measure(() => previewDDL(before, after, target));
   assert.deepEqual(compareSchemas(before + "\n" + sql, after, target), []);
+  const comparator = new SchemaDiff(target);
+  // Cumulative allocations count temporary objects even when GC runs
+  // during comparison. Older Node versions only expose peak process RSS.
+  const allocated = getHeapStatistics().total_allocated_bytes;
+  const [plan, standaloneMs] = measure(() => comparator.compare(before, after));
+  const bytes = getHeapStatistics().total_allocated_bytes - allocated;
+  assert.equal(plan.sql, sql);
   console.log(
     JSON.stringify({
       dialect,
@@ -46,6 +57,10 @@ if (!size) {
       parseMs,
       diffMs,
       previewMs,
+      standaloneMs,
+      ...(Number.isFinite(bytes) && {
+        standaloneAllocatedMiB: Math.round(bytes / 1024 ** 2),
+      }),
       peakMiB: Math.round(process.resourceUsage().maxRSS / 1024),
     }),
   );

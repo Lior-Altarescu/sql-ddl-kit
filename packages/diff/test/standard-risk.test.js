@@ -95,3 +95,67 @@ test("stored generated values require copying only on add while eligible drops u
     "DEFAULT",
   );
 });
+
+test("InnoDB instant row version limits depend on the server release", () => {
+  for (const [version, limit] of [
+    ["8.4", 64],
+    ["9.7", 255],
+    ["26.7", 255],
+    ["26.10", 255],
+  ]) {
+    const config = { dialect: "mysql", version };
+    const before = table();
+    const after = table(", age INT");
+    for (const [a, b] of [
+      [before, after],
+      [after, before],
+    ]) {
+      const plan = diffSchemas(a, b, config);
+      const change = plan.risk.changes[0];
+      assert.equal(change.algorithm, "INSTANT");
+      assert.ok(
+        change.reasons.some((reason) =>
+          reason.includes(limit + " row versions"),
+        ),
+      );
+      assert.doesNotMatch(plan.sql, /ALGORITHM|LOCK=/);
+    }
+  }
+});
+
+test("MySQL 8.4 rejects unsupported VECTOR before generating DDL", () => {
+  assert.throws(
+    () =>
+      diffSchemas("", "CREATE TABLE t(v VECTOR(3));", {
+        dialect: "mysql",
+        version: "8.4",
+      }),
+    /VECTOR is not available/,
+  );
+});
+
+test("InnoDB table options and complete partition layouts have distinct costs", () => {
+  const change = (source, desired) =>
+    diffSchemas(source, desired, mysql).risk.changes[0];
+  const base = table(),
+    set = (s) => base.replace(";", " " + s + ";");
+  const partition = set("PARTITION BY HASH(id) PARTITIONS 2");
+  for (const risk of [change(base, partition), change(partition, base)]) {
+    assert.equal(risk.algorithm, "COPY");
+    assert.equal(risk.table_locks, "writes_blocked");
+  }
+  assert.equal(change(base, set("COMMENT='sale'")).level, "low");
+  assert.equal(change(base, set("ROW_FORMAT=COMPACT")).algorithm, "INPLACE");
+  assert.equal(change(base, set("AUTO_INCREMENT=5")).algorithm, null);
+  for (const index of ["FULLTEXT", "SPATIAL"]) {
+    const ddl =
+      table(", v " + (index === "FULLTEXT" ? "TEXT" : "POINT NOT NULL")) +
+      "CREATE " +
+      index +
+      " INDEX ix ON t(v);";
+    assert.equal(
+      change(ddl, ddl.replace("InnoDB", "InnoDB ROW_FORMAT=DYNAMIC")).algorithm,
+      null,
+    );
+  }
+});

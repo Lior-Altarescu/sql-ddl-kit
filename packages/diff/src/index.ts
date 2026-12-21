@@ -3,6 +3,7 @@ import { mysqlRoutineDiff, prepareMysqlRoutine } from "./mysql-routine.js";
 import { pgObjectDiff, preparePg } from "./pg-objects.js";
 import {
   buildSchema,
+  DDLKit,
   type SchemaObject,
   type DatabaseConfig,
 } from "sql-ddl-kit";
@@ -96,7 +97,12 @@ export function diffSchemas(
 export type SchemaDiff = ReturnType<typeof diffSchemas>;
 
 import type { DDLKitPlugin, Schema } from "sql-ddl-kit";
-import { getPrepared, prepare, registerPrepared } from "./prepared.js";
+import {
+  automaticOptions,
+  getPrepared,
+  prepare,
+  registerPrepared,
+} from "./prepared.js";
 const withoutSeeds = new WeakMap<Schema, string>();
 export const diff: DDLKitPlugin<{
   diff(
@@ -132,7 +138,13 @@ export const diff: DDLKitPlugin<{
         const local = { ...options };
         const models = new Map<string, Schema>();
         function input(value: SchemaInput | Schema, sourceSide = false) {
-          if (typeof value === "string" || !("getTable" in value)) return value;
+          // Pass invalid JavaScript inputs to the same snapshot validator as diffSchemas.
+          if (
+            typeof value !== "object" ||
+            value === null ||
+            !("getTable" in value)
+          )
+            return value;
           const sql = context.source(value);
           if (
             withoutSeeds.has(value) &&
@@ -151,4 +163,29 @@ export const diff: DDLKitPlugin<{
       },
     };
   },
+};
+
+/** Compare two SQL inputs with one pinned database configuration.
+ * SchemaDiff in type position remains the legacy result type. */
+export const SchemaDiff: new (config: DatabaseConfig) => {
+  compare(currentSQL: string, desiredSQL: string): SchemaDiff;
+} = class SchemaDiff {
+  readonly #config;
+  constructor(config: DatabaseConfig) {
+    this.#config = new DDLKit(config).config;
+  }
+  compare(currentSQL: string, desiredSQL: string) {
+    if (
+      arguments.length !== 2 ||
+      typeof currentSQL !== "string" ||
+      typeof desiredSQL !== "string"
+    )
+      throw new TypeError("compare expects exactly two SQL strings");
+    return diffSchemas(
+      currentSQL,
+      desiredSQL,
+      this.#config,
+      automaticOptions(),
+    );
+  }
 };

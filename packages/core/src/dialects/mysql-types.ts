@@ -54,12 +54,14 @@ export function mysqlCollation(s: Stream, modifiers: string[]) {
   else s.identifier();
   modifiers.push(s.source(start));
 }
-export function mysqlType(s: Stream) {
+export function mysqlType(s: Stream, version: string) {
   const { here, is, eat, take, peek, fail, need, source, identifier } = s;
   const start = here(),
     national = eat("NATIONAL");
   const base = peek()?.text.toUpperCase() ?? "",
     family = families.get(base);
+  if (version === "8.4" && base === "VECTOR")
+    return fail("VECTOR is not available in MySQL 8.4");
   if (
     !family ||
     (national &&

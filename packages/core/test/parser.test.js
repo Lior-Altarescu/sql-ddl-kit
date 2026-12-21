@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { parse, tokenize, SqlSyntaxError } from "../dist/index.js";
 
 for (const [dialect, versions] of Object.entries({
-  mysql: ["9.7", "26.7", "26.10"],
+  mysql: ["8.4", "9.7", "26.7", "26.10"],
   postgresql: ["18", "19"],
 })) {
   const sql = readFileSync(new URL(dialect + ".sql", import.meta.url), "utf8");

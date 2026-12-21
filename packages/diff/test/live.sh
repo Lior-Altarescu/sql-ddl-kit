@@ -25,6 +25,17 @@ probe() (
     if docker exec "$id" sh -c 'case $(cat /proc/1/comm) in postgres|mysqld) exit 0;; *) exit 1;; esac' && query 'SELECT 1;' &>/dev/null; then break; fi
     sleep 1
   done
+  if [[ -n ${DIFF_SUITES:-} ]]; then
+    for suite in $DIFF_SUITES; do
+      [[ $suite =~ ^[a-z0-9-]+$ ]] || exit 2
+      node "test/$suite.js" "$id" "$dialect" "$version"
+    done
+    exit 0
+  fi
+  if [[ ${EXPRESSIONS_ONLY:-} == 1 ]]; then
+    node test/expressions-live.js "$id" "$dialect" "$version"
+    if [[ ${EXAMPLES_ONLY:-} != 1 ]]; then exit 0; fi
+  fi
   if [[ ${EXAMPLES_ONLY:-} == 1 ]]; then node test/examples-live.js "$id" "$dialect" "$version"; exit 0; fi
   if [[ ${RISK_ONLY:-} == 1 ]]; then node test/risk-live.js "$id" "$dialect" "$version"; exit 0; fi
   if [[ ${MYSQL_COST_ONLY:-} == 1 ]]; then node test/mysql-cost-live.js "$id" "$dialect" "$version"; exit 0; fi
@@ -84,9 +95,10 @@ JS
   node test/planning-live.js "$id" "$dialect" "$version" "$mode"
   node test/objects-live.js "$id" "$dialect" "$version"
   node test/render-live.js "$id" "$dialect" "$version"
+  if [[ $dialect == mysql ]]; then node test/mysql-bundled-live.js "$id" "$dialect" "$version"; fi
   echo "$image matched desired catalog and preserved existing row"
 )
-images=(postgres:18 postgres:19 mysql:9.7 mysql:26.7 mysql:26.10 pgvector/pgvector:pg18 pgvector/pgvector:pg19)
-if [[ ${EXAMPLES_ONLY:-} == 1 || ${RISK_ONLY:-} == 1 || ${SCALE_ONLY:-} == 1 || ${IMPACT_ONLY:-} == 1 || ${SCOPE_ONLY:-} == 1 || ${PREFLIGHT_ONLY:-} == 1 || ${LARGE_ONLY:-} == 1 || ${INDEX_ONLY:-} == 1 || ${VERIFY_ONLY:-} == 1 ]]; then images=(postgres:18 postgres:19 mysql:9.7 mysql:26.7 mysql:26.10); fi
+images=(postgres:18 postgres:19 mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10 pgvector/pgvector:pg18 pgvector/pgvector:pg19)
+if [[ ${EXPRESSIONS_ONLY:-} == 1 || ${EXAMPLES_ONLY:-} == 1 || ${RISK_ONLY:-} == 1 || ${SCALE_ONLY:-} == 1 || ${IMPACT_ONLY:-} == 1 || ${SCOPE_ONLY:-} == 1 || ${PREFLIGHT_ONLY:-} == 1 || ${LARGE_ONLY:-} == 1 || ${INDEX_ONLY:-} == 1 || ${VERIFY_ONLY:-} == 1 ]]; then images=(postgres:18 postgres:19 mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10); fi
 if (( $# )); then images=("$@"); fi
 for image in "${images[@]}"; do probe "$image"; done

@@ -102,7 +102,7 @@ export interface FunctionSignature {
   returnsSet?: boolean;
 }
 export type MySQLConfig = MysqlSettings &
-  SqlLimits & { dialect: "mysql"; version?: "9.7" | "26.7" | "26.10" };
+  SqlLimits & { dialect: "mysql"; version?: "8.4" | "9.7" | "26.7" | "26.10" };
 export type PostgreSQLConfig = PostgresSettings &
   SqlLimits & { dialect: "postgresql"; version?: "18" | "19" };
 export type DatabaseConfig = MySQLConfig | PostgreSQLConfig;

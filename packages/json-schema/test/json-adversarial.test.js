@@ -52,18 +52,16 @@ test("special SQL column names require actual keys and enforce values in both dr
       "hasOwnProperty",
     ]) {
       const sql = 'create table t("' + key + '" int)';
-      for (const mode of ["select", "insert"]) {
-        const doc = generate(sql, { dialect: "postgresql", draft, mode })
-          .schemas.t;
-        const v = new A({ strict: true }).compile(
-          JSON.parse(JSON.stringify(doc)),
-        );
-        assert.equal(v({}), mode === "insert");
-        assert.ok(v({ [key]: null }));
-        assert.ok(v({ [key]: 42 }));
-        assert.ok(!v({ [key]: "42" }));
-        assert.ok(!v({ [key + "X"]: 42 }));
-      }
+
+      const doc = generate(sql, { dialect: "postgresql", draft }).schemas.t;
+      const v = new A({ strict: true }).compile(
+        JSON.parse(JSON.stringify(doc)),
+      );
+      assert.equal(v({}), false);
+      assert.ok(v({ [key]: null }));
+      assert.ok(v({ [key]: 42 }));
+      assert.ok(!v({ [key]: "42" }));
+      assert.ok(!v({ [key + "X"]: 42 }));
     }
   }
 });
