@@ -1,3 +1,4 @@
+import { clauseChildren } from "./parser/window.js";
 import type { DependencyNode } from "sql-ddl-kit-types";
 export type { DependencyNode } from "sql-ddl-kit-types";
 import type { CreateTable, CreateIndex, CreateView } from "./ast.js";
@@ -5,10 +6,16 @@ import type { Expression } from "./parser/expression.js";
 
 export function children(e: Expression): Expression[] {
   switch (e.kind) {
+    // Local table columns inside a SELECT never belong to the enclosing
+    // table. Without a FROM clause, expressions can reference its columns.
+    case "Subquery":
+      return e.select.from || e.setOperations.length
+        ? []
+        : e.select.items.map((item) => item.expression);
     case "Call":
-      return e.args;
+      return e.aggregate ? [...e.args, ...clauseChildren(e.aggregate)] : e.args;
     case "Binary":
-      return [e.left, e.right];
+      return e.escape ? [e.left, e.right, e.escape] : [e.left, e.right];
     case "Subscript":
       return [e.operand, e.index];
     case "Group":
@@ -35,6 +42,7 @@ export function buildDependencies(
   indexes: CreateIndex[],
   implicit: { table: string[]; name: string; columns: string[] }[],
   views: Iterable<CreateView>,
+  mysql: boolean,
 ) {
   const nodes: DependencyNode[] = [],
     edges: { from: number; to: number }[] = [];
@@ -42,7 +50,7 @@ export function buildDependencies(
     back = new Map<number, Set<number>>();
   const columns = new Map<string, number>();
   const key = (table: string[], name: string) =>
-    JSON.stringify([...table, name]);
+    JSON.stringify([...table, mysql ? name.toLowerCase() : name]);
   const lookup = (table: string[], name: string) =>
     columns.get(key(table, name));
   function connect(from: number | undefined, to: number) {

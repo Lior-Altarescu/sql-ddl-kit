@@ -1,4 +1,4 @@
-import { textToInteger } from "../casts.js";
+import { needsTextCast } from "../casts.js";
 import {
   getFunctions,
   type Column,
@@ -165,6 +165,25 @@ function alterColumn(before: Column, after: Column, ctx: RiskContext): Profile {
       "conditional",
     );
   if (JSON.stringify(a) === JSON.stringify(b)) {
+    const oldGeneration = before.constraints.find(
+      (c) => c.kind === "Generated",
+    );
+    const generation = after.constraints.find((c) => c.kind === "Generated");
+    if (
+      oldGeneration &&
+      generation &&
+      JSON.stringify(oldGeneration.tree) !== JSON.stringify(generation.tree)
+    ) {
+      const stored = generation.storage === "stored";
+      return result(
+        "high",
+        stored
+          ? "Recomputing stored generated values rewrites existing rows."
+          : "Changing a virtual expression changes computed values under an exclusive lock.",
+        stored,
+        stored ? true : "conditional",
+      );
+    }
     if (validate) return validation();
     if (
       after.constraints.some(
@@ -221,6 +240,33 @@ function alterColumn(before: Column, after: Column, ctx: RiskContext): Profile {
           true,
         );
     }
+    // A wider numeric precision keeps the existing representation only
+    // when the scale stays fixed. A higher scale still needs a rewrite.
+    if (
+      a.name === b.name &&
+      ["numeric", "time", "timetz", "timestamp", "timestamptz"].includes(a.name)
+    ) {
+      if (
+        a.name === "numeric" &&
+        b.arguments.length &&
+        (Number(b.arguments[0]) < Number(a.arguments[0]) ||
+          a.arguments[1] !== b.arguments[1])
+      )
+        return result(
+          "high",
+          "Changing numeric scale or reducing precision rewrites the table and may reject values outside the new range.",
+          true,
+          true,
+        );
+      return validate
+        ? validation()
+        : result(
+            "low",
+            "Relaxing precision retains existing storage under an exclusive lock.",
+            false,
+            false,
+          );
+    }
     if (a.name === "bigint" && b.name === "timestamp")
       return result(
         "high",
@@ -228,13 +274,25 @@ function alterColumn(before: Column, after: Column, ctx: RiskContext): Profile {
         true,
         true,
       );
-    if (textToInteger(before, after))
+    if (needsTextCast(before, after)) {
+      if (
+        /^(numeric|real|double precision|float|date|time|timetz|timestamp|timestamptz|interval|jsonb)$/.test(
+          b.name,
+        )
+      )
+        return result(
+          "critical",
+          "Converting text rewrites the table and may silently round, normalize or discard parts of the original value. Check precision, date settings and JSON keys.",
+          true,
+          true,
+        );
       return result(
         "high",
-        "Casting text to integers rewrites the table and rejects invalid or out-of-range values.",
+        "Casting text rewrites the table and rejects invalid or out-of-range values.",
         true,
         true,
       );
+    }
     const widths = ["smallint", "int", "bigint"];
     if (widths.includes(a.name) && widths.includes(b.name))
       return result(
@@ -290,7 +348,7 @@ export function postgresRisk(
     if (kind === "drop")
       return result(
         "critical",
-        "Dropping the column removes access to its values without reclaiming row storage.",
+        "Dropping the column removes access to its values without reclaiming row storage. Dropped columns still count toward the 1,600-column limit.",
         false,
         false,
       );

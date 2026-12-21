@@ -1,4 +1,10 @@
-import { buildSchema, type Schema, type Constraint } from "sql-ddl-kit";
+import {
+  DDLKit,
+  buildSchema,
+  type DatabaseConfig,
+  type Schema,
+  type Constraint,
+} from "sql-ddl-kit";
 import type { Options, JsonSchema, Result, Warn, Document } from "./model.js";
 import { mapType, domainConstraints, nullable } from "./types.js";
 import { applyCheck } from "./checks.js";
@@ -15,6 +21,28 @@ export type {
 
 export function generateJsonSchema(sql: string, options: Options): Result {
   return fromSchema(buildSchema(sql, options), options);
+}
+
+// Only include direct references in this expression. The dependency graph's
+// transitive closure would include inputs of other generated columns too.
+function inputs(
+  tree: Extract<Constraint, { kind: "Generated" }>["tree"],
+  names: Map<string, string>,
+  mysql: boolean,
+) {
+  const result = new Set<string>();
+  function visit(node: unknown): void {
+    if (!node || typeof node !== "object") return;
+    if ("kind" in node && node.kind === "Reference") {
+      const ref = (node as { name: string[]; kind: "Reference" }).name.at(-1)!;
+      const name = names.get(mysql ? ref.toLowerCase() : ref);
+      if (name !== undefined) result.add(name);
+      return;
+    }
+    for (const child of Object.values(node)) visit(child);
+  }
+  visit(tree);
+  return [...result];
 }
 
 function literal(text: string, schema: JsonSchema) {
@@ -44,22 +72,26 @@ function literal(text: string, schema: JsonSchema) {
 
 export function fromSchema(db: Schema, options: Options): Result {
   const {
-    mode = "select",
     draft = "2020-12",
     jsonColumns = "permissive",
     overrides = {},
   } = options;
   if (
-    !["select", "insert", "update"].includes(mode) ||
     !["nested", "flat"].includes(options.relationships ?? "flat") ||
     !["2020-12", "7"].includes(draft) ||
     !["permissive", "inferred", "explicit"].includes(jsonColumns)
   )
     throw new TypeError(
-      "Unsupported mode, draft, relationship or JSON column policy",
+      "Unsupported draft, relationship or JSON column policy",
     );
-  if (options.relationships === "nested" && mode !== "select")
-    throw new TypeError("Nested relationships require select mode");
+  for (const key of ["mode", "includeIdentity"]) {
+    if (Object.hasOwn(options, key))
+      throw new TypeError(
+        "Removed JSON Schema option " +
+          key +
+          ". Omit it to generate a complete row schema.",
+      );
+  }
   const result: Result = {
     schemas: Object.create(null),
     diagnostics: [],
@@ -91,9 +123,7 @@ export function fromSchema(db: Schema, options: Options): Result {
         draft === "7"
           ? "http://json-schema.org/draft-07/schema#"
           : "https://json-schema.org/draft/2020-12/schema",
-      title:
-        key +
-        (mode === "select" ? "" : mode === "insert" ? "Insert" : "Update"),
+      title: key,
       type: "object",
       properties,
       additionalProperties: false,
@@ -108,6 +138,16 @@ export function fromSchema(db: Schema, options: Options): Result {
         c.kind === "PrimaryKey" ? c.columns : [],
       ),
     );
+    const mysql = options.dialect === "mysql";
+    const names =
+      options.includeGeneratedExpressions === true
+        ? new Map(
+            table.columns.map(({ name }) => [
+              mysql ? name.toLowerCase() : name,
+              name,
+            ]),
+          )
+        : undefined;
     const finish: Array<() => void> = [];
     const checks: Constraint[] = [...table.constraints];
     for (const col of table.columns) {
@@ -126,21 +166,10 @@ export function fromSchema(db: Schema, options: Options): Result {
         /^serial$/i.test(dataType.name) ||
         (options.dialect === "postgresql" &&
           /^(smallserial|bigserial|serial[248]?)$/i.test(dataType.name));
-      const generated = has("Generated");
-      if (
-        mode !== "select" &&
-        (generated ||
-          (identity && !options.includeIdentity) ||
-          (pk && mode === "update"))
-      )
-        continue;
+      const generated = constraints.find((c) => c.kind === "Generated");
       const notNull = pk || identity || has("NotNull");
       const def = constraints.find((c) => c.kind === "Default");
-      if (
-        mode === "select" ||
-        (mode === "insert" && notNull && !def && !identity)
-      )
-        required.push(name);
+      required.push(name);
       const path = key + "." + name;
       let schema: JsonSchema;
       if (Object.hasOwn(overrides, path)) {
@@ -173,7 +202,15 @@ export function fromSchema(db: Schema, options: Options): Result {
       finish.push(() => {
         let value = properties[name];
         const annotations: Record<string, unknown> = {};
-        if (generated) annotations.readOnly = true;
+        if (generated) {
+          annotations.readOnly = true;
+          if (names)
+            annotations["x-sql-generated"] = {
+              sourceSql: generated.expression,
+              storage: generated.storage,
+              dependencies: inputs(generated.tree, names, mysql),
+            };
+        }
         if (def) {
           const v = literal(def.expression, value);
           if (v !== undefined) annotations.default = v;
@@ -194,13 +231,12 @@ export function fromSchema(db: Schema, options: Options): Result {
     }
     for (const c of checks)
       if (c.kind === "Check" && c.enforced !== false) {
-        if (c.notValid && mode === "select")
+        if (c.notValid)
           warn()("NOT_VALID_CHECK", "Existing rows may not satisfy this CHECK");
         else applyCheck(c.tree, properties, options, warn());
       }
     for (const wrap of finish) wrap();
     if (required.length) document.required = required;
-    if (mode === "update") document.minProperties = 1;
   }
   if (options.relationships === "nested") nest(result, options, db);
   else for (const doc of Object.values(result.schemas)) guardNames(doc);
@@ -225,3 +261,14 @@ export const jsonSchema: DDLKitPlugin<{
     };
   },
 };
+
+/** Generate JSON Schema directly from SQL using the shared parser. */
+export class JSONSchemaGenerator {
+  readonly #kit;
+  constructor(config: DatabaseConfig) {
+    this.#kit = new DDLKit(config).use(jsonSchema);
+  }
+  generate(sql: string, options?: JsonSchemaOptions): Result {
+    return this.#kit.jsonSchema(sql, options);
+  }
+}

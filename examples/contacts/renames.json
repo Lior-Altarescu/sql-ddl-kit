@@ -1,0 +1,8 @@
+[
+  {
+    "object": "column",
+    "table": ["contacts"],
+    "from": "email",
+    "to": "email_address"
+  }
+]

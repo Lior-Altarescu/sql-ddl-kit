@@ -183,3 +183,10 @@ test("reordering DEFAULT and NOT NULL leaves the catalog unchanged", () => {
     different(left, right.replace("not null", ""), target);
   }
 });
+test("LIKE ESCAPE expressions participate in normalization", () => {
+  same(
+    'create table t(s text, esc text, check(s like s escape "esc"))',
+    "create table t(s text, esc text, check(s like s escape esc))",
+    pg,
+  );
+});

@@ -6,7 +6,7 @@ const [id, image] = process.argv.slice(2),
   [db, version] = image.split(":"),
   pg = db === "postgres";
 const target = { dialect: pg ? "postgresql" : "mysql", version };
-const { parent, cases } = constraintCases(pg);
+const { parent, cases } = constraintCases(pg, version);
 function live(schema, statements) {
   const input = [
     pg
@@ -69,3 +69,41 @@ console.log(
   cases.length,
   "constraint and storage cases matched, including replay of accepted DDL",
 );
+
+if (!pg) {
+  // Invalid references only survive when the engine ignored the inline clause.
+  const ddl = `
+    CREATE TABLE fk_probe(
+      x INT REFERENCES parent(id),
+      y INT,
+      FOREIGN KEY(y) REFERENCES parent(id)
+    );
+    ALTER TABLE fk_probe ADD COLUMN z INT REFERENCES parent(id);`;
+  const result = spawnSync(
+    "docker",
+    ["exec", "-i", id, "mysql", "-uroot", "-NBrf", "ddl_constraints"],
+    {
+      encoding: "utf8",
+      input:
+        ddl +
+        `
+        INSERT INTO parent(id) VALUES (1);
+        INSERT INTO fk_probe VALUES (1,1,1);
+        INSERT INTO fk_probe VALUES (2,1,1);
+        INSERT INTO fk_probe VALUES (1,2,1);
+        INSERT INTO fk_probe VALUES (1,1,2);
+        SELECT x,y,z FROM fk_probe ORDER BY x,y,z;
+      `,
+    },
+  );
+  assert.equal(result.status, 0, result.stderr);
+  const errors = result.stderr.trim().split("\n");
+  assert.equal(errors.length, version === "8.4" ? 1 : 3, result.stderr);
+  for (const error of errors) assert.match(error, /^ERROR 1452 /);
+  const rows = result.stdout.trim().split("\n");
+  assert.deepEqual(
+    rows,
+    version === "8.4" ? ["1\t1\t1", "1\t1\t2", "2\t1\t1"] : ["1\t1\t1"],
+  );
+  console.log(image, "inline and table-level foreign key enforcement verified");
+}

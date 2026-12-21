@@ -21,7 +21,7 @@ export const mysql = {
   strictColumnConstraints: false,
   domains: false,
   sequences: false,
-  versions: ["9.7", "26.7", "26.10"] as const,
+  versions: ["8.4", "9.7", "26.7", "26.10"] as const,
   identifierQuote: "`",
   normalizeIdentifier: (text: string) => text,
   nestedComments: false,

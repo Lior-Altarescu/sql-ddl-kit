@@ -17,13 +17,13 @@ const shapes = {
   diff: {
     object: ["Algorithm", "RiskLevel", "TableLocks", "diff"],
     function:
-      "assessImpact assessRisk columnOrderQuery compareTables diffSchemas inspectMysqlProgress introspectSchema planMigration planPreflight readRiskContext readSnapshot runPreflight suggestRenames".split(
+      "SchemaDiff assessImpact assessRisk columnOrderQuery compareTables diffSchemas inspectMysqlProgress introspectSchema planMigration planPreflight readRiskContext readSnapshot runPreflight suggestRenames".split(
         " ",
       ),
   },
   "json-schema": {
     object: ["jsonSchema"],
-    function: ["fromSchema", "generateJsonSchema"],
+    function: ["JSONSchemaGenerator", "fromSchema", "generateJsonSchema"],
   },
 };
 for (const [key, name] of Object.entries(packages)) {

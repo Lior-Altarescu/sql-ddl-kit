@@ -131,7 +131,7 @@ try {
     else assert.ok(output.endsWith(expected[2]), output);
     outputs++;
   }
-  assert.equal(outputs, 8);
+  assert.equal(outputs, 9);
   console.log(
     snippets.length,
     "README module examples loaded and",
@@ -142,7 +142,12 @@ try {
   const suite = join(tmp, "node_modules", pkg.name, "test");
   mkdirSync(suite);
   const cases = readdirSync("test").filter((f) => f.endsWith(".test.js"));
-  for (const f of [...cases, "sandbox.js"])
+  for (const f of [
+    ...cases,
+    "sandbox.js",
+    "expression-fixtures.js",
+    "seeded-pairs.js",
+  ])
     copyFileSync(join("test", f), join(suite, f));
   run(process.execPath, [
     "--test",

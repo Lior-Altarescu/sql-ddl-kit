@@ -1,6 +1,6 @@
 {
   "name": "sql-ddl-kit-json-schema",
-  "version": "0.2.0",
+  "version": "0.4.0",
   "private": false,
   "homepage": "https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/packages/json-schema#readme",
   "bugs": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues",
@@ -13,7 +13,7 @@
     "typescript",
     "validation"
   ],
-  "description": "Generate JSON Schema for MySQL and PostgreSQL rows, inserts and updates from SQL DDL and migrations.",
+  "description": "Generate JSON Schema for MySQL and PostgreSQL complete rows from SQL DDL and migrations.",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -37,7 +37,7 @@
     "dist/**/*.d.ts"
   ],
   "dependencies": {
-    "sql-ddl-kit": "^0.2.0"
+    "sql-ddl-kit": "^0.3.0"
   },
   "scripts": {
     "build": "tsc",

@@ -81,9 +81,9 @@ test("MySQL modifies attributes without duplicating retained keys and reorders a
   assert.match(sql, /FIRST/);
   assert.match(sql, /AFTER/);
   assert.doesNotMatch(sql, /UNIQUE|PRIMARY/);
-  assert.throws(
-    () => render(my, make("x INT CHECK(x>0)"), make("x BIGINT CHECK(x>0)")),
-    /inline check/,
+  assert.doesNotMatch(
+    render(my, make("x INT CHECK(x>0)"), make("x BIGINT CHECK(x>0)")),
+    /CHECK/i,
   );
 });
 
@@ -225,5 +225,31 @@ test("MySQL refuses lossy case changes and intermediate tables without visible c
   assert.match(
     render(my, make("x INT,y INT"), make("x INT INVISIBLE,y INT")),
     /INVISIBLE/i,
+  );
+});
+
+test("MySQL default-only DDL preserves constraints and temporal syntax", () => {
+  const plain = make("x INT CONSTRAINT positive CHECK (x>0)");
+  const changed = make("x INT DEFAULT 7 CONSTRAINT positive CHECK (x>0)");
+  assert.match(render(my, plain, changed), /ALTER COLUMN .x. SET DEFAULT 7/);
+  assert.match(render(my, changed, plain), /MODIFY COLUMN .x. INT/i);
+  assert.match(
+    render(my, plain, changed.replace("7", "(2+5)")),
+    /SET DEFAULT \(2 \+ 5\)/,
+  );
+  for (const fn of ["CURRENT_TIMESTAMP", "CURRENT_TIMESTAMP()"])
+    assert.match(
+      render(my, make("x TIMESTAMP"), make("x TIMESTAMP DEFAULT " + fn)),
+      /MODIFY COLUMN/,
+    );
+  const parent = "CREATE TABLE p(id INT PRIMARY KEY);";
+  assert.throws(
+    () =>
+      render(
+        my,
+        parent + make("x INT REFERENCES p(id)"),
+        parent + make("x INT NOT NULL REFERENCES p(id)"),
+      ),
+    /inline reference/,
   );
 });

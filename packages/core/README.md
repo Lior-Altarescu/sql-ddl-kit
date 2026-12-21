@@ -1,8 +1,8 @@
-# SQL DDL Kit
+![SQL DDL Kit schema parser](https://raw.githubusercontent.com/Lior-Altarescu/sql-ddl-kit/main/docs/assets/core.svg)
 
-Parse MySQL and PostgreSQL table DDL into JavaScript objects. Replay migrations, check generated expressions and trace dependencies from JSON keys to indexes. Runs offline with **zero runtime dependencies**.
+# sql-ddl-kit
 
-[Guides](https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/docs) · [API reference](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md) · [GitHub](https://github.com/Lior-Altarescu/sql-ddl-kit) · [MIT](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/LICENSE)
+Parse MySQL and PostgreSQL table definitions, validate expressions and trace a JSON key to the index that depends on it. Runs offline on Node.js 22+.
 
 ## Install
 
@@ -14,34 +14,29 @@ Requires Node.js 22 or later. The package ships ESM and TypeScript declarations.
 
 ## Configure a parser once
 
+Use `parse(sql)` to inspect statements. Use `buildSchema(sql)` when you need to inspect the resulting tables after replaying DDL. The standalone diff and JSON Schema packages accept raw SQL directly.
+
 ```js
 import { DDLKit } from "sql-ddl-kit";
 
 const kit = new DDLKit({ dialect: "postgresql", version: "18" });
-const schema = kit.buildSchema("CREATE TABLE users(id INT PRIMARY KEY);");
-console.log(kit.validate(schema).valid);
+const statements = kit.parse("CREATE TABLE users(id INT PRIMARY KEY);");
+console.log(statements[0].kind);
 ```
 
 ```text
-true
+CreateTable
 ```
 
-Core 0.2.x re-exports `DatabaseConfig`, `Schema` and the plugin interfaces from [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). This dependency contains declarations only. You can import both the runtime class and types from core.
+Use `{ dialect: "mysql", version: "8.4" }` for MySQL 8.4 LTS. Pinning the version selects its function catalog and rejects unsupported types such as `VECTOR`.
 
-```ts
-import { DDLKit, type DatabaseConfig, type Schema } from "sql-ddl-kit";
+## Reuse the schema
 
-const config = { dialect: "mysql", version: "9.7" } satisfies DatabaseConfig;
-const kit = new DDLKit(config);
-const model: Schema = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
-console.log(model.tables.length); // 1
-```
+Pass SQL directly to `kit.parse(sql)` or `kit.validate(sql)`. For a single task, `JSONSchemaGenerator.generate(sql)` and `SchemaDiff.compare(current, desired)` are instance methods in the companion packages. To share work across plugins, call `kit.buildSchema(sql)` once and reuse that model on the same kit instance. The [offline review example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) validates the desired model, generates a complete row schema and compares it with the current table definition. Check both `valid` and `complete` when interpreting validation results.
 
-Register plugins before preparing models. A prepared model belongs to the instance that built it. When upgrading from 0.1.x, recompile exhaustive AST handlers for the new statement and action variants. See [configured instances](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md#configured-instances).
+## Change a formula
 
-## Migration support in 0.2.0
-
-Replay MySQL table option changes, repartitioning and standalone spatial indexes. For PostgreSQL, track leaf partition attachment and detachment. See the [table change fields](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md#table-changes-in-020) when reading `ALTER TABLE` statements with an empty `actions` array.
+PostgreSQL `ALTER TABLE products ALTER COLUMN total SET EXPRESSION AS (price + coalesce(tax, 0))` produces a `SetExpression` action. Replay the statement with the original definition to refresh the dependency graph. In TypeScript, also handle `Subquery` when switching on expression kinds. See [the upgrade guide](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-0.3.md).
 
 ## Parse a table
 
@@ -68,6 +63,9 @@ console.log(JSON.stringify({
 
 The example selects names and types from the AST. A [full MySQL AST example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/examples/documents.ast.json) includes constraints, expression nodes and source positions. A qualified name like `public.posts` has two parts.
 
+<details>
+<summary>MySQL 8.4 · Follow a JSON path through a generated hash</summary>
+
 ## MySQL · Trace a generated hash
 
 Which index reads `metadata` through a generated column? Start with the source column and follow its dependents.
@@ -84,7 +82,7 @@ const schema = buildSchema(`
     ) VIRTUAL,
     INDEX idx_path_sha (path_sha)
   );
-`, { dialect: "mysql", version: "26.10" });
+`, { dialect: "mysql", version: "8.4" });
 
 const graph = schema.dependencyGraph;
 const column = graph.column("documents", "metadata");
@@ -98,6 +96,11 @@ console.log(JSON.stringify(graph.dependentsOf(column.id).map(n => n.name)));
 ```
 
 Use `dependenciesOf(id)` to walk in the other direction. IDs are local to a graph. See [dependency traversal](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/dependency-graph.md) and [dynamic JSON paths](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/json-paths.md).
+
+</details>
+
+<details>
+<summary>PostgreSQL · Replay a migration</summary>
 
 ## PostgreSQL · Replay a migration
 
@@ -125,6 +128,8 @@ console.log(JSON.stringify({
   "indexes": ["events_kind_idx"]
 }
 ```
+
+</details>
 
 ## Validate before deployment
 
@@ -154,6 +159,22 @@ console.log(JSON.stringify({
 
 Syntax failures throw `SqlSyntaxError` with a position. Schema replay can also throw, for example when altering a missing table. [Read the validation guide](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/validation.md).
 
+<details>
+<summary>TypeScript, plugins and public API</summary>
+
+Core 0.3.x re-exports `DatabaseConfig`, `Schema` and the plugin interfaces from [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). This dependency contains declarations only. You can import both the runtime class and types from core.
+
+```ts
+import { DDLKit, type DatabaseConfig, type Schema } from "sql-ddl-kit";
+
+const config = { dialect: "mysql", version: "8.4" } satisfies DatabaseConfig;
+const kit = new DDLKit(config);
+const model: Schema = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
+console.log(model.tables.length); // 1
+```
+
+Register plugins before preparing models. A prepared model belongs to the instance that built it. When upgrading from 0.1.x, recompile exhaustive AST handlers for the new statement and action variants. See [configured instances](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md#configured-instances).
+
 ## API at a glance
 
 | Task | Exports |
@@ -164,14 +185,19 @@ Syntax failures throw `SqlSyntaxError` with a position. Schema replay can also t
 | Inspect target capabilities | `getFunctions`, `getCollations`, `getExtensionTypes`, `checkDomainValue` |
 | Discover PostgreSQL metadata | `discoverPostgresCatalog`, `postgresCatalogSQL`, `postgresTarget` |
 
+</details>
+
 ## Supported targets
 
 | Dialect | Tested versions |
 | --- | --- |
-| `mysql` | `9.7`, `26.7`, `26.10` |
+| `mysql` | `8.4`, `9.7`, `26.7`, `26.10` |
 | `postgresql` | `18`, `19` |
 
 Pin the target version for repeatable results. [Local benchmarks](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/PERFORMANCE.md) measured median parse times of 343 ms for MySQL and 414 ms for PostgreSQL on 15,000 synthetic DDL statements. Measure your own workload before sizing a service.
+
+<details>
+<summary>PostgreSQL · Export extension metadata for offline analysis</summary>
 
 ## Export a PostgreSQL catalog for offline use
 
@@ -182,6 +208,8 @@ npx --no-install ddl-pg-catalog > postgres.catalog.json
 ```
 
 Keep the file private. Pass its parsed JSON to `postgresTarget` to use it offline. [Configure PostgreSQL extensions](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/extensions.md).
+
+</details>
 
 ## Limits
 

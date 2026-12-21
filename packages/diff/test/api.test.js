@@ -5,6 +5,7 @@ test("public ESM entry point exposes the reviewed API", () => {
   assert.deepEqual(Object.keys(api), [
     "Algorithm",
     "RiskLevel",
+    "SchemaDiff",
     "TableLocks",
     "assessImpact",
     "assessRisk",

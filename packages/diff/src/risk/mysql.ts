@@ -76,11 +76,52 @@ function alter(
   target: MysqlTarget,
   ctx: RiskContext,
 ): Profile {
+  const profile = columnChange(a, b, target, ctx);
+  const required = (column: Column) =>
+    column.constraints.some((c) => c.kind === "NotNull");
+  if (required(a) || !required(b) || strictMode(target)) return profile;
+  if (target.sqlMode !== undefined)
+    return copy(
+      "Without strict mode MySQL can replace existing NULLs with implicit defaults.",
+      true,
+    );
+  return cost(
+    "critical",
+    "Strict mode rejects existing NULLs. Without strict mode MySQL copies the table and can replace NULLs with implicit defaults.",
+    profile.algorithm === "COPY" ? "COPY" : "DEFAULT",
+    profile.lock,
+    true,
+    true,
+  );
+}
+function columnChange(
+  a: Column,
+  b: Column,
+  target: MysqlTarget,
+  ctx: RiskContext,
+): Profile {
   const prev = a.dataType,
     next = b.dataType;
   const structural = (col: Column) =>
     col.constraints.filter((c) => c.kind !== "Default");
+  const oldGeneration = a.constraints.find((c) => c.kind === "Generated");
+  const generation = b.constraints.find((c) => c.kind === "Generated");
+  if (!oldGeneration && generation?.storage === "stored")
+    return copy(
+      "Recomputing the column replaces existing values with generated values.",
+      true,
+    );
   if (same(prev, next)) {
+    if (oldGeneration?.storage === "stored" && !generation)
+      return copy("Existing generated values become ordinary stored values.");
+    if (
+      oldGeneration &&
+      generation &&
+      !same(oldGeneration.tree, generation.tree)
+    )
+      return copy(
+        "The generated expression changes. Existing rows can produce different values.",
+      );
     if (same(structural(a), structural(b)))
       return cost(
         "low",
@@ -97,14 +138,15 @@ function alter(
   const from = prev.name.toLowerCase(),
     to = next.name.toLowerCase();
   if (
-    from === "varchar" &&
+    (from === "varchar" || from === "varbinary") &&
     to === from &&
     same(prev.modifiers, next.modifiers)
   ) {
+    const type = from.toUpperCase();
     const oldWidth = Number(prev.arguments[0]),
       newWidth = Number(next.arguments[0]);
-    if (newWidth > oldWidth && same(a.constraints, b.constraints)) {
-      const bytes = varcharBytes(a, target, ctx);
+    if (newWidth > oldWidth && same(structural(a), structural(b))) {
+      const bytes = from === "varbinary" ? 1 : varcharBytes(a, target, ctx);
       if (!bytes)
         return cost(
           "high",
@@ -115,10 +157,10 @@ function alter(
           conditional,
         );
       if (oldWidth * bytes <= 255 && newWidth * bytes > 255)
-        return copy("VARCHAR crosses the 255-byte length-prefix boundary.");
+        return copy(type + " crosses the 255-byte length-prefix boundary.");
       return cost(
         "low",
-        "VARCHAR widening preserves the length-prefix width.",
+        type + " widening preserves the length-prefix width.",
         "INPLACE",
         "NONE",
         false,
@@ -127,7 +169,7 @@ function alter(
     }
     if (newWidth < oldWidth)
       return narrowing(
-        "VARCHAR narrows from " + oldWidth + " to " + newWidth + ".",
+        type + " narrows from " + oldWidth + " to " + newWidth + ".",
         target,
       );
   }
@@ -151,13 +193,16 @@ function alter(
     return copy("The integer storage type changes.");
   return copy("Review conversion and possible changes to stored values.", true);
 }
-function narrowing(reason: string, target: MysqlTarget) {
-  const strict = String(target.sqlMode)
+function strictMode(target: MysqlTarget) {
+  return String(target.sqlMode)
     .split(",")
     .some((m) =>
       /^(strict_trans_tables|strict_all_tables|traditional)$/i.test(m.trim()),
     );
-  if (strict) return copy(reason + " Strict mode rejects incompatible values.");
+}
+function narrowing(reason: string, target: MysqlTarget) {
+  if (strictMode(target))
+    return copy(reason + " Strict mode rejects incompatible values.");
   return copy(
     reason +
       (target.sqlMode === undefined
@@ -252,6 +297,31 @@ export function mysqlRisk(
     );
   }
   if (object === "columnOrder") return rebuild("Stored column order changes.");
+  // The renderer emits a complete partition definition or REMOVE
+  // PARTITIONING. Incremental ADD/DROP PARTITION has different rules.
+  if (engine && object === "partition")
+    return copy(
+      "Replacing the partition layout redistributes existing rows.",
+      true,
+    );
+  if (engine && object === "option" && !ctx.table!.temporary) {
+    if (change.name![0] === "COMMENT")
+      return cost(
+        "low",
+        "Changing the table comment updates metadata. Metadata locks can still wait.",
+        "INPLACE",
+        "METADATA",
+        false,
+        false,
+      );
+    if (
+      change.name![0] === "ROW_FORMAT" &&
+      !ctx.indexes?.some((i) => i.fulltext || i.spatial)
+    )
+      return rebuild(
+        "Changing the InnoDB row format rewrites the stored rows.",
+      );
+  }
   if (object === "partition")
     return cost(
       "critical",
@@ -330,9 +400,11 @@ export function mysqlRisk(
   if (engine) {
     const required =
       kind === "add" && col.constraints.some((c) => c.kind === "NotNull");
+    // MySQL raised this limit in 9.1. Table history is not in CREATE TABLE.
+    const limit = target.version === "8.4" ? 64 : 255;
     return cost(
       required ? "medium" : "low",
-      "InnoDB normally uses INSTANT. Physical row limits or prior instant changes can require a rebuild. Metadata locks can still wait." +
+      `InnoDB normally uses INSTANT. Physical row limits or reaching ${limit} row versions can require a rebuild. Metadata locks can still wait.` +
         (required
           ? " Check the default assigned to existing rows for the new NOT NULL column."
           : ""),

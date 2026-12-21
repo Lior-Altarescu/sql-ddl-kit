@@ -32,6 +32,9 @@ for (const db of [my, pg]) {
   });
   test(db.name + " identifies column order and table metadata", () => {
     const a = db("create table t(a int,b int)");
+    const duplicate = db("create table t(a int,b int)");
+    duplicate.tables[0].columns.push(duplicate.tables[0].columns[0]);
+    assert.throws(() => compareStructure(duplicate, duplicate), /Ambiguous/);
     assert.equal(
       compareStructure(a, db("create table t(b int,a int)"))[0].object,
       "columnOrder",

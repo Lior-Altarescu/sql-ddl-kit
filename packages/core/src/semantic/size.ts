@@ -68,6 +68,11 @@ export function expressionSize(
         length: Array.from(e.text.slice(1, -1).replaceAll("''", "'")).length,
       };
   }
+  if (e.kind === "Call" && e.sqlJson) {
+    if (e.sqlJson.returning)
+      return declaredSize(type, e.sqlJson.returning.arguments, pg);
+    return pg ? {} : { length: 512 };
+  }
   if (pg && e.kind === "Call") {
     const name = e.name.at(-1)!.toLowerCase();
     if (name === "md5") return { length: 32 };
@@ -134,7 +139,7 @@ export function expressionSize(
         "json_unquote",
       ].includes(name)
     )
-      return copy(a);
+      return copy(e.trimDirection ? inputs.at(-1) : a);
     if (["substr", "substring"].includes(name) && a?.length !== undefined) {
       const len = numberArg(e.args[2]);
       return {

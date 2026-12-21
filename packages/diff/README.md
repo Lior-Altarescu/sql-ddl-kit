@@ -1,26 +1,87 @@
+![SQL DDL Kit schema diff](https://raw.githubusercontent.com/Lior-Altarescu/sql-ddl-kit/main/docs/assets/diff.svg)
+
 # sql-ddl-kit-diff
 
-Compare MySQL or PostgreSQL DDL, inspect a live database through your own driver, or review portable catalog snapshots offline. The engine replays each history in memory and reports the differences between the resulting tables, columns, constraints, indexes, options and partitions. Each SQL preview includes risk details and rollback guidance.
-
-Comparing schemas and previewing SQL work offline. Live APIs issue read-only queries through your driver. The package never applies DDL.
-
-**SQL DDL Kit 0.2.x plugin** · Node.js 22+ · ESM · TypeScript declarations · MIT
-
-[Migration review](#postgresql--review-a-migration) · [Rename safety](#review-a-possible-rename) · [SQL preview](#preview-ddl-between-two-schemas) · [Operational impact](#assess-operational-impact) · [Data preflight](#check-existing-rows-before-a-migration) · [Catalog snapshots](#catalog-snapshots) · [Verification](#verification)
-
-## Install
+Compare two MySQL or PostgreSQL schemas and get standard SQL, risk and rollback guidance. The library never applies DDL.
 
 ```sh
-npm install sql-ddl-kit sql-ddl-kit-diff
+npm install sql-ddl-kit-diff
 ```
 
-The package requires `sql-ddl-kit@^0.2.0` for MySQL spatial indexes, encoding changes and PostgreSQL partition operations. To try the examples from a source checkout, run these commands at the repository root.
+[Quick start](#compare-two-definitions) · [Risk levels](#how-risk-is-assessed) · [Rename example](#review-a-possible-rename) · [Limits](#comparison-limits)
 
-```sh
-npm ci
-npm run build
-npm run build -w sql-ddl-kit-diff
+## Compare two definitions
+
+```js
+import { SchemaDiff } from "sql-ddl-kit-diff";
+
+const current = "CREATE TABLE contacts(id INT PRIMARY KEY, email VARCHAR(80));";
+const desired = "CREATE TABLE contacts(id INT PRIMARY KEY, email_address VARCHAR(80));";
+
+const diff = new SchemaDiff({ dialect: "postgresql", version: "18" });
+const result = diff.compare(current, desired);
+
+console.log(result.sql);
 ```
+
+```sql
+ALTER TABLE "contacts" DROP COLUMN "email", ADD COLUMN "email_address" VARCHAR(80);
+```
+
+**This example discards the stored addresses.** The comparator matches columns by name in both dialects. Identical types, positions and index names cannot establish a rename. The result has `risk.level: "critical"`, separate drop and add entries, and `rollbackSQL: null`. For a confirmed rename, see [the explicit API](#review-a-possible-rename).
+
+Simple replacements share one ALTER statement. Check the entire preview when dependent objects require separate steps. SQL is validated by structural replay. Existing rows can still prevent adding a required column.
+
+| Change | MySQL | PostgreSQL |
+| --- | --- | --- |
+| A column gets a different name | Drop and add | Drop and add |
+| A column keeps its name and moves | MODIFY with FIRST or AFTER | Physical reordering requires manual review |
+| A column keeps its name and changes type | MODIFY | ALTER COLUMN TYPE for supported conversions |
+| Both definitions match | `identical: true` | `identical: true` |
+
+MySQL can combine a same-name type change and move in one MODIFY with `changes: ["type", "position"]`. PostgreSQL adds new columns at the end. When the requested order cannot be achieved in place, `identical: false` and empty SQL indicate a blocked preview. Dropped PostgreSQL columns still count toward the 1,600-column limit, so repeated replacements can exhaust a table's available slots.
+
+For MySQL 8.4 LTS, set `{ dialect: "mysql", version: "8.4" }`. Include the storage engine when you know it so the planner can assess the expected table work.
+
+<details>
+<summary>Already using DDLKit? Register the plugin to reuse prepared models</summary>
+
+## Register the diff plugin
+
+Install `sql-ddl-kit` alongside `sql-ddl-kit-diff`. Import `diff` from this package and call `new DDLKit(config).use(diff)`. Register the plugin before building models. Pass raw SQL, snapshots or models from that instance to `kit.diff(current, desired, options)`.
+
+The plugin and `diffSchemas()` retain their explicit rename behavior. Use these APIs when you need manual mappings or a PostgreSQL transaction wrapper.
+
+</details>
+
+## What’s new in 0.2.1
+
+MySQL requires an `AUTO_INCREMENT` column to have a supporting key. Adding them separately can fail with error 1075. The comparator now groups these changes into one statement.
+
+```js
+import { SchemaDiff } from "sql-ddl-kit-diff";
+
+const current = "CREATE TABLE contacts(id INT, email VARCHAR(80));";
+const desired = "CREATE TABLE contacts(id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(80));";
+
+const diff = new SchemaDiff({ dialect: "mysql", version: "8.4" });
+console.log(diff.compare(current, desired).sql);
+```
+
+```sql
+ALTER TABLE `contacts` MODIFY COLUMN `id` INT AUTO_INCREMENT, ADD PRIMARY KEY (`id`);
+```
+
+Review existing IDs for duplicates, nulls and zero values before applying this change. A single statement can still rebuild the table.
+
+- **PostgreSQL** recognizes equivalent identity options such as `INCREMENT 2` and `INCREMENT BY 2`. Changing the sequence cache preserves the next ID.
+- **Expression comparisons** ignore redundant grouping in functional indexes and CHECK constraints while preserving changes that affect the result.
+- **Risk estimates** account for MySQL string length prefixes and PostgreSQL numeric and temporal precision changes.
+- **Large schemas** skip redundant comparisons of unchanged tables. The public API is unchanged.
+
+## Changing a generated column
+
+When a PostgreSQL generated column keeps its type and storage mode, the planner can emit `SET EXPRESSION AS`. A stored formula change rewrites the table. A virtual formula change updates metadata. Both require an exclusive table lock. The equivalent MySQL InnoDB change uses `MODIFY COLUMN` and can copy the table even for a virtual column. Inspect [a pricing example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-0.3.md) before deploying.
 
 ## Read a plan
 
@@ -32,48 +93,59 @@ npm run build -w sql-ddl-kit-diff
 | `risk.changes` | Inspect the affected object, reasons, expected `table_locks` and dialect-specific work. |
 | `rollbackSQL` | If null, read `rollbackReason`. Reversing a definition cannot recover lost rows. |
 
-Use `SchemaDiff` from this package for the result. Input models use the shared `Schema` declaration from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types).
+In TypeScript, `SchemaDiff` in type position still describes the result. Use `InstanceType<typeof SchemaDiff>` for the configured comparator. Input models use the shared `Schema` declaration from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types).
 
-## Register the diff plugin
+## How risk is assessed
 
-```js
-import { DDLKit } from "sql-ddl-kit";
-import { diff } from "sql-ddl-kit-diff";
-const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(diff);
-const source = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
-const desired = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY, title TEXT);");
-console.log(kit.diff(source, desired).sql);
-```
+Read `result.risk.level` first. It combines possible data loss with the cost of changing the table. Even a metadata-only drop can destroy data. Inspect `result.risk.changes` to see which operations drive the rating.
 
-```sql
-ALTER TABLE "docs" ADD COLUMN "title" TEXT;
-```
-
-The third argument to `kit.diff` accepts operation options such as `transaction`. Register the plugin before calling `kit.buildSchema` on extended DDL. Pass prepared models, raw SQL or snapshots to `kit.diff`. Model reuse applies to exact input definitions. The engine independently replays generated structural changes.
-
-### Inspect extended definitions
+| Level | Example |
+|---|---|
+| low | Add a nullable column eligible for an instant InnoDB change |
+| medium | Build a regular InnoDB secondary index while writes continue |
+| high | Copy a table while blocking writes, or reject incompatible rows |
+| critical | Remove stored values, truncate them or silently round them |
 
 ```js
-import { DDLKit } from "sql-ddl-kit";
-import { diff } from "sql-ddl-kit-diff";
+import { diffSchemas } from "sql-ddl-kit-diff";
 
-const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(diff);
-const ddl = "CREATE TABLE docs(id INT PRIMARY KEY);";
-const current = kit.buildSchema(ddl);
-const desired = kit.buildSchema(ddl + " GRANT SELECT ON TABLE docs TO reader;");
-const plan = kit.diff(current, desired);
-console.log(JSON.stringify({
-  objects: desired.objects.map(o => o.object),
-  identical: plan.identical,
-  unchecked: kit.validate(desired).unvalidatedObjects
-}));
+const before = "CREATE TABLE docs (id INT PRIMARY KEY, title VARCHAR(255)) ENGINE=InnoDB;";
+const after = before.replace("255", "50");
+const config = { dialect: "mysql", version: "8.4", sqlMode: ["STRICT_TRANS_TABLES"] };
+console.log(JSON.stringify(diffSchemas(before, after, config).risk.changes[0]));
 ```
 
 ```json
-{"objects":["privilege"],"identical":false,"unchecked":["privilege"]}
+{
+  "object": "column", "table": ["docs"], "kind": "alter", "name": ["title"],
+  "level": "high",
+  "reasons": ["VARCHAR narrows from 255 to 50. Strict mode rejects incompatible values. A table copy blocks writes and needs temporary storage."],
+  "algorithm": "COPY",
+  "table_locks": "writes_blocked"
+}
 ```
 
-`schema.objects` is optional. Extended definitions are frozen with the table model. PostgreSQL inheritance exposes inherited columns to row consumers while preserving the declared column list for DDL generation. Literal seed rows expose a redacted description and row count. The source still requires `ignoreSourceInserts: true` to compare. Destination inserts are rejected. MySQL definer functions still require a matching `mysqlDefiner` in the comparison options. Stored object definitions and the original input may contain sensitive SQL.
+With `sqlMode: []`, oversized values can be truncated. The same change becomes critical. Omitting the mode also calls for conservative review. For PostgreSQL timestamp conversions, supply the session `timeZone` in the planning options. A conversion that avoids a rewrite in UTC may require one elsewhere.
+
+- For `compare()`, `kit.diff()` and `diffSchemas()`, compare `result.risk.level` with `RiskLevel.CRITICAL`. Each entry in `result.risk.changes` has its own `level` and `reasons`. The lower-level `planMigration()` API exposes `summary.risk` and `changes[i].risk.level`.
+- MySQL reports `algorithm` as `INSTANT`, `INPLACE`, `COPY` or `null`. An in-place operation can still rebuild storage.
+- PostgreSQL reports `table_rewrite` as `true` when existing rows must be written to new table storage, `false` when the table avoids a rewrite, or `null` when the available facts cannot determine it. A scan or index build can still be expensive. PostgreSQL chooses the physical operation internally. There is no `ALGORITHM=REWRITE` option. Standard `CREATE INDEX` holds a `SHARE` lock. Reads continue and writes wait until the transaction ends.
+- Comparisons without a dialect omit both fields.
+- `table_locks` describes the expected effect on ordinary reads and writes during the main phase. Even an instant change can wait for a metadata lock. This field does not predict conflicts with other DDL or how long a lock will last.
+
+| TableLocks value | SELECT | INSERT, UPDATE, DELETE |
+|---|---|---|
+| `none` | Available | Available |
+| `writes_blocked` | Available | Blocked |
+| `reads_and_writes_blocked` | Blocked | Blocked |
+| `null` | Unresolved or inapplicable | Unresolved or inapplicable |
+
+Call `kit.diff(source, desired)` to generate ordinary DDL. The planner leaves algorithm and locking clauses out of the SQL and reports the expected database behavior in `risk.changes`. The rollback uses the same policy. Historical execution clauses in the input do not become instructions for new SQL.
+
+For example, on a permanent InnoDB table an ordinary secondary index normally uses `INPLACE` and allows reads and writes. On PostgreSQL the same index blocks writes. If the MySQL engine is absent from the DDL, the planner leaves the physical prediction unresolved. Even with an explicit engine, offline inputs cannot prove the current row-version count, physical limits or lock wait time. See [MySQL online DDL](https://dev.mysql.com/doc/refman/9.7/en/innodb-online-ddl-operations.html) and [PostgreSQL index creation](https://www.postgresql.org/docs/18/sql-createindex.html).
+
+<details>
+<summary>PostgreSQL · Review a migration and check for identical schemas</summary>
 
 ## PostgreSQL • Review a migration
 
@@ -110,7 +182,7 @@ import { diffSchemas } from "sql-ddl-kit-diff";
 const result = diffSchemas(
   "CREATE TABLE docs (id INT PRIMARY KEY);",
   "create table docs(id int primary key)",
-  { dialect: "mysql", version: "9.7" }
+  { dialect: "mysql", version: "8.4" }
 );
 console.log(JSON.stringify(result));
 ```
@@ -142,6 +214,11 @@ Use `{transaction:true}` for PostgreSQL SERIAL conversions between supported int
 
 When adding an identity to an existing PostgreSQL column, ensure existing values are non-null and choose a sequence start that avoids collisions. Changing sequence options preserves its current counter.
 
+</details>
+
+<details>
+<summary>MySQL · Check a narrowing change and handle a possible rename</summary>
+
 ## MySQL • Inspect a changed column
 
 Use `compareTables` to reuse two models built with the same database config.
@@ -150,7 +227,7 @@ Use `compareTables` to reuse two models built with the same database config.
 import { buildSchema } from "sql-ddl-kit";
 import { compareTables } from "sql-ddl-kit-diff";
 
-const config = { dialect: "mysql", version: "26.10" };
+const config = { dialect: "mysql", version: "8.4" };
 const model = size => buildSchema(
   `CREATE TABLE docs (id INT PRIMARY KEY, title VARCHAR(${size}));`,
   config
@@ -171,7 +248,7 @@ The new definition allows shorter titles. Check existing values before applying 
 
 ## Review a possible rename
 
-A removed column and a new one with the same type could represent a rename or two unrelated operations. The default plan represents a drop and an addition. Suggestions never change the SQL.
+Only use a rename mapping when you know both names refer to the same data. The two-input comparator never guesses. The following example uses `diffSchemas()` to compare the default behavior with an explicit rename. [Run the two-input example on local files](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs).
 
 ```js
 import { planMigration, diffSchemas } from "sql-ddl-kit-diff";
@@ -195,54 +272,10 @@ ALTER TABLE "docs" RENAME COLUMN "title" TO "label";
 
 For a table rename, use `{ object: "table", from: ["public", "docs"], to: ["public", "documents"] }`. Column mappings use the original table name. Mappings must be one-to-one within a namespace. Occupied destinations, chains and swaps require a separate migration.
 
-## How risk is assessed
+</details>
 
-Each change has one `risk` object. Its level combines the consequences for stored values with the work and locking required on the table. A metadata-only drop can still be critical.
-
-| Level | Example |
-|---|---|
-| low | Add a nullable column eligible for an instant InnoDB change |
-| medium | Build a regular InnoDB secondary index while writes continue |
-| high | Copy a table while blocking writes, or reject incompatible rows |
-| critical | Remove stored values, truncate them or silently round them |
-
-```js
-import { diffSchemas } from "sql-ddl-kit-diff";
-
-const before = "CREATE TABLE docs (id INT PRIMARY KEY, title VARCHAR(255)) ENGINE=InnoDB;";
-const after = before.replace("255", "50");
-const config = { dialect: "mysql", version: "9.7", sqlMode: ["STRICT_TRANS_TABLES"] };
-console.log(JSON.stringify(diffSchemas(before, after, config).risk.changes[0]));
-```
-
-```json
-{
-  "object": "column", "table": ["docs"], "kind": "alter", "name": ["title"],
-  "level": "high",
-  "reasons": ["VARCHAR narrows from 255 to 50. Strict mode rejects incompatible values. A table copy blocks writes and needs temporary storage."],
-  "algorithm": "COPY",
-  "table_locks": "writes_blocked"
-}
-```
-
-With `sqlMode: []`, oversized values can be truncated. The same change becomes critical. Omitting the mode also calls for conservative review. For PostgreSQL timestamp conversions, supply the session `timeZone` in the planning options. A conversion that avoids a rewrite in UTC may require one elsewhere.
-
-- Read `summary.risk` for the highest severity or `null` on an empty plan. Import `RiskLevel` to compare values such as `plan.summary.risk === RiskLevel.CRITICAL`. Each change retains its own `risk.level`.
-- MySQL reports `algorithm` as `INSTANT`, `INPLACE`, `COPY` or `null`. An in-place operation can still rebuild storage.
-- PostgreSQL reports `table_rewrite` as `true` when existing rows must be written to new table storage, `false` when the table avoids a rewrite, or `null` when the available facts cannot determine it. A scan or index build can still be expensive. PostgreSQL chooses the physical operation internally. There is no `ALGORITHM=REWRITE` option. Standard `CREATE INDEX` holds a `SHARE` lock. Reads continue and writes wait until the transaction ends.
-- Comparisons without a dialect omit both fields.
-- `table_locks` describes the expected effect on ordinary reads and writes during the main phase. Even an instant change can wait for a metadata lock. This field does not predict conflicts with other DDL or how long a lock will last.
-
-| TableLocks value | SELECT | INSERT, UPDATE, DELETE |
-|---|---|---|
-| `none` | Available | Available |
-| `writes_blocked` | Available | Blocked |
-| `reads_and_writes_blocked` | Blocked | Blocked |
-| `null` | Unresolved or inapplicable | Unresolved or inapplicable |
-
-Call `kit.diff(source, desired)` to generate ordinary DDL. The planner leaves algorithm and locking clauses out of the SQL and reports the expected database behavior in `risk.changes`. The rollback uses the same policy. Historical execution clauses in the input do not become instructions for new SQL.
-
-For example, on a permanent InnoDB table an ordinary secondary index normally uses `INPLACE` and allows reads and writes. On PostgreSQL the same index blocks writes. If the MySQL engine is absent from the DDL, the planner leaves the physical prediction unresolved. Even with an explicit engine, offline inputs cannot prove the current row-version count, physical limits or lock wait time. See [MySQL online DDL](https://dev.mysql.com/doc/refman/9.7/en/innodb-online-ddl-operations.html) and [PostgreSQL index creation](https://www.postgresql.org/docs/18/sql-createindex.html).
+<details>
+<summary>Session settings, change fields and SQL previews</summary>
 
 ### Use session settings during comparison
 
@@ -265,7 +298,7 @@ For existing MySQL tables, use `introspectSchema` or provide DDL with the actual
 
 | Field | Meaning |
 |---|---|
-| `kind` | `add`, `drop`, `alter` or explicit `rename` |
+| `kind` | `add`, `drop`, `alter` or `rename` |
 | `object` | `table`, `column`, `index`, `constraint`, `option`, `columnOrder` or `partition` |
 | `table` | Identifier components, such as `["sales", "orders"]` |
 | `name` | Column or index identifier, when applicable |
@@ -294,11 +327,16 @@ CREATE INDEX "by_flag" ON "docs" ("flag");
 
 MySQL rejects MariaDB temporal definitions and UCA 14.0 collations. The diff refuses to discard history or substitute a collation. Provide referenced tables in both inputs for foreign keys and CREATE TABLE LIKE.
 
-For MySQL, use `{ dialect: "mysql", version: "26.10" }`. Read `result.sql` for the commands. It replays generated SQL in memory and throws if supported differences remain. Inspect the risk on each change for lock behavior, algorithm and possible data loss.
+For MySQL, use `{ dialect: "mysql", version: "8.4" }`. Read `result.sql` for the commands. It replays generated SQL in memory and throws if supported differences remain. Inspect the risk on each change for lock behavior, algorithm and possible data loss.
 
 **Preview can include destructive SQL.** The library does not approve or execute statements. Apply your own policy to the returned changes. Unsupported operations, ambiguous dependencies and failed replay checks still stop rendering.
 
 **Review every statement before use.** Drops can destroy data, including when a rename appears as a drop and an addition. Offline replay cannot check existing rows, server permissions, locking or external dependencies. Only `readRiskContext`, `introspectSchema`, `runPreflight` and `assessImpact` need a caller-provided query function.
+
+</details>
+
+<details>
+<summary>Operational impact and data preflight</summary>
 
 ## Assess operational impact
 
@@ -411,6 +449,11 @@ export function reconcile(before, after, observed, config, approvedSQL) {
 
 Supply the same rename options used for the original SQL. A result of `{ status: "partial", matchedStatements: 1, totalStatements: 2 }` means the catalog matches only the first statement. Other statuses are `initial`, `complete` and `diverged` (no unique match). A schema match cannot establish statement history or row preservation. Verify data, resolve the original failure and review a fresh plan. Never replay the original batch blindly.
 
+</details>
+
+<details>
+<summary>Example · Index a tenant and a JSON document path</summary>
+
 ## Deploy a tenant-aware document lookup
 
 Suppose 500 customers upload a file named `/Reports/Q1`. Your existing generated column hashes the lowercase JSON path. An index on the hash alone can match all 500 customers. The application already filters by tenant and verifies the normalized path. Add an index that can narrow the lookup using both keys.
@@ -435,11 +478,45 @@ CREATE INDEX `idx_tenant_path` ON `documents` (`tenant_id`, `path_sha`);
 CREATE INDEX "idx_tenant_path" ON "documents" ("tenant_id", "path_sha");
 ```
 
-The [Docker test](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/diff/test/index-live.js) seeds 502 rows. The hash matches 500 rows and the tenant plus hash matches one. EXPLAIN selected the composite index on all five tested versions. The lookup returned the same document before and after deployment and rollback. The test measures plan selection, not latency.
+The [Docker test](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/diff/test/index-live.js) seeds 502 rows. The hash matches 500 rows and the tenant plus hash matches one. EXPLAIN selected the composite index on the tested versions. The lookup returned the same document before and after deployment and rollback. The test measures plan selection, not latency.
 
 **Lock checks.** The Docker test holds a conflicting lock and verifies a timeout. On PostgreSQL, a second session checks the granted lock in `pg_locks`, reads the table and attempts a write. On MySQL, the test checks InnoDB index build stages and storage identity. Neither timing nor successful completion is guaranteed on a busy production system.
 
 Online mode accepts one ordinary non-unique index addition. Review `sql` before execution. Use `rollbackSQL` only after a successful deployment and a drift check. Automatic inverses cover unconditional index additions and explicit renames in separate plans. MySQL may discard an implicit foreign key index when a covering index is added. In that case the planner withholds rollback SQL because dropping the new index could leave the key unsupported. Other plans can return `null` with a `rollbackReason`. Dropped data cannot be recovered from a schema diff.
+
+</details>
+
+<details>
+<summary>Extended definitions</summary>
+
+### Inspect extended definitions
+
+```js
+import { DDLKit } from "sql-ddl-kit";
+import { diff } from "sql-ddl-kit-diff";
+
+const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(diff);
+const ddl = "CREATE TABLE docs(id INT PRIMARY KEY);";
+const current = kit.buildSchema(ddl);
+const desired = kit.buildSchema(ddl + " GRANT SELECT ON TABLE docs TO reader;");
+const plan = kit.diff(current, desired);
+console.log(JSON.stringify({
+  objects: desired.objects.map(o => o.object),
+  identical: plan.identical,
+  unchecked: kit.validate(desired).unvalidatedObjects
+}));
+```
+
+```json
+{"objects":["privilege"],"identical":false,"unchecked":["privilege"]}
+```
+
+`schema.objects` is optional. Extended definitions are frozen with the table model. PostgreSQL inheritance exposes inherited columns to row consumers while preserving the declared column list for DDL generation. Literal seed rows expose a redacted description and row count. The source still requires `ignoreSourceInserts: true` to compare. Destination inserts are rejected. MySQL definer functions still require a matching `mysqlDefiner` in the comparison options. Stored object definitions and the original input may contain sensitive SQL.
+
+</details>
+
+<details>
+<summary>Supported SQL, dialect options and limits</summary>
 
 ## What the planner can render
 
@@ -466,6 +543,11 @@ Both dialects support ordered removal of simple dependent views and selected pre
 - PostgreSQL routines, views, materialized views, triggers, policies and replica identity have partial support in `diffSchemas`. Supply trusted declarative SQL. The planner preserves routine bodies and cannot verify arbitrary procedural logic, permissions or external dependencies. A matching catalog does not prove runtime behavior. The lower-level planner and snapshot reader support a narrower grammar.
 - MySQL `mysqlDefiner` must match both the literal user and host to preview a DEFINER function. Support is limited to a single added deterministic function with two INT parameters and one arithmetic RETURN using addition, subtraction or multiplication. Existing CREATE TABLE definitions must be unchanged. The driver receives one server statement. DELIMITER is a client directive. Review the privileges of the definer and all callers before deployment.
 
+</details>
+
+<details>
+<summary>Snapshots and drift detection</summary>
+
 ## Catalog snapshots
 
 Use a dedicated read-only connection with complete metadata visibility and a target version matching the server. The driver adapter returns an array of rows. These examples assume existing clients from `pg` and `mysql2/promise`.
@@ -479,7 +561,7 @@ export async function capturePostgres(client) {
 }
 
 export async function captureMySQL(connection) {
-  const config = { dialect: "mysql", version: "26.10" };
+  const config = { dialect: "mysql", version: "8.4" };
   return introspectSchema(async sql => (await connection.query(sql))[0], config, "orders");
 }
 
@@ -515,13 +597,20 @@ Simple views can retain explicit columns through unrelated base-table additions.
 
 ## Comparison limits
 
-- Without explicit mappings, renames appear as a drop and an addition. The engine does not guess intent.
+- A pair of schemas alone cannot establish rename intent. `compare()` treats different names as different columns. Without explicit mappings, `diffSchemas()` and `kit.diff()` report a drop and an addition.
 - For order-only changes, `columnOrderQuery` generates a SELECT projection. Physical PostgreSQL column reordering, partition changes requiring data movement and session changes need a separate migration. Implicit indexes are outside the independent index diff. The model-only `compareTables` rejects non-table drift. Use the SQL APIs to plan supported additions.
 - A successful preview only establishes agreement within the parser’s model. It cannot guarantee engine acceptance or data safety. An empty result describes the final modeled schema, so data-only operations such as TRUNCATE can be invisible.
 - Normalization covers known dialect aliases, implicit defaults and common expression spellings. An uncertain equivalence can still produce a change. The local core parser includes standalone MySQL `CREATE SPATIAL INDEX` support. Build the workspace core before testing.
 - Syntax errors from [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) propagate to the caller.
 
+</details>
+
+<details>
+<summary>Benchmarks, runnable examples and verification</summary>
+
 ## Performance
+
+Run `npm run benchmark:scale -w sql-ddl-kit-diff` to measure the standalone comparator on schemas with one changed table. On Node versions exposing the V8 allocation counter, `standaloneAllocatedMiB` includes temporary allocations during comparison. The separate `peakMiB` metric measures peak resident memory across the whole process.
 
 The local Node.js 26.3.1 benchmark ran each synthetic schema in a separate process. Each schema had three columns per table, one primary key per table and one added column in the target. Times are individual measurements in milliseconds. Comparison and preview each include parsing. Peak RSS includes the runtime and replay check. Other database tests were running concurrently.
 
@@ -542,13 +631,13 @@ From the repository root, install the workspace dependencies with `npm ci`. Run 
 | Program | What it demonstrates |
 |---|---|
 | `packages/diff/examples/review.mjs` | Compare two SQL files. Write JSON to stdout. Identical schemas produce an empty `sql` field. |
-| `packages/diff/examples/document-api.mjs` | Build an insert validator with Ajv, reject supplied generated columns, and preview a tenant index on a SHA-256 path hash. The application requires a nonempty JSON path explicitly. |
+| `packages/diff/examples/document-api.mjs` | Use an application-defined field list with Ajv, reject supplied generated columns, and preview a tenant index on a SHA-256 path hash. The application requires a nonempty JSON path explicitly. |
 | `packages/diff/examples/preflight.mjs` | Read session settings and check existing rows. The database test runs this function before and after repairing incompatible rows. |
 
 ```sh
-node packages/diff/examples/document-api.mjs mysql 9.7
+node packages/diff/examples/document-api.mjs mysql 8.4
 node packages/diff/examples/document-api.mjs postgresql 18
-node packages/diff/examples/review.mjs mysql 9.7 before.sql after.sql > review.json
+node packages/diff/examples/review.mjs mysql 8.4 before.sql after.sql > review.json
 ```
 
 The programs use repository dependencies. The installed diff package does not depend on Ajv or a database driver. Only the disposable test harness applies example DDL.
@@ -580,6 +669,37 @@ From the repository root, build the core and run the coverage and Docker suites.
 npm run build
 npm run coverage -w sql-ddl-kit-diff
 npm run test:live -w sql-ddl-kit-diff
+npm run test:diff:transitions
+npm run test:diff:compatibility
+npm run test:diff:fuzz
+npm run test:diff:automatic
 ```
 
-The offline suite includes 2,000 seeded pairs and 200 replay histories. It enforces 100% line, branch and function coverage of the compiled diff modules. The live suite uses isolated MySQL 9.7, 26.7 and 26.10, PostgreSQL 18 and 19, and pgvector on both PostgreSQL versions. It compares paired catalogs, replays DDL, checks foreign key order, verifies JSON-derived hashes and confirms that indexed renames preserve stored values. These checks exercise selected cases. They do not prove that every input is safe.
+The transition suite tests 3,328 transitions on each supported server. It covers every ordered pair within two sets of definitions. The 48 integer definitions vary width, nullability, default, inline check and secondary index. The 32 VARCHAR definitions vary width, nullability, quoted default, unique constraint and length check. Each step compares catalog metadata and a retained row with a fresh target table. When the target allows an omitted value, a second insert checks the actual default. Separate inserts check timestamp and arithmetic defaults. Set `KIT_JOBS=1` to run one Docker container at a time. This matrix covers those combinations only.
+
+The fuzz suite checks 250,000 reproducible comparisons offline, including 150,000 through the standalone comparator. The automatic suite runs 4,096 transitions per database version and 120 order permutations per MySQL version. The compatibility suite runs 100 balanced samples per server against Docker and verifies rollback for the reversible index cases. See the [optional comparison with Skeema and migra](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/diff/test/compare-tools.md).
+
+The compatibility suite also executes 1,000 reproducible migration pairs per server and compares each result with an independently created target. It also checks type conversions, failed writes, composite foreign keys, dependency cycles, JSON expressions, partition layouts, MySQL row formats and PostgreSQL enums, domains and pgvector. The Docker containers have no published ports. Use `KIT_JOBS=1` to limit parallelism.
+
+The compatibility suite also replays four pinned Mattermost migrations forward, backward and forward again. It checks retained data, column order and keys against a separate schema. The MySQL fixture for migration 103 leaves an unindexed column behind on rollback. The test verifies this discrepancy and compares the generated rollback with the previously captured schema.
+
+Additional Docker checks compare functional indexes, generated values and CHECK enforcement. A catalog round trip exercises the class, plugin and function on equivalent inputs, including serialized snapshots. Only the plugin and function take snapshots directly. Use `readSnapshot(snapshot, config)` to obtain SQL for the standalone comparator.
+
+The combined Docker suite checks 60 additional schema pairs per server by default. It runs generated DDL on populated tables, inserts a row using the new defaults, then compares rows and catalog definitions against an independent CREATE. It also checks available rollback SQL, storage changes and PostgreSQL locks. A stable InnoDB table ID alone cannot prove that a migration was instant.
+
+Failures print the seed, input schemas and plan and save a JSON file in the system temporary directory. To replay seed 15 from the repository root, run
+
+```sh
+npm run build:kit
+DIFF_SEED=15 DIFF_CASES=1 DIFF_SUITES=combined-live bash packages/diff/test/transitions.sh
+```
+
+Three cases deserve extra care when reviewing a plan.
+
+- PostgreSQL scalar conversions from text use an explicit `USING` cast when required. Invalid input can abort a migration. Check existing values and review date and time settings.
+- PostgreSQL rejects indexes that depend on virtual generated columns. Use a stored generated column or index a supported expression directly.
+- MySQL can reject type changes on either side of a retained foreign key. The planner stops for review when the change would require interrupting referential integrity.
+
+The offline suite includes 2,000 seeded pairs and 200 replay histories. It enforces 100% line, branch and function coverage of the compiled diff modules. The live suite uses isolated MySQL 8.4, 9.7, 26.7 and 26.10, PostgreSQL 18 and 19, and pgvector on both PostgreSQL versions. It compares paired catalogs, replays DDL, checks foreign key order, verifies JSON-derived hashes and confirms that indexed renames preserve stored values. These checks exercise selected cases. They do not prove that every input is safe.
+
+</details>

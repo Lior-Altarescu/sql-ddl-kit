@@ -3,7 +3,6 @@ export type JsonSchema = boolean | Record<string, any>;
 export type Warn = (code: string, message: string) => void;
 export type Options = Target & JsonSchemaOptions;
 export interface JsonSchemaOptions {
-  mode?: "select" | "insert" | "update";
   draft?: "2020-12" | "7";
   serialization?: {
     bigint?: "string" | "integer";
@@ -16,7 +15,8 @@ export interface JsonSchemaOptions {
   overrides?: Record<string, JsonSchema>;
   jsonColumns?: "permissive" | "inferred" | "explicit";
   relationships?: "flat" | "nested";
-  includeIdentity?: boolean;
+  /** Include original generation SQL and current column dependencies on generated columns. */
+  includeGeneratedExpressions?: boolean;
 }
 export interface Diagnostic {
   severity: "warning";

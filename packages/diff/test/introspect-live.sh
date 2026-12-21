@@ -39,4 +39,4 @@ SQL
   node test/introspect-live.js "$id" "$dialect" "$version" "$schema"
 )
 if (( $# )); then for image in "$@";do probe "$image";done
-else for image in postgres:18 postgres:19 mysql:9.7 mysql:26.7 mysql:26.10; do probe "$image"; done; fi
+else for image in postgres:18 postgres:19 mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10; do probe "$image"; done; fi

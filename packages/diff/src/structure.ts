@@ -95,6 +95,9 @@ export function compareStructure(before: Schema, after: Schema): Change[] {
     b: unknown,
     name?: string[],
   ) {
+    // Exact matches need no canonical snapshots. Keep identity and
+    // duplicate checks in pairs() even when both inputs are identical.
+    if (a === b || key(a) === key(b)) return;
     const left = snapshot(a),
       right = snapshot(b);
     if (key(left) === key(right)) return;
@@ -114,6 +117,13 @@ export function compareStructure(before: Schema, after: Schema): Change[] {
     (a, b) => {
       const table = (a ?? b)!.name;
       if (!a || !b) return record("table", table, a, b);
+      // Unchanged tables need no projection or constraint snapshots. Keep
+      // duplicate-column detection, even on byte-identical definitions.
+      if (key(a) === key(b)) {
+        if (new Set(a.columns.map((c) => c.name)).size !== a.columns.length)
+          throw new Error("Ambiguous object identity");
+        return;
+      }
       const settings = ({
         columns,
         constraints,
@@ -201,14 +211,15 @@ export function orderChanges(
   // Separate drops from additions so each can follow its own dependencies.
   const constraintPairs: [Change, Change][] = [];
   const releasedPrimary = new Map<string, Change>();
-  if (target?.dialect === "postgresql") {
-    for (const c of changes)
-      if (
-        c.object === "constraint" &&
-        c.kind === "drop" &&
-        (c.before as Constraint).kind === "PrimaryKey"
-      )
-        releasedPrimary.set(key(c.table), c);
+  if (target) {
+    if (target.dialect === "postgresql")
+      for (const c of changes)
+        if (
+          c.object === "constraint" &&
+          c.kind === "drop" &&
+          (c.before as Constraint).kind === "PrimaryKey"
+        )
+          releasedPrimary.set(key(c.table), c);
     const changedTypes = new Set(
       changes
         .filter(
@@ -220,6 +231,44 @@ export function orderChanges(
         )
         .map((c) => key(c.table)),
     );
+    // InnoDB cannot change an integer type on either side of a live FK.
+    // Don't silently interrupt referential integrity in non-atomic DDL.
+    if (target.dialect === "mysql" && changedTypes.size) {
+      const signature = (column: Column) => {
+        const type = column.dataType;
+        return key([
+          type.name,
+          type.modifiers.some((mod) => /^(unsigned|zerofill)$/i.test(mod)),
+        ]);
+      };
+      const modified = new Set(
+        changes
+          .filter(
+            (c) =>
+              c.object === "column" &&
+              c.kind === "alter" &&
+              signature(c.before as Column) !== signature(c.after as Column),
+          )
+          .map((c) => key([c.table, c.name![0].toLowerCase()])),
+      );
+      const retained = new Set(
+        after.relationships.map((fk) => key(snapshot(fk))),
+      );
+      for (const fk of before.relationships) {
+        if (
+          retained.has(key(snapshot(fk))) &&
+          (fk.columns.some((name) =>
+            modified.has(key([fk.from, name.toLowerCase()])),
+          ) ||
+            fk.references.some((name) =>
+              modified.has(key([fk.table, name.toLowerCase()])),
+            ))
+        )
+          throw new Error(
+            "Changing the type of a column bound by a retained MySQL foreign key requires manual review",
+          );
+      }
+    }
     changes = changes.flatMap((c): Change[] => {
       if (c.object !== "constraint" || c.kind !== "alter") return [c];
       const old = c.before as Constraint;
@@ -227,6 +276,7 @@ export function orderChanges(
       // Changing a CHECK and its input type together requires dropping the
       // old expression first. It may no longer type-check on the new column.
       const splitCheck =
+        target.dialect === "postgresql" &&
         old.kind === "Check" &&
         updated.kind === "Check" &&
         changedTypes.has(key(c.table)) &&
@@ -235,8 +285,9 @@ export function orderChanges(
         !splitCheck &&
         (old.kind !== "ForeignKey" ||
           updated.kind !== "ForeignKey" ||
-          key([old.table, old.columns, old.references]) ===
-            key([updated.table, updated.columns, updated.references]))
+          (target.dialect === "postgresql" &&
+            key([old.table, old.columns, old.references]) ===
+              key([updated.table, updated.columns, updated.references])))
       )
         return [c];
       const split: [Change, Change] = [
@@ -405,7 +456,8 @@ export function orderChanges(
     for (const t of schema.tables) {
       const id = key(t.name),
         owner = tables.get(id);
-      const members = groups.get(id) ?? [];
+      const members = groups.get(id);
+      if (!members) continue;
       for (const c of members) connect(owner, c);
       if (t.partitionOf && owner)
         connect(tables.get(key(t.partitionOf.parent)), owner);
@@ -424,6 +476,7 @@ export function orderChanges(
     }
     const graph = schema.dependencyGraph;
     for (const node of graph.nodes) {
+      if (!groups.has(key(node.table))) continue;
       const dests = objects.get(key([node.table, node.kind, node.name]));
       if (!dests) continue;
       for (const dep of graph.dependenciesOf(node.id)) {
@@ -438,6 +491,7 @@ export function orderChanges(
     // Index-backed foreign keys need a constraint or unique index in
     // addition to the referenced columns. Ignore unrelated keys to avoid
     // fabricating cycles when two tables reference one another.
+    if (!schema.relationships.length) return;
     const primary = new Map<string, string[]>();
     for (const t of schema.tables) {
       for (const c of [

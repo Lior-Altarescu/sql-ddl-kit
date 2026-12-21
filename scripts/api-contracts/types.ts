@@ -24,3 +24,5 @@ export type {
   PostgresManifest,
   PostgresPlugin,
 } from "sql-ddl-kit-types";
+
+export const lts: DatabaseConfig = { dialect: "mysql", version: "8.4" };

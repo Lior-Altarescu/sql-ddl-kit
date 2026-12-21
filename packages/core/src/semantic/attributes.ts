@@ -377,6 +377,8 @@ export function attributes(target: Target, version: string) {
         unsigned = /unsigned/i.test(
           e.dataType.name + " " + e.dataType.modifiers.join(" "),
         );
+      else if (e.kind === "Call" && e.sqlJson?.returning)
+        unsigned = /^unsigned/i.test(e.sqlJson.returning.name);
       else if (e.kind === "Group") unsigned = !!a?.unsigned;
       else if (e.kind === "Binary") {
         const op = e.operator;

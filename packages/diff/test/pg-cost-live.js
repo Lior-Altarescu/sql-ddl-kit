@@ -40,7 +40,7 @@ async function verify(before, action, rebuild, zone = "UTC", extra = "") {
     const observed = (await file()) !== previous;
     assert.equal(observed, rebuild, action);
     assert.ok(!("algorithm" in risk));
-    if (risk.table_rewrite !== null)
+    if (zone === "UTC" || risk.table_rewrite !== null)
       assert.equal(observed, risk.table_rewrite, action);
     const modes = await db.query(
       "SELECT mode FROM pg_locks WHERE pid=pg_backend_pid() AND relation='cost_probe'::regclass AND granted",
@@ -83,6 +83,21 @@ try {
     await verify("", alter + "ADD COLUMN v " + definition, rebuild);
   await verify("varchar(20)", alter + "ALTER COLUMN v TYPE varchar(40)", false);
   await verify("varchar(40)", alter + "ALTER COLUMN v TYPE varchar(20)", true);
+  for (const [before, after, rebuild] of [
+    ["numeric", "numeric(8)", true],
+    ["time", "time(0)", true],
+    ["timetz(4)", "timetz(2)", true],
+    ["numeric(10,2)", "numeric(11,2)", false],
+    ["numeric(10,2)", "numeric(9,2)", true],
+    ["numeric(10,2)", "numeric(11,3)", true],
+    ["numeric(10,2)", "numeric", false],
+    ["timestamp(2)", "timestamp(4)", false],
+    ["timestamptz(2)", "timestamptz", false],
+    ["time(2)", "time(4)", false],
+    ["timetz(2)", "timetz(4)", false],
+    ["time", "time(6)", false],
+  ])
+    await verify(before, alter + "ALTER COLUMN v TYPE " + after, rebuild);
   await verify("int", alter + "ALTER COLUMN v TYPE bigint", true);
   await verify("timestamp", alter + "ALTER COLUMN v TYPE timestamptz", false);
   await verify(
@@ -116,7 +131,7 @@ try {
   console.log(
     dialect,
     version,
-    "16 lock modes, read/write conflicts and physical rewrites verified",
+    "28 lock scenarios, read/write conflicts and physical rewrites verified",
   );
 } finally {
   await Promise.all([db.close(), observer.close()]);

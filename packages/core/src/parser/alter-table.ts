@@ -78,6 +78,15 @@ export function alterTable(
         return { kind: "AddIdentity", name, identity, ...span(start) };
       }
       const set = eat("SET");
+      if (dialect.postgresExtensions && set && eat("EXPRESSION")) {
+        need("AS");
+        return {
+          kind: "SetExpression",
+          name,
+          ...columns.value(true),
+          ...span(start),
+        };
+      }
       if (dialect.identity && set && !is("NOT") && !is("DEFAULT")) {
         const options: Record<string, string> = {};
         let generation: "always" | "by default" | undefined;

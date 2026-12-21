@@ -270,5 +270,5 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
   const isTableConstraint = () =>
     ["PRIMARY", "UNIQUE", "FOREIGN", "CHECK", "CONSTRAINT"].some(is) ||
     (dialect.inlineIndexes && ["KEY", "INDEX", "FULLTEXT", "SPATIAL"].some(is));
-  return { column, constraint, isTableConstraint };
+  return { column, constraint, isTableConstraint, value };
 }
