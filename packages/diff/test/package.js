@@ -1,3 +1,4 @@
+import { tsc } from "../../../scripts/tsc.mjs";
 import { execFileSync } from "node:child_process";
 import {
   existsSync,
@@ -10,7 +11,7 @@ import {
   readFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import assert from "node:assert/strict";
 const tmp = mkdtempSync(join(tmpdir(), "ddl-diff-consumer-"));
 try {
@@ -97,7 +98,8 @@ try {
  if(result.identical||"warnings" in result.risk||!result.sql||result.risk.changes.length!==1||diffSchemas(source.sql+result.sql,desired,target).sql!=="")throw Error("Replay failed");
  `,
   );
-  run(resolve("../../node_modules/.bin/tsc"), [
+  run(process.execPath, [
+    tsc,
     "--module",
     "NodeNext",
     "--target",

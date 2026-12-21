@@ -1,3 +1,4 @@
+import { tsc } from "../../../scripts/tsc.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
@@ -34,7 +35,8 @@ test("published declarations typecheck for a strict TypeScript consumer", () => 
   execFileSync(
     process.execPath,
     [
-      fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
+      tsc,
+      "--ignoreConfig",
       "--noEmit",
       "--strict",
       "--exactOptionalPropertyTypes",

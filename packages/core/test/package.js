@@ -1,3 +1,4 @@
+import { tsc } from "../../../scripts/tsc.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -8,7 +9,6 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 
 const cwd = mkdtempSync(join(tmpdir(), "ddl-consumer-"));
@@ -89,7 +89,7 @@ try {
   execFileSync(
     process.execPath,
     [
-      fileURLToPath(import.meta.resolve("typescript/bin/tsc")),
+      tsc,
       "--strict",
       "--exactOptionalPropertyTypes",
       "--noUncheckedIndexedAccess",
