@@ -21,11 +21,7 @@ for (const [dialect, versions] of [
         config.dialect = "invalid";
         const sql =
           "CREATE TABLE contacts(id INT PRIMARY KEY, email VARCHAR(80) NOT NULL); ALTER TABLE contacts ADD COLUMN score INT DEFAULT 1;";
-        for (const options of [
-          { mode: "insert" },
-          { mode: "update", draft: "7" },
-          undefined,
-        ]) {
+        for (const options of [{ draft: "7" }, undefined]) {
           const result = generator.generate(sql, options);
           assert.deepEqual(
             result,

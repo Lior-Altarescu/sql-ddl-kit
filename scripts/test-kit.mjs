@@ -92,10 +92,7 @@ try {
     assert.match(mapped.result.sql, /ADD COLUMN .email_address./);
     assert.equal(mapped.result.risk.level, "critical");
     assert.equal(mapped.result.rollbackSQL, null);
-    assert.deepEqual(mapped.insertSchemas.contacts.required, [
-      "id",
-      "email_address",
-    ]);
+    assert.deepEqual(mapped.schemas.contacts.required, ["id", "email_address"]);
   }
   console.log(
     "Packed replacement review passed for",

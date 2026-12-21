@@ -51,6 +51,6 @@ The MySQL test forces `ALGORITHM=INPLACE` separately to verify rejection. Genera
 
 - Add a `Subquery` branch to exhaustive switches on `Expression.kind` and a `SetExpression` branch to switches on `AlterAction.kind`. Subqueries can parse successfully in locations where the database rejects them. Check semantic diagnostics.
 - Pass table definitions through `inferExpression` options when resolving nested queries. See [expression examples](expressions.md).
-- The optional `includeGeneratedExpressions` flag exposes original SQL literals. Enable it only for consumers that can see the source. Direct dependencies reflect current column names, including renames. Generated columns stay out of write schemas.
+- The optional `includeGeneratedExpressions` flag exposes original SQL literals. Enable it only for consumers that can see the source. Direct dependencies reflect current column names, including renames. JSON Schema 0.4 includes generated columns as read-only properties in every row schema.
 
 [All guides](README.md)

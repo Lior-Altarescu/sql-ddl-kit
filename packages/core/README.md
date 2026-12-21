@@ -32,7 +32,7 @@ Use `{ dialect: "mysql", version: "8.4" }` for MySQL 8.4 LTS. Pinning the versio
 
 ## Reuse the schema
 
-Pass SQL directly to `kit.parse(sql)` or `kit.validate(sql)`. For a single task, `JSONSchemaGenerator.generate(sql)` and `SchemaDiff.compare(current, desired)` are instance methods in the companion packages. To share work across plugins, call `kit.buildSchema(sql)` once and reuse that model on the same kit instance. The [offline review example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) validates the desired model, generates an insert schema and compares it with the current table definition. Check both `valid` and `complete` when interpreting validation results.
+Pass SQL directly to `kit.parse(sql)` or `kit.validate(sql)`. For a single task, `JSONSchemaGenerator.generate(sql)` and `SchemaDiff.compare(current, desired)` are instance methods in the companion packages. To share work across plugins, call `kit.buildSchema(sql)` once and reuse that model on the same kit instance. The [offline review example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) validates the desired model, generates a complete row schema and compares it with the current table definition. Check both `valid` and `complete` when interpreting validation results.
 
 ## Change a formula
 

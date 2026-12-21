@@ -1,7 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { DDLKit } from "sql-ddl-kit";
-import { jsonSchema, generateJsonSchema } from "sql-ddl-kit-json-schema";
+import {
+  jsonSchema,
+  generateJsonSchema,
+  JSONSchemaGenerator,
+  fromSchema,
+} from "sql-ddl-kit-json-schema";
 for (const dialect of ["mysql", "postgresql"])
   test(dialect + " JSON plugin accepts SQL and prepared models", () => {
     const kit = new DDLKit({ dialect }).use(jsonSchema);
@@ -9,13 +14,13 @@ for (const dialect of ["mysql", "postgresql"])
     const model = kit.buildSchema(sql);
     assert.deepEqual(kit.jsonSchema(sql), generateJsonSchema(sql, { dialect }));
     assert.deepEqual(
-      kit.jsonSchema(model, { mode: "insert" }),
-      generateJsonSchema(sql, { dialect, mode: "insert" }),
+      kit.jsonSchema(model),
+      generateJsonSchema(sql, { dialect }),
     );
     assert.equal(kit.jsonSchema(model).indexes, model.indexes);
   });
 
-test("MySQL 8.4 uses the same generated JSON hash model for reads and inserts", () => {
+test("MySQL 8.4 uses the same generated JSON hash model for SQL and prepared inputs", () => {
   const config = { dialect: "mysql", version: "8.4" };
   const kit = new DDLKit(config).use(jsonSchema);
   const ddl = `CREATE TABLE documents (
@@ -25,14 +30,37 @@ test("MySQL 8.4 uses the same generated JSON hash model for reads and inserts", 
     INDEX idx_path_sha (path_sha)
   ) ENGINE=InnoDB;`;
   const model = kit.buildSchema(ddl);
-  const insert = kit.jsonSchema(model, { mode: "insert" });
-  assert.deepEqual(
-    insert,
-    generateJsonSchema(ddl, { ...config, mode: "insert" }),
-  );
-  assert.deepEqual(Object.entries(insert.schemas.documents.properties), [
-    ["metadata", true],
-  ]);
-  assert.deepEqual(insert.schemas.documents.required, ["metadata"]);
-  assert.ok(kit.jsonSchema(model).schemas.documents.properties.path_sha);
+  const rows = kit.jsonSchema(model);
+  assert.deepEqual(rows, generateJsonSchema(ddl, config));
+  const row = rows.schemas.documents;
+  assert.equal(row.properties.metadata, true);
+  assert.deepEqual(row.required, ["id", "metadata", "path_sha"]);
+  assert.equal(row.properties.path_sha.readOnly, true);
+});
+
+test("removed write options fail across every entry point", () => {
+  const config = { dialect: "mysql", version: "8.4" };
+  const sql = "CREATE TABLE t(id INT AUTO_INCREMENT PRIMARY KEY, label TEXT);";
+  const kit = new DDLKit(config).use(jsonSchema);
+  const model = kit.buildSchema(sql);
+  const generator = new JSONSchemaGenerator(config);
+  for (const option of [
+    { mode: "insert" },
+    { mode: "select" },
+    { mode: "update" },
+    { includeIdentity: false },
+    { includeIdentity: true },
+  ]) {
+    const error = new RegExp(
+      "Removed JSON Schema option " + Object.keys(option)[0],
+    );
+    assert.throws(() => generator.generate(sql, option), error);
+    assert.throws(() => kit.jsonSchema(model, option), error);
+    assert.throws(
+      () => generateJsonSchema(sql, { ...config, ...option }),
+      error,
+    );
+    assert.throws(() => fromSchema(model, { ...config, ...option }), error);
+  }
+  assert.deepEqual(generator.generate(sql).schemas.t.required, ["id", "label"]);
 });

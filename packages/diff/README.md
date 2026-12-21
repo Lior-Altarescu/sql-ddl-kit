@@ -604,7 +604,7 @@ From the repository root, install the workspace dependencies with `npm ci`. Run 
 | Program | What it demonstrates |
 |---|---|
 | `packages/diff/examples/review.mjs` | Compare two SQL files. Write JSON to stdout. Identical schemas produce an empty `sql` field. |
-| `packages/diff/examples/document-api.mjs` | Build an insert validator with Ajv, reject supplied generated columns, and preview a tenant index on a SHA-256 path hash. The application requires a nonempty JSON path explicitly. |
+| `packages/diff/examples/document-api.mjs` | Use an application-defined field list with Ajv, reject supplied generated columns, and preview a tenant index on a SHA-256 path hash. The application requires a nonempty JSON path explicitly. |
 | `packages/diff/examples/preflight.mjs` | Read session settings and check existing rows. The database test runs this function before and after repairing incompatible rows. |
 
 ```sh

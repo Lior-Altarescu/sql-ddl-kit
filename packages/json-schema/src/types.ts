@@ -440,7 +440,6 @@ function typeName(type: DataType, options: Options) {
 }
 
 // A catalog default may be an expression outside the DDL parser's grammar.
-// Its presence still makes a NOT NULL column optional on insert.
 type DomainOption = Constraint | { kind: "Default"; expression: string };
 interface Definition {
   // The same unqualified spelling can bind to two different domains when
@@ -515,7 +514,7 @@ function definition(
         expression: domain.default,
       });
     for (const check of domain.checks) {
-      if (!check.validated && (o.mode ?? "select") === "select") {
+      if (!check.validated) {
         warn?.(
           "NOT_VALID_CHECK",
           "Existing rows may not satisfy domain CHECK " + check.name + ".",

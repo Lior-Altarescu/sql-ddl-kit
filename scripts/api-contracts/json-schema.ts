@@ -30,8 +30,10 @@ function invalidCalls() {
   new JSONSchemaGenerator({ dialect: "postgresql", version: "8.4" });
   // @ts-expect-error diff is absent
   kit.diff(model, model);
-  // @ts-expect-error unsupported operation
-  kit.jsonSchema(model, { mode: "delete" });
+  // @ts-expect-error operation modes were removed
+  kit.jsonSchema(model, { mode: "insert" });
+  // @ts-expect-error identity fields always appear in row schemas
+  generator.generate(sql, { includeIdentity: false });
 }
 
 export type {

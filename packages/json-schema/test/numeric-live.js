@@ -11,15 +11,23 @@ export function numericCases({ target, pg, run, validate, compare, literal }) {
     }
   )`;
   run(ddl);
-  const exact = validate(ddl, "numeric_boundaries", "insert");
-  const approximate = validate(ddl, "numeric_boundaries", "insert", {
+  const empty = Object.fromEntries(
+    (pg
+      ? "single_val wide_val native_real signed_val fixed_val unbounded tiny coarse"
+      : "single_val wide_val native_real signed_val fixed_val unsigned_val zero_precision fixed_float huge_float huge_double"
+    )
+      .split(" ")
+      .map((k) => [k, null]),
+  );
+  const exact = validate(ddl, "numeric_boundaries");
+  const approximate = validate(ddl, "numeric_boundaries", {
     ...target,
     serialization: { bigint: "integer", decimal: "number" },
   });
   function probe(column, value, expected, check = exact, sql = literal(value)) {
     compare(
       check,
-      { [column]: value },
+      { ...empty, [column]: value },
       `INSERT INTO numeric_boundaries(${column}) VALUES (${sql})`,
       expected,
     );
