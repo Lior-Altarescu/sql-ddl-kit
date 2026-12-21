@@ -43,15 +43,38 @@ test("Adding identity validates existing rows and leaves a running sequence inta
     () => diffSchemas(identity("SEQUENCE NAME s"), identity(), target),
     /manual review/,
   );
+  assert.equal(
+    diffSchemas(
+      identity("cache 3 START WITH +01 INCREMENT BY 2"),
+      identity("INCREMENT 2 START 1 CACHE 3"),
+      target,
+    ).sql,
+    "",
+  );
+  assert.equal(
+    diffSchemas(identity("INCREMENT -02"), identity("INCREMENT BY -2"), target)
+      .sql,
+    "",
+  );
   assert.throws(
     () =>
       diffSchemas(
-        identity("CACHE 3 START 1"),
-        identity("START 1 CACHE 3"),
+        schema("CONSTRAINT a GENERATED ALWAYS AS IDENTITY"),
+        schema("CONSTRAINT b GENERATED ALWAYS AS IDENTITY"),
         target,
       ),
     /identity metadata/,
   );
+  const reordered = diffSchemas(
+    identity("CACHE 3 START 1"),
+    identity("START 1 CACHE 7"),
+    target,
+  );
+  assert.equal(
+    reordered.sql,
+    'ALTER TABLE "demo" ALTER COLUMN "id" SET CACHE 7;',
+  );
+  assert.doesNotMatch(reordered.sql, /RESTART/);
 });
 test("Resolve key names under a lock against the exact relation, column order and referenced key", () => {
   const parent = schema("PRIMARY KEY");

@@ -360,7 +360,8 @@ export function renderChanges(
   // commit before a rejected ADD, or leave MySQL without a visible column.
   // Keep the existing dependency order for keys, expressions and partitions.
   const replacements = new Map<string, AlterAction[]>();
-  if (options.groupReplacements) {
+  const autoBatches = new Map<string, Set<string>>();
+  if (options.groupReplacements || mysql) {
     const groups = new Map<string, Change[]>();
     for (const change of changes) {
       const key = JSON.stringify(change.table);
@@ -369,7 +370,43 @@ export function renderChanges(
       groups.set(key, group);
     }
     for (const [key, group] of groups) {
+      // MySQL validates AUTO_INCREMENT at every statement boundary. Neither
+      // creating the attribute before the key nor dropping the key before
+      // the attribute is legal. Keep these key transitions in a single ALTER.
+      const autoNames = new Set<string>();
       if (
+        mysql &&
+        leftTables.has(key) &&
+        rightTables.has(key) &&
+        group.some((c) => c.object === "constraint" || c.object === "index")
+      ) {
+        // The column may be unchanged while its only index is replaced.
+        for (const table of [leftTables.get(key)!, rightTables.get(key)!]) {
+          for (const column of table.columns)
+            if (column.constraints.some((k) => k.kind === "AutoIncrement"))
+              autoNames.add(column.name);
+        }
+      }
+      if (
+        autoNames.size &&
+        group.every(
+          (c) =>
+            c.object === "column" ||
+            c.object === "index" ||
+            c.object === "option" ||
+            c.object === "columnOrder" ||
+            (c.object === "constraint" &&
+              ["PrimaryKey", "Unique", "Check"].includes(
+                ((c.before ?? c.after) as Constraint).kind,
+              )),
+        )
+      ) {
+        autoBatches.set(key, autoNames);
+        replacements.set(key, []);
+        continue;
+      }
+      if (
+        !options.groupReplacements ||
         !group.every(
           (c) =>
             c.object === "column" && (c.kind === "add" || c.kind === "drop"),
@@ -407,7 +444,7 @@ export function renderChanges(
     const { start, end } = (right ?? left)!;
     const span = { start, end };
     function alter(action: AlterAction | AlterAction[], finish = false) {
-      const batch = replacements.get(tableId);
+      const batch = object !== "columnOrder" && replacements.get(tableId);
       if (batch) {
         if (!batch.length)
           statements.push({
@@ -497,6 +534,26 @@ export function renderChanges(
       if (bundledIndexes.has(id)) continue;
       const old = leftIndexes.get(id),
         next = rightIndexes.get(id);
+      const autoNames = autoBatches.get(tableId);
+      if (
+        autoNames &&
+        [old, next].some(
+          (index) =>
+            index?.columns[0].name && autoNames.has(index.columns[0].name),
+        )
+      ) {
+        if (old)
+          alter({ ...span, kind: "DropKey", key: "INDEX", name: name![0] });
+        if (next) {
+          const constraint = right.constraints.find(
+            (k) => k.kind === "Index" && k.indexName === name![0],
+          );
+          if (!constraint)
+            manual("Changing a standalone index with AUTO_INCREMENT");
+          alter({ ...span, kind: "AddConstraint", constraint });
+        }
+        continue;
+      }
       if (next?.attachedTo) {
         if (!equal(old?.attachedTo, next.attachedTo))
           final.push({
@@ -677,6 +734,7 @@ export function renderChanges(
           for (const column of right!.columns) {
             if (
               !old.columns.includes(column.name) ||
+              autoBatches.get(tableId)?.has(column.name) ||
               retained.has(column.name) ||
               (!mysql &&
                 column.dataType.builtIn &&

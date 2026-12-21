@@ -117,6 +117,13 @@ export function compareStructure(before: Schema, after: Schema): Change[] {
     (a, b) => {
       const table = (a ?? b)!.name;
       if (!a || !b) return record("table", table, a, b);
+      // Unchanged tables need no projection or constraint snapshots. Keep
+      // duplicate-column detection, even on byte-identical definitions.
+      if (key(a) === key(b)) {
+        if (new Set(a.columns.map((c) => c.name)).size !== a.columns.length)
+          throw new Error("Ambiguous object identity");
+        return;
+      }
       const settings = ({
         columns,
         constraints,
@@ -449,7 +456,8 @@ export function orderChanges(
     for (const t of schema.tables) {
       const id = key(t.name),
         owner = tables.get(id);
-      const members = groups.get(id) ?? [];
+      const members = groups.get(id);
+      if (!members) continue;
       for (const c of members) connect(owner, c);
       if (t.partitionOf && owner)
         connect(tables.get(key(t.partitionOf.parent)), owner);
@@ -468,6 +476,7 @@ export function orderChanges(
     }
     const graph = schema.dependencyGraph;
     for (const node of graph.nodes) {
+      if (!groups.has(key(node.table))) continue;
       const dests = objects.get(key([node.table, node.kind, node.name]));
       if (!dests) continue;
       for (const dep of graph.dependenciesOf(node.id)) {
@@ -482,6 +491,7 @@ export function orderChanges(
     // Index-backed foreign keys need a constraint or unique index in
     // addition to the referenced columns. Ignore unrelated keys to avoid
     // fabricating cycles when two tables reference one another.
+    if (!schema.relationships.length) return;
     const primary = new Map<string, string[]>();
     for (const t of schema.tables) {
       for (const c of [

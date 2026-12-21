@@ -50,6 +50,32 @@ assert.equal(
   defaultMetadata("default_canonical"),
 );
 if (pg) {
+  const identity =
+    "CREATE TABLE identity_probe(id bigint GENERATED ALWAYS AS IDENTITY (CACHE 1 START WITH 3 INCREMENT BY 2));";
+  const reordered = identity.replace(
+    "CACHE 1 START WITH 3 INCREMENT BY 2",
+    "INCREMENT 2 START 3 CACHE 1",
+  );
+  assert.equal(render(identity, reordered), "");
+  const insert = "INSERT INTO identity_probe DEFAULT VALUES RETURNING id;";
+  assert.equal(run(identity + insert), "3");
+  const changed = reordered.replace("CACHE 1", "CACHE 7");
+  run(render(identity, changed));
+  assert.equal(
+    run(
+      "SELECT seqcache FROM pg_sequence WHERE seqrelid='identity_probe_id_seq'::regclass;",
+    ),
+    "7",
+  );
+  assert.equal(run(insert), "5");
+  run(render(changed, identity));
+  assert.equal(
+    run(
+      "SELECT seqcache FROM pg_sequence WHERE seqrelid='identity_probe_id_seq'::regclass;",
+    ),
+    "1",
+  );
+
   const src =
     "CREATE TABLE bound_events(k INT) PARTITION BY RANGE(k);CREATE TABLE early_events PARTITION OF bound_events FOR VALUES FROM (1) TO (10);CREATE TABLE late_events PARTITION OF bound_events FOR VALUES FROM (10) TO (20);";
   const dst = src.replaceAll("(10)", "(14)");

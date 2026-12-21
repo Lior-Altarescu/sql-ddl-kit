@@ -4,6 +4,15 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 
+## Diff 0.2.1
+
+- Avoid unnecessary index and constraint changes for equivalent expressions, while preserving quoted PostgreSQL function names and changes in grouping that affect the result.
+- Skip redundant comparisons for unchanged tables and avoid unnecessary dependency work for sparse changes.
+- Report invalid JavaScript snapshot inputs consistently through the plugin and functional API.
+- Keep MySQL AUTO_INCREMENT changes and supporting keys in one ALTER where separate statements would leave an invalid intermediate table.
+- Recognize equivalent PostgreSQL identity options and preserve sequence progress when updating the cache.
+- Refine MySQL VARCHAR and VARBINARY widening estimates and PostgreSQL numeric and temporal rewrite predictions.
+
 ## JSON Schema 0.4.0
 
 - **Breaking change** — Removed `mode` and `includeIdentity` from the standalone generator, plugin and functions. Pass SQL directly to generate a complete row schema. Identity columns are included and computed columns carry `readOnly`. Existing calls with either removed option fail explicitly.

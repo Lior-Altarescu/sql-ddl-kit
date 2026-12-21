@@ -26,14 +26,31 @@ const storage = async () =>
   );
 const value = async () => (await db.query("SELECT v FROM cost_probe"))[0].v;
 try {
-  for (const [charset, width, next, rebuild] of [
+  for (const [charset, width, next, rebuild, changeDefault] of [
+    ["binary", 254, 255, false],
+    ["binary", 255, 256, true],
+    ["binary", 256, 300, false],
     ["latin1", 254, 255, false],
     ["latin1", 255, 256, true],
     ["utf8mb4", 63, 64, true],
     ["utf8mb4", 64, 80, false],
+    ["utf8mb4", 63, 64, true, true],
+    ["utf8mb4", 64, 65, false, true],
   ]) {
     const column = (n) =>
-      table("v VARCHAR(" + n + ") CHARACTER SET " + charset);
+      charset === "binary"
+        ? table("v VARBINARY(" + n + ")")
+        : table(
+            "v VARCHAR(" +
+              n +
+              ") CHARACTER SET " +
+              charset +
+              (changeDefault
+                ? n === width
+                  ? " DEFAULT 'old'"
+                  : " DEFAULT 'new'"
+                : ""),
+          );
     const a = column(width),
       b = column(next);
     await db.execute(a);
@@ -46,6 +63,13 @@ try {
     assert.equal("lock_mode" in risk, false);
     assert.equal(risk.algorithm, rebuild ? "COPY" : "INPLACE");
     assert.equal(risk.table_locks, rebuild ? "writes_blocked" : "none");
+    await db.execute("DROP TABLE cost_probe");
+    // Probe capabilities separately so the first run still exercises default DDL.
+    await db.execute(a);
+    const online =
+      sql(a, b).trim().replace(/;$/, "") + ", ALGORITHM=INPLACE, LOCK=NONE";
+    if (rebuild) await assert.rejects(db.execute(online), /1846|1845/);
+    else await db.execute(online);
     await db.execute("DROP TABLE cost_probe");
   }
   for (const format of ["DYNAMIC", "COMPRESSED"]) {
@@ -104,7 +128,7 @@ try {
   console.log(
     "MySQL",
     version,
-    "VARCHAR byte boundaries, row formats, strict rejection and non-strict truncation on InnoDB and MyISAM verified",
+    "VARCHAR and VARBINARY byte boundaries, row formats, strict rejection and non-strict truncation on InnoDB and MyISAM verified",
   );
 } finally {
   await db.close();

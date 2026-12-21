@@ -10,14 +10,29 @@ function values(options: string) {
       /^(?:(?:NO\s+)?(CYCLE)|NO\s+(MINVALUE|MAXVALUE)|(MINVALUE|MAXVALUE|START(?:\s+WITH)?|INCREMENT(?:\s+BY)?|CACHE)\s+[+-]?\d+)(?=\s|$)/i.exec(
         rest,
       );
-    if (!match)
-      throw new Error("Changing these identity options requires manual review");
+    if (!match) return;
     parts[(match[1] ?? match[2] ?? match[3]).split(/\s/)[0].toUpperCase()] =
-      match[0];
+      match[0]
+        .toUpperCase()
+        .replace(/\s+/g, " ")
+        .replace(/ (WITH|BY) /, " ")
+        .replace(/ ([+-]?)(\d+)$/, (_, sign, digits) => {
+          const magnitude = digits.replace(/^0+(?=.)/, "");
+          return (
+            " " + (sign === "-" && magnitude !== "0" ? "-" : "") + magnitude
+          );
+        });
     rest = rest.slice(match[0].length).trimStart();
   }
   return parts;
 }
+// Option order and optional BY/WITH syntax do not affect pg_sequence.
+// Leave unsupported options (for example SEQUENCE NAME) untouched.
+export function normalizeIdentityOptions(options: string) {
+  const parts = values(options);
+  return parts ? Object.values(parts).sort().join(" ") : options;
+}
+
 export function identityActions(
   old: Identity | undefined,
   next: Identity,
@@ -31,16 +46,18 @@ export function identityActions(
     actions.push({ ...span, kind: "AddIdentity", name, identity: next });
     return actions;
   }
+  if (old.name !== next.name)
+    throw new Error("Changing identity metadata requires manual review");
   const generation =
     old.generation === next.generation ? undefined : next.generation;
   const options = values(next.options);
   const before = values(old.options);
+  if (!options || !before)
+    throw new Error("Changing these identity options requires manual review");
   for (const [key, value] of Object.entries(before)) {
     if (!(key in options))
       throw new Error("Resetting identity options requires manual review");
     if (options[key] === value) delete options[key];
   }
-  if (!generation && !Object.keys(options).length)
-    throw new Error("Changing identity metadata requires manual review");
   return [{ ...span, kind: "SetIdentity", name, generation, options }];
 }

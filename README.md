@@ -39,6 +39,8 @@ For PostgreSQL, use `{ dialect: "postgresql", version: "18" }`. Pin the database
 | 🟢 [sql-ddl-kit-diff](packages/diff/README.md) | Preview SQL, risk and rollback between two schemas |
 | 🟣 [sql-ddl-kit-types](packages/types/README.md) | Write a typed plugin or consume a model without runtime code |
 
+**New in [Diff 0.2.1](packages/diff/README.md#whats-new-in-021)** · MySQL key changes can share a single ALTER with `AUTO_INCREMENT`. PostgreSQL comparisons recognize equivalent identity settings. Both dialects skip unnecessary work when most tables stay the same.
+
 ## One schema, three questions
 
 What does a complete row look like? Is the definition valid? What SQL would add a column?

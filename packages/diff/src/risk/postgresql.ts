@@ -240,6 +240,33 @@ function alterColumn(before: Column, after: Column, ctx: RiskContext): Profile {
           true,
         );
     }
+    // A wider numeric precision keeps the existing representation only
+    // when the scale stays fixed. A higher scale still needs a rewrite.
+    if (
+      a.name === b.name &&
+      ["numeric", "time", "timetz", "timestamp", "timestamptz"].includes(a.name)
+    ) {
+      if (
+        a.name === "numeric" &&
+        b.arguments.length &&
+        (Number(b.arguments[0]) < Number(a.arguments[0]) ||
+          a.arguments[1] !== b.arguments[1])
+      )
+        return result(
+          "high",
+          "Changing numeric scale or reducing precision rewrites the table and may reject values outside the new range.",
+          true,
+          true,
+        );
+      return validate
+        ? validation()
+        : result(
+            "low",
+            "Relaxing precision retains existing storage under an exclusive lock.",
+            false,
+            false,
+          );
+    }
     if (a.name === "bigint" && b.name === "timestamp")
       return result(
         "high",

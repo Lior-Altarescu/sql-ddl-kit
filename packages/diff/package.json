@@ -1,7 +1,7 @@
 {
   "name": "sql-ddl-kit-diff",
   "private": false,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Compare MySQL and PostgreSQL schemas, assess migration risks and generate reviewable DDL.",
   "license": "MIT",
   "type": "module",
@@ -45,7 +45,7 @@
     "test:fuzz": "npm run build && node test/fuzz.js && node test/automatic-fuzz.js",
     "test:automatic": "npm run build && DIFF_SUITES='automatic-live automatic-dependencies' bash test/transitions.sh && DIFF_SUITES='rename-probe mysql-position-live' bash test/live.sh mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10",
     "test:transitions": "npm run build && bash test/transitions.sh",
-    "test:compatibility": "npm run build && DIFF_SUITES='layout-live conversions-live composite-live generated-json-live seeded-live silent-live fuzz-live' bash test/transitions.sh && DIFF_SUITES=generated-json-live bash test/live.sh pgvector/pgvector:pg18 pgvector/pgvector:pg19",
+    "test:compatibility": "npm run build && DIFF_SUITES='layout-live conversions-live composite-live generated-json-live seeded-live silent-live fuzz-live combined-live real-migration-live advanced-live public-api-live' bash test/transitions.sh && DIFF_SUITES=generated-json-live bash test/live.sh pgvector/pgvector:pg18 pgvector/pgvector:pg19",
     "test:matrix": "npm run build && bash test/live.sh && bash test/transitions.sh && npm run test:automatic && npm run test:compatibility && bash test/introspect-live.sh && npm run test:preflight && npm run test:impact && npm run test:scope && npm run test:scale && npm run test:large && npm run test:mysql-progress && npm run test:risk",
     "test:mysql-progress": "npm run build && MYSQL_PROGRESS_ONLY=1 bash test/live.sh mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10",
     "benchmark:scale": "npm run build && node test/benchmark.js",

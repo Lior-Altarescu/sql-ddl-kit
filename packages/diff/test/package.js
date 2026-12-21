@@ -131,7 +131,7 @@ try {
     else assert.ok(output.endsWith(expected[2]), output);
     outputs++;
   }
-  assert.equal(outputs, 8);
+  assert.equal(outputs, 9);
   console.log(
     snippets.length,
     "README module examples loaded and",
