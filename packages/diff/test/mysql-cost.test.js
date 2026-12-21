@@ -137,3 +137,30 @@ test("Temporary tables require a copy and drops retain their own work profiles",
   assert.equal(drop("constraint", { kind: "Unique" }).tableScan, false);
   assert.equal(drop("column", { constraints: [] }).tableScan, "conditional");
 });
+test("MySQL VARBINARY uses byte lengths independently of the session charset", () => {
+  for (const [from, to, algorithm] of [
+    [63, 64, "INPLACE"],
+    [255, 256, "COPY"],
+    [256, 300, "INPLACE"],
+    [200, 100, "COPY"],
+  ]) {
+    const profile = shift("varbinary(" + from + ")", "varbinary(" + to + ")", {
+      characterSet: "utf8mb4",
+    });
+    assert.equal(profile.algorithm, algorithm);
+    assert.equal(profile.concurrentWrites, algorithm === "INPLACE");
+  }
+});
+
+test("changing the default while widening a string preserves the length-prefix rule", () => {
+  for (const [width, algorithm] of [
+    [63, "COPY"],
+    [64, "INPLACE"],
+  ]) {
+    const field = (size, value) =>
+      "VARCHAR(" + size + ") COLLATE utf8mb4_bin DEFAULT '" + value + "'";
+    const risk = shift(field(width, "old"), field(width + 1, "new"));
+    assert.equal(risk.algorithm, algorithm);
+    assert.equal(risk.concurrentWrites, algorithm === "INPLACE");
+  }
+});

@@ -138,14 +138,15 @@ function columnChange(
   const from = prev.name.toLowerCase(),
     to = next.name.toLowerCase();
   if (
-    from === "varchar" &&
+    (from === "varchar" || from === "varbinary") &&
     to === from &&
     same(prev.modifiers, next.modifiers)
   ) {
+    const type = from.toUpperCase();
     const oldWidth = Number(prev.arguments[0]),
       newWidth = Number(next.arguments[0]);
-    if (newWidth > oldWidth && same(a.constraints, b.constraints)) {
-      const bytes = varcharBytes(a, target, ctx);
+    if (newWidth > oldWidth && same(structural(a), structural(b))) {
+      const bytes = from === "varbinary" ? 1 : varcharBytes(a, target, ctx);
       if (!bytes)
         return cost(
           "high",
@@ -156,10 +157,10 @@ function columnChange(
           conditional,
         );
       if (oldWidth * bytes <= 255 && newWidth * bytes > 255)
-        return copy("VARCHAR crosses the 255-byte length-prefix boundary.");
+        return copy(type + " crosses the 255-byte length-prefix boundary.");
       return cost(
         "low",
-        "VARCHAR widening preserves the length-prefix width.",
+        type + " widening preserves the length-prefix width.",
         "INPLACE",
         "NONE",
         false,
@@ -168,7 +169,7 @@ function columnChange(
     }
     if (newWidth < oldWidth)
       return narrowing(
-        "VARCHAR narrows from " + oldWidth + " to " + newWidth + ".",
+        type + " narrows from " + oldWidth + " to " + newWidth + ".",
         target,
       );
   }

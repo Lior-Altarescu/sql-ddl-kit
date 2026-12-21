@@ -26,6 +26,12 @@ if (
   throw Error("Isolated diff failed");
 
 function invalidCalls() {
+  // @ts-expect-error The comparator only accepts two SQL inputs.
+  client.compare(sql, desired, { renames: [] });
+  // @ts-expect-error An unversioned SQL object is not a catalog snapshot.
+  kit.diff({ sql }, desired);
+  // @ts-expect-error Callers cannot depend on private change definitions.
+  standalone.risk.changes[0]!.before;
   // @ts-expect-error comparison uses SQL strings
   client.compare(model, desired);
   // @ts-expect-error engine/version mismatch

@@ -54,6 +54,31 @@ The plugin and `diffSchemas()` retain their explicit rename behavior. Use these 
 
 </details>
 
+## What’s new in 0.2.1
+
+MySQL requires an `AUTO_INCREMENT` column to have a supporting key. Adding them separately can fail with error 1075. The comparator now groups these changes into one statement.
+
+```js
+import { SchemaDiff } from "sql-ddl-kit-diff";
+
+const current = "CREATE TABLE contacts(id INT, email VARCHAR(80));";
+const desired = "CREATE TABLE contacts(id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(80));";
+
+const diff = new SchemaDiff({ dialect: "mysql", version: "8.4" });
+console.log(diff.compare(current, desired).sql);
+```
+
+```sql
+ALTER TABLE `contacts` MODIFY COLUMN `id` INT AUTO_INCREMENT, ADD PRIMARY KEY (`id`);
+```
+
+Review existing IDs for duplicates, nulls and zero values before applying this change. A single statement can still rebuild the table.
+
+- **PostgreSQL** recognizes equivalent identity options such as `INCREMENT 2` and `INCREMENT BY 2`. Changing the sequence cache preserves the next ID.
+- **Expression comparisons** ignore redundant grouping in functional indexes and CHECK constraints while preserving changes that affect the result.
+- **Risk estimates** account for MySQL string length prefixes and PostgreSQL numeric and temporal precision changes.
+- **Large schemas** skip redundant comparisons of unchanged tables. The public API is unchanged.
+
 ## Changing a generated column
 
 When a PostgreSQL generated column keeps its type and storage mode, the planner can emit `SET EXPRESSION AS`. A stored formula change rewrites the table. A virtual formula change updates metadata. Both require an exclusive table lock. The equivalent MySQL InnoDB change uses `MODIFY COLUMN` and can copy the table even for a virtual column. Inspect [a pricing example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-0.3.md) before deploying.
@@ -585,6 +610,8 @@ Simple views can retain explicit columns through unrelated base-table additions.
 
 ## Performance
 
+Run `npm run benchmark:scale -w sql-ddl-kit-diff` to measure the standalone comparator on schemas with one changed table. On Node versions exposing the V8 allocation counter, `standaloneAllocatedMiB` includes temporary allocations during comparison. The separate `peakMiB` metric measures peak resident memory across the whole process.
+
 The local Node.js 26.3.1 benchmark ran each synthetic schema in a separate process. Each schema had three columns per table, one primary key per table and one added column in the target. Times are individual measurements in milliseconds. Comparison and preview each include parsing. Peak RSS includes the runtime and replay check. Other database tests were running concurrently.
 
 | Tables | MySQL parse / diff / preview | PostgreSQL parse / diff / preview | Peak MiB MySQL / PostgreSQL |
@@ -653,6 +680,19 @@ The transition suite tests 3,328 transitions on each supported server. It covers
 The fuzz suite checks 250,000 reproducible comparisons offline, including 150,000 through the standalone comparator. The automatic suite runs 4,096 transitions per database version and 120 order permutations per MySQL version. The compatibility suite runs 100 balanced samples per server against Docker and verifies rollback for the reversible index cases. See the [optional comparison with Skeema and migra](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/diff/test/compare-tools.md).
 
 The compatibility suite also executes 1,000 reproducible migration pairs per server and compares each result with an independently created target. It also checks type conversions, failed writes, composite foreign keys, dependency cycles, JSON expressions, partition layouts, MySQL row formats and PostgreSQL enums, domains and pgvector. The Docker containers have no published ports. Use `KIT_JOBS=1` to limit parallelism.
+
+The compatibility suite also replays four pinned Mattermost migrations forward, backward and forward again. It checks retained data, column order and keys against a separate schema. The MySQL fixture for migration 103 leaves an unindexed column behind on rollback. The test verifies this discrepancy and compares the generated rollback with the previously captured schema.
+
+Additional Docker checks compare functional indexes, generated values and CHECK enforcement. A catalog round trip exercises the class, plugin and function on equivalent inputs, including serialized snapshots. Only the plugin and function take snapshots directly. Use `readSnapshot(snapshot, config)` to obtain SQL for the standalone comparator.
+
+The combined Docker suite checks 60 additional schema pairs per server by default. It runs generated DDL on populated tables, inserts a row using the new defaults, then compares rows and catalog definitions against an independent CREATE. It also checks available rollback SQL, storage changes and PostgreSQL locks. A stable InnoDB table ID alone cannot prove that a migration was instant.
+
+Failures print the seed, input schemas and plan and save a JSON file in the system temporary directory. To replay seed 15 from the repository root, run
+
+```sh
+npm run build:kit
+DIFF_SEED=15 DIFF_CASES=1 DIFF_SUITES=combined-live bash packages/diff/test/transitions.sh
+```
 
 Three cases deserve extra care when reviewing a plan.
 

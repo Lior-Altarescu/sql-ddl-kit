@@ -1,3 +1,4 @@
+import { getHeapStatistics } from "node:v8";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -42,7 +43,11 @@ if (!size) {
   const [sql, previewMs] = measure(() => previewDDL(before, after, target));
   assert.deepEqual(compareSchemas(before + "\n" + sql, after, target), []);
   const comparator = new SchemaDiff(target);
+  // Cumulative allocations count temporary objects even when GC runs
+  // during comparison. Older Node versions only expose peak process RSS.
+  const allocated = getHeapStatistics().total_allocated_bytes;
   const [plan, standaloneMs] = measure(() => comparator.compare(before, after));
+  const bytes = getHeapStatistics().total_allocated_bytes - allocated;
   assert.equal(plan.sql, sql);
   console.log(
     JSON.stringify({
@@ -53,6 +58,9 @@ if (!size) {
       diffMs,
       previewMs,
       standaloneMs,
+      ...(Number.isFinite(bytes) && {
+        standaloneAllocatedMiB: Math.round(bytes / 1024 ** 2),
+      }),
       peakMiB: Math.round(process.resourceUsage().maxRSS / 1024),
     }),
   );

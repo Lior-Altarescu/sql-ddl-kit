@@ -126,3 +126,39 @@ test("PostgreSQL virtual columns cannot contribute to index keys, expressions or
     /CREATE INDEX/,
   );
 });
+
+for (const dialect of ["mysql", "postgresql"]) {
+  test(
+    dialect +
+      " preserves functional indexes and CHECKs across equivalent expressions",
+    () => {
+      const table = (x) =>
+        "CREATE TABLE t(x INT, y INT, CONSTRAINT ck CHECK(" +
+        x +
+        ">0));CREATE INDEX ix ON t((" +
+        x +
+        "));";
+      const a = table("ABS(x) + coalesce(y,0)");
+      const b = table("abs((x)) + COALESCE((y),(0))");
+      const config = { dialect };
+      assert.equal(diffSchemas(a, b, config).identical, true);
+      const change = diffSchemas(a, table("abs(x + coalesce(y,0))"), config);
+      assert.match(change.sql, /CREATE INDEX/);
+      assert.match(change.sql, /CHECK/);
+    },
+  );
+}
+test("PostgreSQL preserves quoted routine names and detects changes to partial predicates", () => {
+  const config = { dialect: "postgresql" };
+  const prefix = "CREATE TABLE t(x INT);CREATE INDEX ix ON t((abs(x))) WHERE ";
+  const source = prefix + "x != 1";
+  assert.equal(
+    diffSchemas(source, prefix + "((x) <> (1))", config).identical,
+    true,
+  );
+  assert.match(diffSchemas(source, prefix + "x <> 2", config).sql, /WHERE/);
+  assert.equal(
+    diffSchemas(source, source.replace("abs", '"ABS"'), config).identical,
+    false,
+  );
+});
