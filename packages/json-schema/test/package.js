@@ -1,8 +1,9 @@
+import { tsc } from "../../../scripts/tsc.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 const cwd = mkdtempSync(join(tmpdir(), "schema-consumer-"));
 try {
   const npm = (args, dir = cwd) =>
@@ -75,7 +76,7 @@ try {
   execFileSync(
     process.execPath,
     [
-      resolve("../../node_modules/typescript/bin/tsc"),
+      tsc,
       "--noEmit",
       "--strict",
       "--target",

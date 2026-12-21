@@ -1,3 +1,4 @@
+import { tsc } from "./tsc.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
@@ -10,7 +11,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
 const root = mkdtempSync(join(tmpdir(), "ddl-api-"));
 const installs = {
@@ -19,7 +19,6 @@ const installs = {
   diff: ["types", "core", "diff"],
   "json-schema": ["types", "core", "json-schema"],
 };
-const tsc = fileURLToPath(import.meta.resolve("typescript/bin/tsc"));
 
 function checkVersions(cwd, name, incompatible) {
   // npm ls validates the actual dependency edges, including pre-1.0 caret ranges.
