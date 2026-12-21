@@ -4,7 +4,7 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 
-## JSON Schema 0.4.0 (unreleased)
+## JSON Schema 0.4.0
 
 - **Breaking change** — Removed `mode` and `includeIdentity` from the standalone generator, plugin and functions. Pass SQL directly to generate a complete row schema. Identity columns are included and computed columns carry `readOnly`. Existing calls with either removed option fail explicitly.
 
