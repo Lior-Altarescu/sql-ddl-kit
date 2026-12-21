@@ -23,9 +23,7 @@ if (!validation.valid) {
   process.exitCode = 1;
 } else {
   const result = new SchemaDiff(config).compare(source, desired);
-  const insert = new JSONSchemaGenerator(config).generate(desired, {
-    mode: "insert",
-  });
+  const rows = new JSONSchemaGenerator(config).generate(desired);
   console.log(
     JSON.stringify(
       {
@@ -34,7 +32,7 @@ if (!validation.valid) {
           complete: validation.complete,
           diagnostics: validation.diagnostics,
         },
-        insertSchemas: insert.schemas,
+        schemas: rows.schemas,
       },
       null,
       2,

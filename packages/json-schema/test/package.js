@@ -68,7 +68,7 @@ try {
   writeFileSync(
     join(cwd, "consumer.mts"),
     `import {generateJsonSchema,type Options,type Result} from 'sql-ddl-kit-json-schema'
- const options:Options={dialect:'mysql',mode:'insert',includeGeneratedExpressions:true}
+ const options:Options={dialect:'mysql',includeGeneratedExpressions:true}
  const r:Result=generateJsonSchema('CREATE TABLE t(id INT)', options)
  console.log(r.schemas.t.properties.id)`,
   );

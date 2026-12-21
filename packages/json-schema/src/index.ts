@@ -72,22 +72,26 @@ function literal(text: string, schema: JsonSchema) {
 
 export function fromSchema(db: Schema, options: Options): Result {
   const {
-    mode = "select",
     draft = "2020-12",
     jsonColumns = "permissive",
     overrides = {},
   } = options;
   if (
-    !["select", "insert", "update"].includes(mode) ||
     !["nested", "flat"].includes(options.relationships ?? "flat") ||
     !["2020-12", "7"].includes(draft) ||
     !["permissive", "inferred", "explicit"].includes(jsonColumns)
   )
     throw new TypeError(
-      "Unsupported mode, draft, relationship or JSON column policy",
+      "Unsupported draft, relationship or JSON column policy",
     );
-  if (options.relationships === "nested" && mode !== "select")
-    throw new TypeError("Nested relationships require select mode");
+  for (const key of ["mode", "includeIdentity"]) {
+    if (Object.hasOwn(options, key))
+      throw new TypeError(
+        "Removed JSON Schema option " +
+          key +
+          ". Omit it to generate a complete row schema.",
+      );
+  }
   const result: Result = {
     schemas: Object.create(null),
     diagnostics: [],
@@ -119,9 +123,7 @@ export function fromSchema(db: Schema, options: Options): Result {
         draft === "7"
           ? "http://json-schema.org/draft-07/schema#"
           : "https://json-schema.org/draft/2020-12/schema",
-      title:
-        key +
-        (mode === "select" ? "" : mode === "insert" ? "Insert" : "Update"),
+      title: key,
       type: "object",
       properties,
       additionalProperties: false,
@@ -138,7 +140,7 @@ export function fromSchema(db: Schema, options: Options): Result {
     );
     const mysql = options.dialect === "mysql";
     const names =
-      mode === "select" && options.includeGeneratedExpressions === true
+      options.includeGeneratedExpressions === true
         ? new Map(
             table.columns.map(({ name }) => [
               mysql ? name.toLowerCase() : name,
@@ -165,20 +167,9 @@ export function fromSchema(db: Schema, options: Options): Result {
         (options.dialect === "postgresql" &&
           /^(smallserial|bigserial|serial[248]?)$/i.test(dataType.name));
       const generated = constraints.find((c) => c.kind === "Generated");
-      if (
-        mode !== "select" &&
-        (generated ||
-          (identity && !options.includeIdentity) ||
-          (pk && mode === "update"))
-      )
-        continue;
       const notNull = pk || identity || has("NotNull");
       const def = constraints.find((c) => c.kind === "Default");
-      if (
-        mode === "select" ||
-        (mode === "insert" && notNull && !def && !identity)
-      )
-        required.push(name);
+      required.push(name);
       const path = key + "." + name;
       let schema: JsonSchema;
       if (Object.hasOwn(overrides, path)) {
@@ -240,13 +231,12 @@ export function fromSchema(db: Schema, options: Options): Result {
     }
     for (const c of checks)
       if (c.kind === "Check" && c.enforced !== false) {
-        if (c.notValid && mode === "select")
+        if (c.notValid)
           warn()("NOT_VALID_CHECK", "Existing rows may not satisfy this CHECK");
         else applyCheck(c.tree, properties, options, warn());
       }
     for (const wrap of finish) wrap();
     if (required.length) document.required = required;
-    if (mode === "update") document.minProperties = 1;
   }
   if (options.relationships === "nested") nest(result, options, db);
   else for (const doc of Object.values(result.schemas)) guardNames(doc);

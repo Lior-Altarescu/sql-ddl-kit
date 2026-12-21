@@ -4,6 +4,10 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 
+## JSON Schema 0.4.0 (unreleased)
+
+- **Breaking change** — Removed `mode` and `includeIdentity` from the standalone generator, plugin and functions. Pass SQL directly to generate a complete row schema. Identity columns are included and computed columns carry `readOnly`. Existing calls with either removed option fail explicitly.
+
 ## Core 0.3.0 · JSON Schema 0.3.0 · Diff 0.2.0 · Types 0.2.0
 
 - **Diff 0.2.0** adds `new SchemaDiff(config).compare(currentSQL, desiredSQL)`. It matches columns by name on both databases. Different names produce a destructive drop and addition. Simple replacements share one ALTER statement. PostgreSQL physical moves require manual review. Existing plugin and function calls keep their explicit rename behavior.

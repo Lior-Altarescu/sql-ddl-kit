@@ -18,9 +18,9 @@ const source = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
 const desired = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY, title VARCHAR(100));");
 const validation = kit.validate(desired);
 if (!validation.valid) throw new Error("Schema validation failed");
-const insert = kit.jsonSchema(desired, { mode: "insert" });
+const rows = kit.jsonSchema(desired);
 const plan = kit.diff(source, desired);
-console.log(insert.schemas.docs, plan.sql, plan.risk, plan.rollbackSQL, plan.rollbackReason);
+console.log(rows.schemas.docs, plan.sql, plan.risk, plan.rollbackSQL, plan.rollbackReason);
 ```
 
 Keep the return value of `.use()` so TypeScript sees the registered methods. Register the diff plugin before building models with supported extended definitions. Reuse each model only with the instance that built it. For a different database configuration, rebuild from SQL. A JSON round trip loses model methods and ownership.

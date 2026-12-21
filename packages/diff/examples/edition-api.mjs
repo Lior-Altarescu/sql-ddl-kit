@@ -10,7 +10,6 @@ export function editionApi(target) {
   const db = buildSchema(before, target);
   const { schemas } = fromSchema(db, {
     ...target,
-    mode: "insert",
     jsonColumns: "explicit",
     overrides: {
       "editions.metadata": {
@@ -20,10 +19,18 @@ export function editionApi(target) {
       },
     },
   });
+  // The endpoint explicitly accepts only these two fields.
+  const { book_id, metadata } = schemas.editions.properties;
+  const schema = {
+    type: "object",
+    properties: { book_id, metadata },
+    required: ["book_id", "metadata"],
+    additionalProperties: false,
+  };
   const validate = new Ajv({ allErrors: true, ownProperties: true }).compile(
-    schemas.editions,
+    schema,
   );
-  return { schema: schemas.editions, validate, plan };
+  return { schema, validate, plan };
 }
 if (
   process.argv[1] &&

@@ -35,11 +35,6 @@ for (const dialect of ["mysql", "postgresql"]) {
       delete doc.properties.total["x-sql-generated"];
       assert.deepEqual(doc, original);
     }
-    for (const mode of ["insert", "update"])
-      assert.deepEqual(
-        kit.jsonSchema(model, { ...options, mode }),
-        kit.jsonSchema(model, { mode }),
-      );
   });
 }
 test("MySQL annotations follow direct references through JSON paths, preserving case", () => {

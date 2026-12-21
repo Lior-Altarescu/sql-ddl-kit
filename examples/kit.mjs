@@ -11,10 +11,16 @@ const desired = kit.buildSchema(
 );
 
 const validation = kit.validate(desired);
-const insert = kit.jsonSchema(desired, { mode: "insert" });
+const rows = kit.jsonSchema(desired);
 const result = kit.diff(source, desired);
-console.log(JSON.stringify({
-  valid: validation.valid,
-  insert: insert.schemas.docs,
-  result,
-}, null, 2));
+console.log(
+  JSON.stringify(
+    {
+      valid: validation.valid,
+      schema: rows.schemas.docs,
+      result,
+    },
+    null,
+    2,
+  ),
+);

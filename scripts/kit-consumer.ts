@@ -37,15 +37,13 @@ function run(config: DatabaseConfig) {
   const sql = "CREATE TABLE docs(id INT PRIMARY KEY);";
   const comparator: InstanceType<typeof SchemaDiff> = new SchemaDiff(config);
   const identical: SchemaDiff = comparator.compare(sql, sql);
-  const insertSchema: Result = new JSONSchemaGenerator(config).generate(sql, {
-    mode: "insert",
-  });
-  if (!identical.identical || !insertSchema.schemas.docs)
+  const rowSchema: Result = new JSONSchemaGenerator(config).generate(sql);
+  if (!identical.identical || !rowSchema.schemas.docs)
     throw Error("Unexpected standalone output");
   const prepared: Schema = kit.buildSchema(sql);
   const table: Table = prepared.tables[0]!;
   const column: Column = table.columns[0]!;
-  const output: Result = kit.jsonSchema(prepared, { mode: "insert" });
+  const output: Result = kit.jsonSchema(prepared);
   const result: SchemaDiff = kit.diff(prepared, sql);
   if (
     !kit.validate(prepared).valid ||

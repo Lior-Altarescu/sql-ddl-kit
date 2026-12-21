@@ -2,6 +2,10 @@
 
 Start with a minimal SQL example and the target database version. For a behavior change, describe the result a developer would see through a public API. For security issues, use [private reporting](SECURITY.md).
 
+## Automatic checks
+
+On public repositories, pushes to feature branches run [branch checks](.github/workflows/branch-checks.yml) for package integration, public types, JSON Schema coverage, README examples, dependency auditing and Docker tests. Pull requests and pushes to main run the broader [production matrix](.github/workflows/ci.yml). Publishing requires a separate manual release workflow.
+
 ## Local setup
 
 Use Node 26 and npm from the repository root. The runtime package supports Node 22 and later.

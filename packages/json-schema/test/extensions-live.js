@@ -24,7 +24,7 @@ export function extensionComparisons({ run, compare, validate, literal }) {
       compact public.halfvec(1)
     );`;
   run(ddl);
-  const check = validate(ddl, "public.reviews", "insert", target);
+  const check = validate(ddl, "public.reviews", target);
   const base = {
     status: "private",
     points: 5,

@@ -137,7 +137,7 @@ test("shadowing a same-named base type does not create a domain cycle", () => {
    CREATE DOMAIN literary.quantity AS quantity CHECK (VALUE<3);
    SET search_path=literary,public;
    CREATE TABLE public.preferences(item choice,n quantity);`,
-    { ...pg, mode: "insert" },
+    pg,
   );
   assert.deepEqual(result.diagnostics, []);
   const doc = result.schemas["public.preferences"];

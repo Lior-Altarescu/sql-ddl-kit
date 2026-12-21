@@ -35,13 +35,13 @@ For PostgreSQL, use `{ dialect: "postgresql", version: "18" }`. Pin the database
 | Package | Use it to |
 | --- | --- |
 | 🔵 [sql-ddl-kit](packages/core/README.md) | Parse SQL, replay DDL and trace dependencies |
-| 🟠 [sql-ddl-kit-json-schema](packages/json-schema/README.md) | Describe a row, insert request or partial update |
+| 🟠 [sql-ddl-kit-json-schema](packages/json-schema/README.md) | Convert table definitions into JSON Schema |
 | 🟢 [sql-ddl-kit-diff](packages/diff/README.md) | Preview SQL, risk and rollback between two schemas |
 | 🟣 [sql-ddl-kit-types](packages/types/README.md) | Write a typed plugin or consume a model without runtime code |
 
 ## One schema, three questions
 
-Which columns can a client send? Is the definition valid? What SQL would add a column?
+What does a complete row look like? Is the definition valid? What SQL would add a column?
 
 ```sh
 npm install sql-ddl-kit sql-ddl-kit-json-schema sql-ddl-kit-diff
@@ -60,7 +60,7 @@ const kit = new DDLKit(config);
 const statements = kit.parse(desired);
 
 const generator = new JSONSchemaGenerator(config);
-const insert = generator.generate(desired, { mode: "insert" });
+const rows = generator.generate(desired);
 
 const diff = new SchemaDiff(config);
 const result = diff.compare(current, desired);
@@ -89,7 +89,7 @@ flowchart LR
 
 If you intend to preserve the values, use the [explicit rename API](packages/diff/README.md#review-a-possible-rename). A simple replacement can share one ALTER statement. Changes involving indexes or constraints can require multiple statements.
 
-Try [the offline review program](examples/review.mjs) from a built checkout. Both commands print SQL, risk, rollback guidance, validation findings and insert schemas.
+Try [the offline review program](examples/review.mjs) from a built checkout. Both commands print SQL, risk, rollback guidance, validation findings and complete row schemas.
 
 ```sh
 npm run build:kit

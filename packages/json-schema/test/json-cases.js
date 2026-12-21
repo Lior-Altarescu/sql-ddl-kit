@@ -41,34 +41,27 @@ export function validateRows(ddl, target, rows) {
     ["2020-12", Ajv2020],
   ]) {
     const ajv = new AjvClass({ strict: true, allErrors: true });
-    for (const mode of ["select", "insert", "update"]) {
-      const out = generateJsonSchema(ddl, {
-        ...target,
-        mode,
-        draft,
-        jsonColumns: "inferred",
-      });
-      const schema = JSON.parse(JSON.stringify(out.schemas.edge_json));
-      const shape = schema.properties.doc.anyOf[0].properties;
-      assert.ok(Object.hasOwn(shape, "__proto__"));
-      assert.ok(
-        Object.hasOwn(
-          shape["a.b"].anyOf[0].properties["嵌套"].anyOf[0].properties,
-          "space key",
-        ),
-      );
-      assert.deepEqual(shape.items, {});
-      const validate = ajv.compile(schema);
-      for (const row of rows) {
-        const payload =
-          mode === "select"
-            ? row
-            : mode === "insert"
-              ? { id: row.id, doc: row.doc }
-              : { doc: row.doc };
-        assert.ok(validate(payload), JSON.stringify(validate.errors));
-        assert.ok(!validate({ ...payload, unexpected: 1 }));
-      }
+
+    const out = generateJsonSchema(ddl, {
+      ...target,
+      draft,
+      jsonColumns: "inferred",
+    });
+    const schema = JSON.parse(JSON.stringify(out.schemas.edge_json));
+    const shape = schema.properties.doc.anyOf[0].properties;
+    assert.ok(Object.hasOwn(shape, "__proto__"));
+    assert.ok(
+      Object.hasOwn(
+        shape["a.b"].anyOf[0].properties["嵌套"].anyOf[0].properties,
+        "space key",
+      ),
+    );
+    assert.deepEqual(shape.items, {});
+    const validate = ajv.compile(schema);
+    for (const row of rows) {
+      const payload = row;
+      assert.ok(validate(payload), JSON.stringify(validate.errors));
+      assert.ok(!validate({ ...payload, unexpected: 1 }));
     }
   }
 }
@@ -107,6 +100,6 @@ export function liveJson(target, run) {
     target.dialect,
     target.version,
     rows.length,
-    "adversarial JSON roundtrips passed for both drafts and all modes",
+    "adversarial JSON roundtrips passed for both drafts",
   );
 }

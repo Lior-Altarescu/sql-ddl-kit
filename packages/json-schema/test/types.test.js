@@ -339,9 +339,6 @@ test("unvalidated catalog checks affect new writes, not existing data", () => {
   assert.deepEqual(rows.warnings, ["NOT_VALID_CHECK"]);
   assert.equal(rows.constraints[1].kind, "Default");
   accepts(rows.schema, [-1, 0, 1], [null]);
-  const writes = column("usable", { ...options, mode: "insert" });
-  assert.deepEqual(writes.warnings, []);
-  accepts(writes.schema, [1], [-1, 0, null]);
 });
 
 test("vector dimensions, explicit mappings and unknown type diagnostics", () => {
