@@ -75,6 +75,10 @@ export function stream(
   const peek = (ahead = 0): Token | undefined => tokens[i + ahead];
   const take = () => tokens[i++];
   return {
+    visibilityGuard: () =>
+      /\/\*!(80000|80023)\s+$/i.exec(
+        sql.slice(tokens[i - 1].end.offset, here().offset),
+      )?.[1],
     here,
     span,
     fail,

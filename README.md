@@ -32,14 +32,14 @@ For PostgreSQL, use `{ dialect: "postgresql", version: "18" }`. Pin the database
 
 ## Choose a package
 
-| Package | Use it to |
-| --- | --- |
-| 🔵 [sql-ddl-kit](packages/core/README.md) | Parse SQL, replay DDL and trace dependencies |
-| 🟠 [sql-ddl-kit-json-schema](packages/json-schema/README.md) | Convert table definitions into JSON Schema |
-| 🟢 [sql-ddl-kit-diff](packages/diff/README.md) | Preview SQL, risk and rollback between two schemas |
-| 🟣 [sql-ddl-kit-types](packages/types/README.md) | Write a typed plugin or consume a model without runtime code |
+| Package | Use it to | Published version |
+| --- | --- | --- |
+| 🔵 [sql-ddl-kit](packages/core/README.md) | Parse SQL, replay DDL and trace dependencies | [![sql-ddl-kit on npm](https://img.shields.io/npm/v/sql-ddl-kit?label=npm)](https://www.npmjs.com/package/sql-ddl-kit) |
+| 🟠 [sql-ddl-kit-json-schema](packages/json-schema/README.md) | Convert table definitions into JSON Schema | [![sql-ddl-kit-json-schema on npm](https://img.shields.io/npm/v/sql-ddl-kit-json-schema?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-json-schema) |
+| 🟢 [sql-ddl-kit-diff](packages/diff/README.md) | Preview SQL, risk and rollback between two schemas | [![sql-ddl-kit-diff on npm](https://img.shields.io/npm/v/sql-ddl-kit-diff?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-diff) |
+| 🟣 [sql-ddl-kit-types](packages/types/README.md) | Write a typed plugin or consume a model without runtime code | [![sql-ddl-kit-types on npm](https://img.shields.io/npm/v/sql-ddl-kit-types?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-types) |
 
-**New in [Diff 0.2.1](packages/diff/README.md#whats-new-in-021)** · MySQL key changes can share a single ALTER with `AUTO_INCREMENT`. PostgreSQL comparisons recognize equivalent identity settings. Both dialects skip unnecessary work when most tables stay the same.
+**New in [Diff 0.3.0](packages/diff/README.md#mysql-migration-review)** · Inspect individual statements, separate possible data loss from operational cost and combine compatible MySQL ALTER operations.
 
 ## One schema, three questions
 
@@ -100,6 +100,34 @@ node examples/review.mjs postgresql 19 examples/contacts/current.sql examples/co
 ```
 
 The example replaces a required column without a default. PostgreSQL rejects this operation on a populated table. Check `result.identical` first. Empty SQL with `identical: false` means the plan needs review. Check `validation.complete` before relying on validation results.
+
+## Review MySQL migrations
+
+Diff 0.3.0 supports MySQL `8.4`, `9.7`, `26.7` and `26.10`. The badges above follow npm’s latest published versions. To try the example from source, run `npm run build:kit` first.
+
+MySQL can include a redundant character set in `SHOW CREATE TABLE` after a migration. The diff compares known collations and inherited defaults so equivalent definitions produce an empty second diff. It preserves primary key prefix lengths, uses `ALTER INDEX` for visibility changes and restores the server default when you remove an explicit `ROW_FORMAT`.
+
+```js
+import { diffSchemas } from "sql-ddl-kit-diff";
+
+const current = "CREATE TABLE notes(body VARCHAR(80)) ENGINE=InnoDB CHARSET=utf8mb4 ROW_FORMAT=COMPRESSED;";
+const desired = "CREATE TABLE notes(body VARCHAR(80)) ENGINE=InnoDB CHARSET=utf8mb3; CREATE TABLE tags(id INT);";
+const plan = diffSchemas(current, desired, { dialect: "mysql", version: "8.4" }, {
+  reviewOnly: true,
+  structuredStatements: true,
+});
+console.log(plan.risk.level, plan.statements.every(s => s.reviewOnly));
+```
+
+```text
+critical true
+```
+
+**Keep review SQL out of automatic deployment.** The example converts notes to utf8mb3, resets its row format to the server default and creates tags. The conversion can lose four-byte characters. Every statement in this plan carries the review flag, including the new table. The default planner blocks it. With `reviewOnly: true`, inspect `plan.sql` and `plan.risk.changes` before deciding whether to proceed.
+
+Set `structuredStatements: true` to get ordered MySQL statements with their own changes, review flags and risk estimates. For example, adding a column to a compressed table can require a rebuild even when `dataLoss` is false. Use `combineCompatibleAlters: true` to group eligible column additions or remove partitioning together with a primary key replacement and column drop. Catch `MigrationReviewError` to check whether review SQL is available.
+
+Use `ignoreColumnOrder: true` to skip physical column moves or `mysqlAlterIndexes: true` to express secondary index changes as `ALTER TABLE` clauses. See [MySQL migration review](packages/diff/README.md#mysql-migration-review) for generated column support and conversion limits. The [Skeema comparison](packages/diff/README.md#compare-mysql-planning-with-skeema) explains how to reproduce the timing and safety checks.
 
 ## What happens when a formula changes?
 

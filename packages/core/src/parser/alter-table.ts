@@ -52,6 +52,17 @@ export function alterTable(
       return { kind: "ModifyColumn", ...definition(), ...span(start) };
     }
     if (eat("ALTER")) {
+      if (dialect.inlineIndexes && eat("INDEX")) {
+        const name = identifier();
+        const invisible = eat("INVISIBLE");
+        if (!invisible) need("VISIBLE");
+        return {
+          kind: "AlterIndexVisibility",
+          name,
+          invisible,
+          ...span(start),
+        };
+      }
       eat("COLUMN");
       const name = identifier();
       if (
@@ -308,8 +319,11 @@ export function alterTable(
         (options ??= {})[opt.name] = opt.value;
       } else actions.push(alterAction());
     } while (eat(","));
+    const remove = eat("REMOVE");
+    if (remove) need("PARTITIONING");
     return {
       ...base,
+      ...(remove && { partitionBy: null }),
       ...hints,
       ...(options && { options }),
       actions,

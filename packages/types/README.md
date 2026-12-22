@@ -2,6 +2,8 @@
 
 # sql-ddl-kit-types
 
+[![sql-ddl-kit-types on npm](https://img.shields.io/npm/v/sql-ddl-kit-types?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-types)
+
 Shared TypeScript declarations for MySQL and PostgreSQL schema tools. Use the same types for database settings, parsed statements, schema models and plugins across SQL DDL Kit.
 
 **Declarations only** · MIT · No runtime JavaScript · No dependencies

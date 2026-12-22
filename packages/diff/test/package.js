@@ -90,6 +90,8 @@ try {
  const checks=planPreflight(source,required,target);
  const report:PreflightReport=await runPreflight(source,required,target,async()=>[{incompatible_rows:2n}]);
  if(!checks.checks.length||report.status!=="blocked"||report.checks[0]?.count!=="2")throw Error("Preflight failed");
+ const mysqlReview:SchemaDiff=diffSchemas("CREATE TABLE t(v VARCHAR(30)) CHARSET=utf8mb4","CREATE TABLE t(v VARCHAR(30)) CHARSET=utf8mb3",{dialect:"mysql",version:"8.4"},{reviewOnly:true,ignoreColumnOrder:true,mysqlAlterIndexes:true});
+ if(!mysqlReview.reviewOnly || mysqlReview.risk.level!=="critical")throw Error("Unsafe encoding preview lost review marker");
  const deployment:SchemaDiff=diffSchemas(source,source.sql+"CREATE INDEX by_id ON docs(id);",target);
  if(!deployment.sql.startsWith("CREATE INDEX ")||!deployment.rollbackSQL?.startsWith("DROP INDEX ")||deployment.sql.includes("CONCURRENTLY"))throw Error("Deployment failed");
  const plan:MigrationPlan=planMigration(source,desired,target);
@@ -133,7 +135,7 @@ try {
     else assert.ok(output.endsWith(expected[2]), output);
     outputs++;
   }
-  assert.equal(outputs, 9);
+  assert.equal(outputs, 10);
   console.log(
     snippets.length,
     "README module examples loaded and",

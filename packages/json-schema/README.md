@@ -2,6 +2,8 @@
 
 # sql-ddl-kit-json-schema
 
+[![sql-ddl-kit-json-schema on npm](https://img.shields.io/npm/v/sql-ddl-kit-json-schema?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-json-schema)
+
 Generate JSON Schema Draft 2020-12 or Draft 7 from MySQL or PostgreSQL DDL. Each table becomes a schema for a complete row.
 
 ```sh

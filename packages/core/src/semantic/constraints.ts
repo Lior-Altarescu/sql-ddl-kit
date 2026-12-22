@@ -143,7 +143,7 @@ export function constraintDiagnostics(
         list.push({
           start: c.start,
           end: c.end,
-          parts: c.columns.map((name) => ({ name, order: null })),
+          parts: c.parts ?? c.columns.map((name) => ({ name, order: null })),
           unique: true,
           constraint: true,
           primary: c.kind === "PrimaryKey",

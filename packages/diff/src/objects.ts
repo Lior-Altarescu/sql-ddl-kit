@@ -1,3 +1,4 @@
+import { MigrationReviewError } from "./review-error.js";
 import {
   generate,
   parse,
@@ -17,7 +18,7 @@ import type { Change } from "./index.js";
 
 const key = (x: unknown) => JSON.stringify(x);
 function manual(detail: string): never {
-  throw new Error(detail + " requires manual review");
+  throw new MigrationReviewError(detail);
 }
 
 /** The caller plans these collections separately, retaining the original

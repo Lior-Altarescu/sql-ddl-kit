@@ -72,3 +72,18 @@ export type {
   SchemaSnapshot,
   TableImpact,
 } from "sql-ddl-kit-diff";
+
+const migration = diffSchemas(
+  sql,
+  desired,
+  { dialect: "mysql", version: "8.4" },
+  {
+    structuredStatements: true,
+    combineCompatibleAlters: true,
+  },
+);
+if (
+  migration.risk.dataLoss !== false ||
+  migration.statements?.[0]?.command !== "ALTER"
+)
+  throw Error("Missing statement-level MySQL assessment");

@@ -2,6 +2,8 @@
 
 # sql-ddl-kit
 
+[![sql-ddl-kit on npm](https://img.shields.io/npm/v/sql-ddl-kit?label=npm)](https://www.npmjs.com/package/sql-ddl-kit)
+
 Parse MySQL and PostgreSQL table definitions, validate expressions and trace a JSON key to the index that depends on it. Runs offline on Node.js 22+.
 
 ## Install
