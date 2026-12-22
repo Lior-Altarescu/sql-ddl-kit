@@ -187,7 +187,9 @@ The [CI matrix](.github/workflows/ci.yml) tests Node.js 22, 24 and 26. It checks
 ```mermaid
 flowchart LR
   A[Commit on main] --> B[Production checks]
-  B --> C{Owner approval}
+  B --> H{New stable version?}
+  H -->|Yes| C{Owner approval}
+  H -->|No| I[Skip publication]
   C -->|Approved| D[Verify SHA and version]
   D --> E[Build and scan tarball]
   E --> F[Publish via OIDC]
@@ -200,6 +202,8 @@ flowchart LR
 | Source integrity | After approval in `npm-production`, the workflow checks that the selected commit is still the tip of `main`, that its push CI passed and that the requested version matches the package manifest. |
 | Artifact integrity | The release job tests the package, audits dependencies and scans the packed archive for secrets. It passes that same tarball to `npm publish` with lifecycle scripts disabled. |
 | Publisher identity | GitHub Actions authenticates to npm with a short-lived OIDC identity. The workflow needs no stored npm publishing token. Signed provenance links the artifact to its source and build. |
+
+After a successful push build on `main`, GitHub Actions compares each public workspace version with npm. A new stable version above `latest` automatically requests deployment through `npm-production`. The configured reviewers still approve publication. Existing versions are skipped. A source change alone does not bump a package version. See the [release checklist](RELEASING.md) for setup and manual retries.
 
 Review the workflows in dependency order. Start with [shared types](.github/workflows/publish-types.yml), then [core](.github/workflows/publish.yml), followed by [JSON Schema](.github/workflows/publish-json-schema.yml) and [diff](.github/workflows/publish-diff.yml). The release checks reject a locked package or missing dependency version. For a concrete example, trace [commit 41339e1](https://github.com/Lior-Altarescu/sql-ddl-kit/commit/41339e1fa19e86333628f2a8e63f77c62e927ec9) to the [0.1.1 release](https://github.com/Lior-Altarescu/sql-ddl-kit/releases/tag/sql-ddl-kit-json-schema-v0.1.1).
 

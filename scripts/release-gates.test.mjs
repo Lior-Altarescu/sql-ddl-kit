@@ -1,3 +1,4 @@
+import { candidate } from "./npm-candidate.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
@@ -17,14 +18,33 @@ for (const workspace of ["types", "core", "json-schema", "diff"]) {
   test(`${file} publishes only the scanned, approved archive after CI`, () => {
     const yaml = read(".github/workflows/" + file);
     assert.match(yaml, /\non:\n  workflow_dispatch:\n/);
-    assert.doesNotMatch(
-      yaml,
-      /^  (push|pull_request|release|schedule|workflow_run):/m,
-    );
+    assert.doesNotMatch(yaml, /^  (push|pull_request|release|schedule):/m);
     assert.match(
       yaml,
       /github.repository == 'Lior-Altarescu\/sql-ddl-kit' && github.event.repository.private == false && github.ref == 'refs\/heads\/main'/,
     );
+    const parent =
+      workspace === "types"
+        ? "Production checks"
+        : workspace === "core"
+          ? "Publish approved shared types release"
+          : "Publish approved npm release";
+    const event = workspace === "types" ? "push" : "workflow_run";
+    for (const guard of [
+      `workflows: ["${parent}"]`,
+      "branches: [main]",
+      "types: [completed]",
+      `github.event.workflow_run.event == '${event}'`,
+      "github.event.workflow_run.conclusion == 'success'",
+      "github.event.workflow_run.head_repository.full_name == github.repository",
+      "github.event.workflow_run.head_sha == github.sha",
+      `group: npm-release-${workspace}`,
+      `node scripts/npm-candidate.mjs ${workspace}`,
+      "needs.select.result == 'success'",
+      "needs.select.outputs.version != ''",
+      "inputs.version || needs.select.outputs.version",
+    ])
+      assert.ok(yaml.includes(guard), guard);
     assert.match(yaml, /environment: npm-production/);
     assert.match(yaml, /id-token: write/);
     assert.doesNotMatch(yaml, /secrets\.|NODE_AUTH_TOKEN|NPM_TOKEN/);
@@ -112,4 +132,43 @@ test("missing releases, stale dependencies and unexpected registry metadata bloc
     }),
     /offline/,
   );
+});
+
+test("auto releases skip locked and published versions and compare numbers", async () => {
+  const registry = async (url) => {
+    assert.equal(url, "https://registry.npmjs.org/sql-ddl-kit");
+    return Response.json({
+      name: core.name,
+      "dist-tags": { latest: "0.9.0" },
+      versions: {
+        "0.9.0": { version: "0.9.0" },
+        "0.8.0": { version: "0.8.0" },
+      },
+    });
+  };
+  const select = (version) =>
+    candidate("core", { ...core, version, private: false }, registry);
+  assert.equal(
+    await candidate("core", { ...core, private: true }, assert.fail),
+    null,
+  );
+  for (const version of ["0.8.0", "0.9.0"])
+    assert.equal(await select(version), null);
+  for (const version of ["0.9.1", "0.10.0", "1.0.0"])
+    assert.equal(await select(version), version);
+  for (const version of ["0.8.1", "0.10.0-rc.1", "0.010.0"])
+    await assert.rejects(select(version));
+});
+
+test("auto releases fail closed on registry failures or unrecognized packages", async () => {
+  for (const request of [
+    async () => new Response(null, { status: 404 }),
+    async () => Response.json({}),
+    async () => {
+      throw Error("offline");
+    },
+  ])
+    await assert.rejects(
+      candidate("core", { ...core, private: false }, request),
+    );
 });
