@@ -1,3 +1,4 @@
+import { MigrationReviewError } from "./review-error.js";
 import type { AlterAction, Constraint, Span } from "sql-ddl-kit";
 
 type Identity = Extract<Constraint, { kind: "Identity" }>;
@@ -47,16 +48,16 @@ export function identityActions(
     return actions;
   }
   if (old.name !== next.name)
-    throw new Error("Changing identity metadata requires manual review");
+    throw new MigrationReviewError("Changing identity metadata");
   const generation =
     old.generation === next.generation ? undefined : next.generation;
   const options = values(next.options);
   const before = values(old.options);
   if (!options || !before)
-    throw new Error("Changing these identity options requires manual review");
+    throw new MigrationReviewError("Changing these identity options");
   for (const [key, value] of Object.entries(before)) {
     if (!(key in options))
-      throw new Error("Resetting identity options requires manual review");
+      throw new MigrationReviewError("Resetting identity options");
     if (options[key] === value) delete options[key];
   }
   return [{ ...span, kind: "SetIdentity", name, generation, options }];

@@ -1,3 +1,4 @@
+import { MigrationReviewError } from "./review-error.js";
 import { serialTransition } from "./pg-serial.js";
 import { normalizeSchema } from "./normalize.js";
 import { snapshot } from "./structure.js";
@@ -133,7 +134,7 @@ export function resolveKeys(
         JSON.stringify(snapshot(c)) === JSON.stringify(snapshot(key)),
     );
     if (matches.length !== 1)
-      throw new Error("Ambiguous unnamed key requires manual review");
+      throw new MigrationReviewError("Ambiguous unnamed key");
     const offset = matches[0].start.offset;
     const existing = insertions.get(offset);
     if (existing) {
@@ -142,7 +143,7 @@ export function resolveKeys(
     }
     const name = "__ddl_key_" + insertions.size;
     if (source.toLowerCase().includes(name))
-      throw new Error("Private key marker conflict requires manual review");
+      throw new MigrationReviewError("Private key marker conflict");
     insertions.set(offset, name);
     const definition = { ...key };
     replacements.set(name, (table) => lookup(table, definition, target));
@@ -181,7 +182,7 @@ export function resolveKeys(
       }
     }
     if (replacements.size || serial.size)
-      throw new Error("Unresolved unnamed key requires manual review");
+      throw new MigrationReviewError("Unresolved unnamed key");
     return sql;
   }
   return { source, resolve };

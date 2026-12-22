@@ -1,3 +1,4 @@
+import { MigrationReviewError } from "./review-error.js";
 import { getPrepared, registerPrepared } from "./prepared.js";
 import { extractInheritance, inheritedTables } from "./pg-inherits.js";
 import { dropOverlap } from "./pg-exclude.js";
@@ -53,9 +54,7 @@ const key = (path: string[]) => JSON.stringify(path);
 const quote = (path: string[]) =>
   path.map((s) => '"' + s.replaceAll('"', '""') + '"').join(".");
 function unsupported(): never {
-  throw new Error(
-    "Unsupported PostgreSQL object definition requires manual review",
-  );
+  throw new MigrationReviewError("Unsupported PostgreSQL object definition");
 }
 
 const types = new Map(

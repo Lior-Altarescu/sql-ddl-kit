@@ -56,13 +56,50 @@ The plugin and `diffSchemas()` retain their explicit rename behavior. Use these 
 
 ## MySQL migration review
 
-Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. All three default to false.
+Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. These options default to false.
 
 - `ignoreColumnOrder` skips physical moves. Added, removed and changed columns still appear in the plan. Check consumers that depend on positional inserts or `SELECT *`.
 - `mysqlAlterIndexes` emits secondary index changes as ALTER TABLE clauses. Visibility-only changes always use ALTER INDEX. Primary key replacements retain per-column prefixes. The duplicate-key preflight groups prefixed values by their indexed length.
+- `combineCompatibleAlters` groups adjacent plain column additions on one table. It also combines partition removal, primary key replacement and a column drop when the planner emits that sequence for one table. It leaves other operations separate.
+- `structuredStatements` adds statement details and risk dimensions for MySQL table migrations. It compares intermediate schemas when needed, so large plans can take longer to generate.
 - `reviewOnly` returns SQL marked `reviewOnly: true` for human review. It permits supported utf8mb4 to utf8mb3 conversions and encoding changes involving generated columns. The former carry critical risk because four-byte characters cannot be represented. Check existing data, generated expressions, dependent indexes and server SQL mode before approval. Unsupported conversions, non-strict sessions, foreign keys, partitions and simultaneous structural edits on the converting table can still block rendering.
 
 Never feed review SQL directly into an automated deployment. Risk levels estimate operational effects and do not establish Skeema approval or data safety. Removing an explicit ROW_FORMAT restores the server default. Equivalent column character sets inferred from known collations and table defaults produce no migration.
+
+### Read statement risk independently of severity
+
+```js
+import { diffSchemas } from "sql-ddl-kit-diff";
+
+const current = "CREATE TABLE audit(id INT) ENGINE=InnoDB ROW_FORMAT=COMPRESSED;";
+const desired = "CREATE TABLE audit(id INT, new_column INT NOT NULL) ENGINE=InnoDB ROW_FORMAT=COMPRESSED;";
+const result = diffSchemas(current, desired, { dialect: "mysql", version: "8.4" }, {
+  structuredStatements: true,
+  combineCompatibleAlters: true,
+});
+const [statement] = result.statements;
+console.log(JSON.stringify(statement.risk, null, 2));
+```
+
+```json
+{
+  "level": "high",
+  "dataLoss": false,
+  "requiresManualReview": false,
+  "requiresTableRebuild": true,
+  "requiresExclusiveLock": false,
+  "algorithm": "INPLACE"
+}
+```
+
+Each entry carries its own `sql`, `changes`, `risk` and `reviewOnly` flag. Keep the original order and the review flag when queuing statements. A semicolon inside a literal stays in its statement. Identical schemas return an empty array.
+
+- `dataLoss` flags potential loss or replacement of stored values. A false value still allows failures such as duplicate keys or missing backfills. Run `runPreflight` against current rows and investigate unsupported checks.
+- `requiresManualReview` flags possible data loss, corrective nullability statements or an explicit review-only plan. A false value grants no execution permission.
+- `requiresTableRebuild` and `requiresExclusiveLock` estimate rebuilds and blocked reads during the main operation. A null value means uncertain. Metadata locks may still delay an operation. Check `table_locks` on individual changes for blocked writes.
+- `algorithm` reports a common estimate. Mixed or unknown algorithms return null. Combined statements may force a more expensive algorithm.
+
+Catch `MigrationReviewError` from `sql-ddl-kit-diff` and inspect `code`, `reason`, `table` and `reviewAvailable`. The codes `MYSQL_CHARSET_DOWNGRADE` and `MYSQL_ENCODING_ATTRIBUTES` allow another planning attempt with `reviewOnly: true`. Other blockers may still prevent rendering. `MANUAL_REVIEW_REQUIRED` has no review retry. Keep the full review plan out of automatic execution, including unrelated statements. After a partial failure, read the live schema again and plan the remaining changes.
 
 ## What’s new in 0.2.1
 

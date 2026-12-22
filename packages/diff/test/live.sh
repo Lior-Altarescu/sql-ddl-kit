@@ -97,6 +97,7 @@ JS
   node test/render-live.js "$id" "$dialect" "$version"
   if [[ $dialect == mysql ]]; then
     node test/mysql-review-live.js "$id" "$dialect" "$version"
+    node test/mysql-populated-live.js "$id" "$dialect" "$version"
     node test/mysql-bundled-live.js "$id" "$dialect" "$version"
   fi
   echo "$image matched desired catalog and preserved existing row"
