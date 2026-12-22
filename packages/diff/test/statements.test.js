@@ -79,6 +79,11 @@ test("combine only eligible adjacent MySQL actions", () => {
   const start = table("i INT"),
     end = table("i INT,b INT,c INT NOT NULL");
   assert.equal(diffSchemas(start, end, mysql, combine).statements.length, 1);
+  const catalog = table("i INT,b INT DEFAULT NULL,c INT DEFAULT NULL");
+  assert.equal(
+    diffSchemas(start, catalog, mysql, combine).statements.length,
+    1,
+  );
   const multi = diffSchemas(
     start,
     end.replace("b INT", "b VARCHAR(10) DEFAULT 'a;b'"),

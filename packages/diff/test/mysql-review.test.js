@@ -11,6 +11,78 @@ for (const version of ["8.4", "9.7", "26.7", "26.10"]) {
   const mysql = { dialect: "mysql", version };
   test(
     version +
+      " review returns the full table-level migration and protects every statement",
+    () => {
+      const wide = "CHARSET=utf8mb4 COLLATE=utf8mb4_bin";
+      const narrow = "CHARSET=utf8mb3";
+      const compressed = " ROW_FORMAT=COMPRESSED";
+      const text = "v VARCHAR(100)";
+      const generated =
+        "doc JSON, v VARCHAR(36) AS (json_unquote(json_extract(doc,'$._id'))) STORED, KEY ix(v)";
+      const cases = [
+        ["curr_collation", text, wide, narrow],
+        ["curr_collation_curr_compression", text, wide + compressed, narrow],
+        ["curr_compressed", text, wide + compressed, wide],
+        [
+          "curr_compressed_dest_collation",
+          generated,
+          narrow + compressed,
+          wide,
+        ],
+      ];
+      const schema = (i) =>
+        cases
+          .map(([name, body, ...options]) =>
+            table(body, options[i]).replace("TABLE t(", "TABLE " + name + "("),
+          )
+          .join("\n");
+      const source = schema(0);
+      const desired = schema(1) + "\nCREATE TABLE extra(i INT);";
+      const options = {
+        structuredStatements: true,
+        combineCompatibleAlters: true,
+      };
+      assert.throws(
+        () => diffSchemas(source, desired, mysql, options),
+        (e) => e.code === "MYSQL_CHARSET_DOWNGRADE" && e.reviewAvailable,
+      );
+      const plan = diffSchemas(source, desired, mysql, {
+        ...options,
+        ...review,
+      });
+      assert.equal(plan.reviewOnly, true);
+      assert.equal(plan.risk.dataLoss, true);
+      assert.equal(plan.risk.level, "critical");
+      assert.match(JSON.stringify(plan.risk.changes), /four-byte/);
+      assert.deepEqual(
+        new Set(plan.statements.map((s) => s.table)),
+        new Set([...cases.map(([name]) => name), "extra"]),
+      );
+      assert.ok(
+        plan.statements.every(
+          (s) => s.reviewOnly && s.risk.requiresManualReview,
+        ),
+      );
+      assert.equal(plan.statements.filter((s) => s.risk.dataLoss).length, 2);
+      assert.equal(plan.sql.match(/ROW_FORMAT=DEFAULT/g)?.length, 3);
+      assert.match(plan.sql, /json_extract.*STORED/i);
+      assert.equal(
+        diffSchemas(source + "\n" + plan.sql, desired, mysql).sql,
+        "",
+      );
+      assert.throws(
+        () =>
+          diffSchemas(source, desired.replace("utf8mb3", "latin1"), mysql, {
+            ...options,
+            ...review,
+          }),
+        (e) => e.code === "MANUAL_REVIEW_REQUIRED" && !e.reviewAvailable,
+      );
+    },
+  );
+
+  test(
+    version +
       " SHOW CREATE may repeat the charset on ordinary and generated columns",
     () => {
       for (const suffix of [

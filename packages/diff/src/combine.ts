@@ -9,7 +9,10 @@ function plainAdds(s: AlterTable) {
       (a) =>
         a.kind === "AddColumn" &&
         a.column.constraints.every(
-          (c) => c.kind === "Null" || c.kind === "NotNull",
+          (c) =>
+            c.kind === "Null" ||
+            c.kind === "NotNull" ||
+            (c.kind === "Default" && c.expression.toUpperCase() === "NULL"),
         ),
     )
   );
