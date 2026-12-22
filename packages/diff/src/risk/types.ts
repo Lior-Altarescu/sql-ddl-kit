@@ -20,6 +20,9 @@ export const TableLocks = Object.freeze({
 } as const);
 export type TableLocks = (typeof TableLocks)[keyof typeof TableLocks];
 interface SharedRisk {
+  dataLoss?: boolean;
+  requiresTableRebuild?: boolean | null;
+  requiresExclusiveLock?: boolean | null;
   level: RiskLevel;
   reasons: string[];
   /** Expected effect on ordinary reads and writes during the main operation. */
@@ -46,6 +49,7 @@ export interface Profile extends Pick<RiskAssessment, "level" | "reasons"> {
     | "SHARE ROW EXCLUSIVE"
     | "SHARE UPDATE EXCLUSIVE"
     | null;
+  mayLoseData?: boolean;
   tableRebuild: Conditional;
   tableScan: Conditional;
   concurrentReads: Conditional;

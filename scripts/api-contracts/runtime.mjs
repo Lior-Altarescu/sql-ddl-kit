@@ -17,7 +17,7 @@ const shapes = {
   diff: {
     object: ["Algorithm", "RiskLevel", "TableLocks", "diff"],
     function:
-      "SchemaDiff assessImpact assessRisk columnOrderQuery compareTables diffSchemas inspectMysqlProgress introspectSchema planMigration planPreflight readRiskContext readSnapshot runPreflight suggestRenames".split(
+      "MigrationReviewError SchemaDiff assessImpact assessRisk columnOrderQuery compareTables diffSchemas inspectMysqlProgress introspectSchema planMigration planPreflight readRiskContext readSnapshot runPreflight suggestRenames".split(
         " ",
       ),
   },

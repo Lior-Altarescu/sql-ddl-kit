@@ -4,6 +4,14 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 
+## Diff 0.3.0, Core 0.3.1, Types 0.2.1 and JSON Schema 0.4.1
+
+- Inspect MySQL statements, data-loss risk and review restrictions separately. Handle reviewable conversions with typed errors.
+- Combine compatible ALTER actions, ignore column order on request and reset explicit row formats.
+- Preserve primary key prefixes and index visibility. Compare effective character sets to avoid repeated migrations.
+- The shared AST includes an `AlterIndexVisibility` action. Update exhaustive switches over alter actions.
+- JSON Schema now requires core 0.3.1 or later in the 0.3 series.
+
 ## Diff 0.2.1
 
 - Avoid unnecessary index and constraint changes for equivalent expressions, while preserving quoted PostgreSQL function names and changes in grouping that affect the result.

@@ -176,7 +176,7 @@ export function buildSchema(sql: string, target: Target): Schema {
       }
     for (const c of constraints(t)) {
       if ("columns" in c) c.columns = c.columns.map(replace);
-      if (c.kind === "Index" && c.parts)
+      if ("parts" in c && c.parts)
         for (const part of c.parts)
           if (part.name === null) renameRef(part.expression, from, to);
           else part.name = replace(part.name);
@@ -320,7 +320,7 @@ export function buildSchema(sql: string, target: Target): Schema {
       if (!c.columns.includes(name)) continue;
       if (!pg && c.kind !== "ForeignKey" && c.columns.length > 1) {
         c.columns = c.columns.filter((x) => x !== name);
-        if (c.kind === "Index" && c.parts)
+        if ("parts" in c && c.parts)
           c.parts = c.parts.filter((p) => p.name !== name);
       } else removeConstraint(t, c);
     }
@@ -352,7 +352,7 @@ export function buildSchema(sql: string, target: Target): Schema {
       throw new Error("Unknown column " + position.after);
     t.columns.splice(after + 1, 0, col);
   }
-  function alterIndex(t: CreateTable, name: string, to?: string) {
+  function alterIndex(t: CreateTable, name: string, to?: string | boolean) {
     const explicit = indexes.filter((i) => key(i.table) === key(t.name));
     const find = (n: string) =>
       explicit.find((i) => i.name[0].toLowerCase() === n.toLowerCase()) ??
@@ -362,7 +362,12 @@ export function buildSchema(sql: string, target: Target): Schema {
       );
     const index = find(name);
     if (!index) throw new Error("Unknown index " + name);
-    if (to !== undefined) {
+    if (typeof to === "boolean") {
+      if (index.kind === "CreateIndex" || index.kind === "Index") {
+        if (to) index.invisible = true;
+        else delete index.invisible;
+      }
+    } else if (to !== undefined) {
       if (find(to)) throw new Error("Duplicate index " + to);
       if (index.kind === "CreateIndex") {
         const local = byTable.get(t.name)!;
@@ -728,7 +733,13 @@ export function buildSchema(sql: string, target: Target): Schema {
           }
           continue;
         }
-        if (s.options) Object.assign(t.options, s.options);
+        if (s.options) {
+          if (!pg && s.options.CHARSET && !s.options.COLLATE)
+            delete t.options.COLLATE;
+          Object.assign(t.options, s.options);
+          if (!pg && t.options.ROW_FORMAT?.toUpperCase() === "DEFAULT")
+            delete t.options.ROW_FORMAT;
+        }
         if (s.partitionBy === null) delete t.partitionBy;
         else if (s.partitionBy) t.partitionBy = s.partitionBy;
         const pending: { t: CreateTable; a: AlterAction }[] = s.actions.map(
@@ -746,6 +757,10 @@ export function buildSchema(sql: string, target: Target): Schema {
           if (!s.only)
             for (const child of childrenOf(t))
               pending.push({ t: child, a: structuredClone(a) });
+          if (a.kind === "AlterIndexVisibility") {
+            alterIndex(t, a.name, a.invisible);
+            continue;
+          }
           if (a.kind === "RenameIndex") {
             alterIndex(t, a.name, a.to);
             continue;
@@ -997,7 +1012,11 @@ export function buildSchema(sql: string, target: Target): Schema {
                 (c.kind === "PrimaryKey" ||
                   c.kind === "Unique" ||
                   c.kind === "Index") &&
-                covers(c.columns),
+                covers(
+                  c.parts?.map((p) =>
+                    "prefix" in p && p.prefix ? "" : (p.name ?? ""),
+                  ) ?? c.columns,
+                ),
             )
           )
             return [];

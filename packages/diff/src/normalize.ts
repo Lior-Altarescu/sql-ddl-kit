@@ -1,3 +1,4 @@
+import { getCollations } from "sql-ddl-kit";
 import { normalizeIdentityOptions } from "./pg-identity.js";
 import type {
   Constraint,
@@ -102,6 +103,46 @@ function normalizeType(
     args.push("1");
 }
 
+// A COLLATE clause identifies its character set. SHOW CREATE may spell
+// out both after MODIFY. A charset alone selects its own default collation,
+// which need not be the table collation.
+const mysqlCharsets = new Map(
+  getCollations({ dialect: "mysql" }).map((c) => [
+    c.name.toUpperCase(),
+    c.charset.toUpperCase(),
+  ]),
+);
+export function mysqlEncoding(type: DataType) {
+  let charset, collation;
+  for (const modifier of type.modifiers) {
+    const match =
+      /^(CHARACTER SET|CHARSET|COLLATE)\s+(['"`]?)([a-z0-9_]+)\2$/i.exec(
+        modifier,
+      );
+    if (!match) return;
+    if (match[1].toUpperCase() === "COLLATE") {
+      if (collation) return;
+      collation = match[3].toUpperCase();
+    } else {
+      if (charset) return;
+      charset = match[3].toUpperCase();
+    }
+  }
+  if (!collation) return;
+  const effective = mysqlCharsets.get(collation);
+  if (!effective || (charset && charset !== effective)) return;
+  return { charset: effective, collation };
+}
+function normalizeEncoding(type: DataType, options: Record<string, string>) {
+  const encoding = mysqlEncoding(type);
+  if (!encoding) return;
+  type.modifiers =
+    options.COLLATE === encoding.collation &&
+    (!options.CHARSET || options.CHARSET === encoding.charset)
+      ? []
+      : ["COLLATE " + encoding.collation];
+}
+
 // MySQL distinguishes parenthesized expression defaults from constants.
 function normalizeConstraint(c: Constraint, target: Target) {
   if (c.kind === "Identity") c.options = normalizeIdentityOptions(c.options);
@@ -112,6 +153,14 @@ function normalizeConstraint(c: Constraint, target: Target) {
   ) {
     if (c.deferrable === false) delete c.deferrable;
     if (c.initiallyDeferred === false) delete c.initiallyDeferred;
+  }
+  if (c.kind === "PrimaryKey" && c.parts) {
+    c.parts = c.parts.map((p) => ({
+      ...p,
+      order: p.order?.toUpperCase() === "DESC" ? "DESC" : null,
+    }));
+    if (c.parts.every((p) => p.name !== null && !p.order && !p.prefix))
+      delete c.parts;
   }
   if (c.kind === "Generated" && c.storage === null) c.storage = "virtual";
   if (!("tree" in c)) return;
@@ -223,6 +272,8 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
         if (t.options[k]) t.options[k] = mysqlModifier(t.options[k]);
       }
     }
+    if (target.dialect === "mysql" && t.options.ROW_FORMAT === "DEFAULT")
+      delete t.options.ROW_FORMAT;
     const primary = new Set<string>();
     for (const c of t.constraints) {
       if (c.kind === "PrimaryKey")
@@ -236,6 +287,8 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
         !shadowed.has(col.dataType.name.toLowerCase());
       if (builtin)
         normalizeType(col.dataType, target, schema.sessionChanges.length > 0);
+      if (builtin && target.dialect === "mysql")
+        normalizeEncoding(col.dataType, t.options);
       if (col.visibility === "visible") delete col.visibility;
       const pk =
         primary.has(col.name) ||

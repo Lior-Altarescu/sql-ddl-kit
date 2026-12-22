@@ -1,0 +1,119 @@
+import assert from "node:assert/strict";
+import { diffSchemas, runPreflight } from "../dist/index.js";
+import { connectSession } from "./session.js";
+
+const [id, dialect, version] = process.argv.slice(2);
+const target = { dialect, version };
+const db = connectSession(id, false, "ddl_test");
+const opts = { structuredStatements: true, combineCompatibleAlters: true };
+const table = (body, tail = "") =>
+  "CREATE TABLE populated(" +
+  body +
+  ") ENGINE=InnoDB CHARSET=utf8mb4 " +
+  tail +
+  ";";
+const cleanup = "DROP TABLE IF EXISTS populated";
+async function seed(sql, values) {
+  await db.execute(cleanup);
+  await db.execute(sql);
+  await db.execute("INSERT INTO populated VALUES " + values);
+}
+try {
+  await db.execute("SET SESSION sql_mode='STRICT_ALL_TABLES'");
+  for (const [a, b, values, code] of [
+    ["v VARCHAR(100)", "v VARCHAR(50)", "(REPEAT('x',51))", 1406],
+    ["v INT", "v INT, UNIQUE KEY uq(v)", "(3),(3)", 1062],
+    ["v INT", "v INT NOT NULL", "(NULL)", 1138],
+    [
+      "v VARCHAR(20),PRIMARY KEY(v)",
+      "v VARCHAR(20),PRIMARY KEY(v(2))",
+      "('abc'),('abd')",
+      1062,
+    ],
+  ]) {
+    const source = table(a),
+      desired = table(b);
+    await seed(source, values);
+    const report = await runPreflight(source, desired, target, db.query);
+    assert.equal(report.status, "blocked", JSON.stringify(report));
+    const plan = diffSchemas(source, desired, target, opts);
+    const rows = await db.query("SELECT * FROM populated ORDER BY v");
+    await assert.rejects(db.execute(plan.sql), new RegExp("ERROR " + code));
+    assert.deepEqual(
+      await db.query("SELECT * FROM populated ORDER BY v"),
+      rows,
+    );
+  }
+  const utf = table("v VARCHAR(20)");
+  await seed(utf, "('😀')");
+  const narrow = utf.replace("utf8mb4", "utf8mb3");
+  const review = diffSchemas(utf, narrow, target, {
+    ...opts,
+    reviewOnly: true,
+  });
+  assert.equal(review.statements[0].reviewOnly, true);
+  assert.equal(review.risk.dataLoss, true);
+  // Exercise the rejected conversion only in this disposable strict session.
+  await assert.rejects(db.execute(review.sql), /ERROR 1366/);
+  assert.equal(
+    (await db.query("SELECT HEX(v) AS h FROM populated"))[0].h,
+    "F09F9880",
+  );
+
+  const gen = table("i INT,v INT AS (i+1) STORED");
+  await seed(gen, "(7,DEFAULT)");
+  await db.execute(diffSchemas(gen, gen.replace("+1", "+2"), target, opts).sql);
+  assert.equal((await db.query("SELECT v FROM populated"))[0].v, "9");
+
+  const partitioned = table(
+    "i INT,k INT,PRIMARY KEY(i,k)",
+    "PARTITION BY HASH(k) PARTITIONS 2",
+  );
+  await seed(partitioned, "(1,0),(2,1)");
+  const simple = table("i INT,PRIMARY KEY(i)");
+  const retention = diffSchemas(partitioned, simple, target, opts);
+  assert.equal(retention.statements.length, 1);
+  await db.execute(retention.sql);
+  assert.deepEqual(
+    (await db.query("SELECT i FROM populated ORDER BY i")).map((r) => r.i),
+    ["1", "2"],
+  );
+  const actual = async () =>
+    (await db.query("SHOW CREATE TABLE populated"))[0]["Create Table"] + ";";
+  assert.doesNotMatch(await actual(), /PARTITION|\x60k\x60/);
+  const adds = diffSchemas(
+    simple,
+    table("i INT, a INT,b INT,PRIMARY KEY(i)"),
+    target,
+    opts,
+  );
+  assert.equal(adds.statements.length, 1);
+  await db.execute(adds.sql);
+
+  // A failed second ALTER does not undo the first. Replan from live DDL.
+  await seed(table("v INT"), "(1),(1)");
+  const source = await actual();
+  const desired = source.replace(
+    ") ENGINE",
+    ", extra INT, UNIQUE KEY uq(v)) ENGINE",
+  );
+  const plan = diffSchemas(source, desired, target, opts);
+  assert.equal(plan.statements.length, 2);
+  await db.execute(plan.statements[0].sql);
+  await assert.rejects(db.execute(plan.statements[1].sql), /ERROR 1062/);
+  await db.execute("UPDATE populated SET v=2 LIMIT 1");
+  const retry = diffSchemas(await actual(), desired, target, opts);
+  assert.equal(retry.statements.length, 1);
+  await db.execute(retry.sql);
+  assert.equal(
+    diffSchemas(await actual(), desired, target, opts).identical,
+    true,
+  );
+  console.log(version, "populated migration checks passed");
+} finally {
+  try {
+    await db.execute(cleanup);
+  } finally {
+    await db.close();
+  }
+}

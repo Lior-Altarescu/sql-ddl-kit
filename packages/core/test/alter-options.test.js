@@ -33,3 +33,25 @@ test("MySQL replays options and repartitioning with the CREATE grammar", () => {
     parse("ALTER TABLE t ENGINE=abc", { dialect: "postgresql" }),
   );
 });
+
+test("MySQL can remove partitioning in the same ALTER as a key replacement", () => {
+  const target = { dialect: "mysql", version: "8.4" };
+  const sql = generate(
+    parse(
+      "ALTER TABLE t DROP PRIMARY KEY, ADD PRIMARY KEY(i), DROP COLUMN k REMOVE PARTITIONING;",
+      target,
+    ),
+    target,
+  );
+  assert.match(sql, /DROP COLUMN .* REMOVE PARTITIONING;/);
+  const [t] = buildSchema(
+    "CREATE TABLE t(i INT,k INT, PRIMARY KEY(i,k)) PARTITION BY HASH(k) PARTITIONS 2;" +
+      sql,
+    target,
+  ).tables;
+  assert.equal(t.partitionBy, undefined);
+  assert.deepEqual(
+    t.columns.map((c) => c.name),
+    ["i"],
+  );
+});

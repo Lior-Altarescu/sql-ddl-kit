@@ -1,4 +1,4 @@
-import type { Schema, Target } from "sql-ddl-kit";
+import type { Column, Schema, Target } from "sql-ddl-kit";
 import type { Change, AssessedChange } from "../index.js";
 import { describeChange } from "../safety.js";
 import { mysqlRisk } from "./mysql.js";
@@ -113,7 +113,7 @@ export function assessChanges(
   changes: Change[],
   before: Schema,
   target: Target | undefined,
-  context: RiskContext = {},
+  context: RiskContext & { structuredStatements?: boolean } = {},
 ): AssessedChange[] {
   const indexes = new Map<string, Schema["indexes"]>();
   for (const idx of before.indexes) {
@@ -150,10 +150,16 @@ export function assessChanges(
   return assessed;
 }
 
+function generatedExpression(column: unknown) {
+  return JSON.stringify(
+    (column as Column).constraints.find((c) => c.kind === "Generated"),
+  );
+}
+
 function evaluate(
   change: Change,
   target: Target | undefined,
-  context: RiskContext,
+  context: RiskContext & { structuredStatements?: boolean },
 ): AssessedChange {
   const description = describeChange(change);
   const p = classify(change, target, context, description);
@@ -193,6 +199,26 @@ function evaluate(
           }
         : {}),
     table_locks: engineNeeded ? null : locks,
+    ...(context.structuredStatements &&
+      target?.dialect === "mysql" && {
+        requiresTableRebuild:
+          engineNeeded || p.tableRebuild === "conditional"
+            ? null
+            : p.tableRebuild,
+        requiresExclusiveLock:
+          engineNeeded || p.concurrentReads === "conditional"
+            ? null
+            : !p.concurrentReads,
+        dataLoss:
+          change.object === "partition"
+            ? change.kind !== "drop"
+            : description.risk === "destructive" ||
+              p.mayLoseData === true ||
+              (change.object === "column" &&
+                change.kind === "alter" &&
+                generatedExpression(change.before) !==
+                  generatedExpression(change.after)),
+      }),
   };
   // compareStructure records each definition according to its object and kind.
   return { ...change, risk } as AssessedChange;

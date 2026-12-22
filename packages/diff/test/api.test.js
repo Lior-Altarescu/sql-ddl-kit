@@ -4,6 +4,7 @@ import * as api from "sql-ddl-kit-diff";
 test("public ESM entry point exposes the reviewed API", () => {
   assert.deepEqual(Object.keys(api), [
     "Algorithm",
+    "MigrationReviewError",
     "RiskLevel",
     "SchemaDiff",
     "TableLocks",
@@ -73,17 +74,32 @@ test("review and planning APIs are deterministic, serializable and offline", () 
     });
   }
 });
-test("The public diff has an explicit identity flag and one risk per change",()=>{
-  const from='CREATE TABLE docs(id INT PRIMARY KEY);';
-  for(const target of [{dialect:"mysql",version:"9.7"},{dialect:"postgresql",version:"18"}]){
-    assert.equal(api.diffSchemas(from,'create table docs ( id int primary key )',target).identical,true);
-    const r=api.diffSchemas(from,from+"CREATE INDEX i ON docs(id);",target);
-    assert.equal(r.identical,false);
-    assert.equal("warnings" in r.risk,false);
+test("The public diff has an explicit identity flag and one risk per change", () => {
+  const from = "CREATE TABLE docs(id INT PRIMARY KEY);";
+  for (const target of [
+    { dialect: "mysql", version: "9.7" },
+    { dialect: "postgresql", version: "18" },
+  ]) {
+    assert.equal(
+      api.diffSchemas(from, "create table docs ( id int primary key )", target)
+        .identical,
+      true,
+    );
+    const r = api.diffSchemas(
+      from,
+      from + "CREATE INDEX i ON docs(id);",
+      target,
+    );
+    assert.equal(r.identical, false);
+    assert.equal("warnings" in r.risk, false);
     assert.doesNotMatch(r.sql + r.rollbackSQL, /CONCURRENTLY|ALGORITHM|LOCK=/);
-    const combined=api.diffSchemas("CREATE TABLE docs(id INT, obsolete INT);","CREATE TABLE docs(id INT, other int);",target);
-    assert.equal(combined.risk.level,"critical");
-    assert.equal(combined.identical,false);
-    assert.ok(!Object.hasOwn(api,"migrationWarnings"));
+    const combined = api.diffSchemas(
+      "CREATE TABLE docs(id INT, obsolete INT);",
+      "CREATE TABLE docs(id INT, other int);",
+      target,
+    );
+    assert.equal(combined.risk.level, "critical");
+    assert.equal(combined.identical, false);
+    assert.ok(!Object.hasOwn(api, "migrationWarnings"));
   }
 });

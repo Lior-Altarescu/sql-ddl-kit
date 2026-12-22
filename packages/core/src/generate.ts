@@ -216,7 +216,9 @@ export function generate(
               ? " USING INDEX " + id(c.usingIndex)
               : inline
                 ? ""
-                : " " + keys(c.columns)) +
+                : c.parts
+                  ? " (" + indexParts(c.parts) + ")"
+                  : " " + keys(c.columns)) +
             timing(c)
           );
         case "ForeignKey":
@@ -284,6 +286,12 @@ export function generate(
     switch (a.kind) {
       case "ChangeColumn":
         return "CHANGE COLUMN " + id(a.name) + " " + definition(a);
+      case "AlterIndexVisibility":
+        return (
+          "ALTER INDEX " +
+          id(a.name) +
+          (a.invisible ? " INVISIBLE" : " VISIBLE")
+        );
       case "RenameIndex":
       case "RenameConstraint":
         return (
@@ -466,17 +474,17 @@ export function generate(
                 " " +
                 partitions.child(s.partitionLink.bound)
               : "DETACH PARTITION " + path(s.partitionLink.child)
-            : s.partitionBy === null
-              ? "REMOVE PARTITIONING"
-              : s.partitionBy
-                ? partitions.by(s.partitionBy).trimStart()
-                : [
-                    ...Object.entries(s.options ?? {}).map(
-                      ([name, value]) => name + "=" + value,
-                    ),
-                    ...s.actions.map(action),
-                    ...ddlOptions(s),
-                  ].join(", "))
+            : s.partitionBy
+              ? partitions.by(s.partitionBy).trimStart()
+              : [
+                  ...Object.entries(s.options ?? {}).map(
+                    ([name, value]) => name + "=" + value,
+                  ),
+                  ...s.actions.map(action),
+                  ...ddlOptions(s),
+                ].join(", ") +
+                (s.partitionBy === null ? " REMOVE PARTITIONING" : "")
+          ).trimStart()
         );
       case "CreateExtension":
         return (

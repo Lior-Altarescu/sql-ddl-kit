@@ -1,3 +1,6 @@
+import { MigrationReviewError } from "./review-error.js";
+import { combineAlters } from "./combine.js";
+import { mysqlEncoding } from "./normalize.js";
 import { stationaryColumns } from "./mysql-position.js";
 import { identityActions } from "./pg-identity.js";
 import {
@@ -23,7 +26,7 @@ import { enumCast, epochCast, textInputCast } from "./casts.js";
 const equal = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 function manual(reason: string): never {
-  throw new Error(reason + " requires manual review");
+  throw new MigrationReviewError(reason);
 }
 
 // MODIFY replaces attributes but MySQL retains existing keys. Repeating a
@@ -198,7 +201,12 @@ function encodingChange(
   before: Schema,
   changes: Change[],
   target: MysqlTarget,
+  reviewOnly: boolean,
 ): Statement {
+  const table = right.name.join(".");
+  function blocked(reason: string): never {
+    throw new MigrationReviewError(reason, table);
+  }
   const { CHARSET, COLLATE } = right.options;
   // A multibyte representation can outgrow a byte-limited TEXT column.
   // Never rely on warning-only truncation in a permissive session.
@@ -209,16 +217,24 @@ function encodingChange(
         String(target.sqlMode),
       ))
   )
-    manual("Encoding conversion without a known strict MySQL SQL mode");
+    blocked("Encoding conversion without a known strict MySQL SQL mode");
+  const narrowing =
+    /^utf8mb4$/i.test(left.options.CHARSET) && /^utf8mb3$/i.test(CHARSET);
+  const supported = /^utf8mb4$/i.test(CHARSET) || narrowing;
+  const knownCollation =
+    (narrowing && !COLLATE) ||
+    getCollations(target).some(
+      (c) =>
+        c.name === COLLATE?.toLowerCase() &&
+        c.charset === CHARSET?.toLowerCase(),
+    );
   if (
     !/^(ascii|latin1|utf8mb3|utf8mb4)$/i.test(left.options.CHARSET) ||
-    !/^utf8mb4$/i.test(CHARSET) ||
-    !getCollations(target).some(
-      (c) => c.charset === "utf8mb4" && c.name === COLLATE?.toLowerCase(),
-    )
+    !supported ||
+    !knownCollation
   )
-    manual(
-      "Changing a MySQL table character set without known source and explicit utf8mb4 collation",
+    blocked(
+      "Changing a MySQL table character set outside supported conversions or with an unresolved collation",
     );
   if (
     changes.some((c) => equal(c.table, right.name) && c.object !== "option") ||
@@ -227,17 +243,16 @@ function encodingChange(
     ) ||
     left.partitionBy
   )
-    manual(
+    blocked(
       "Changing an encoding with dependent keys, partitions or simultaneous structural edits",
     );
+  let attributes = false;
   const actions: AlterAction[] = [];
   for (const col of right.columns) {
     const dt = col.dataType;
-    if (
-      col.constraints.some((c) => c.kind === "Generated") ||
-      /^(ENUM|SET|NATIONAL|NCHAR|NVARCHAR|LONG)( |$)/i.test(dt.name)
-    )
-      manual(
+    if (col.constraints.some((c) => c.kind === "Generated")) attributes = true;
+    if (/^(ENUM|SET|NATIONAL|NCHAR|NVARCHAR|LONG)( |$)/i.test(dt.name))
+      blocked(
         "Changing an encoding with generated, enumerated or national columns",
       );
     if (
@@ -246,8 +261,11 @@ function encodingChange(
       )
     )
       continue;
-    if (dt.modifiers.length)
-      manual("Changing an encoding with column-specific attributes");
+    if (dt.modifiers.length) {
+      if (!mysqlEncoding(dt))
+        blocked("Changing an encoding with column-specific attributes");
+      attributes = true;
+    }
     actions.push({
       kind: "ModifyColumn",
       column: definition(col),
@@ -255,11 +273,25 @@ function encodingChange(
       end: col.end,
     });
   }
+  if (!reviewOnly) {
+    if (narrowing)
+      throw new MigrationReviewError(
+        "MySQL character set conversion from utf8mb4 to utf8mb3",
+        table,
+        "MYSQL_CHARSET_DOWNGRADE",
+      );
+    if (attributes)
+      throw new MigrationReviewError(
+        "Changing an encoding with generated columns or column-specific attributes",
+        table,
+        "MYSQL_ENCODING_ATTRIBUTES",
+      );
+  }
   return {
     kind: "AlterTable",
     name: right.name,
     ifExists: false,
-    options: { CHARSET, COLLATE },
+    options: { CHARSET, ...(COLLATE && { COLLATE }) },
     actions,
     start: right.start,
     end: right.end,
@@ -275,6 +307,9 @@ export function renderChanges(
   options: {
     transactional?: boolean;
     groupReplacements?: boolean;
+    mysqlAlterIndexes?: boolean;
+    combineCompatibleAlters?: boolean;
+    reviewOnly?: boolean;
     epochUnit?: "seconds" | "milliseconds";
   } = {},
 ): string {
@@ -534,6 +569,68 @@ export function renderChanges(
       if (bundledIndexes.has(id)) continue;
       const old = leftIndexes.get(id),
         next = rightIndexes.get(id);
+      if (
+        mysql &&
+        old &&
+        next &&
+        old.invisible !== next.invisible &&
+        equal(
+          { ...(change.before as object), invisible: undefined },
+          { ...(change.after as object), invisible: undefined },
+        )
+      ) {
+        alter({
+          ...span,
+          kind: "AlterIndexVisibility",
+          name: name![0],
+          invisible: !!next.invisible,
+        });
+        continue;
+      }
+      if (mysql && options.mysqlAlterIndexes) {
+        const actions: AlterAction[] = [];
+        if (old)
+          actions.push({
+            ...span,
+            kind: "DropKey",
+            key: "INDEX",
+            name: name![0],
+          });
+        if (next && (left || !next.inline)) {
+          const {
+            columns,
+            unique,
+            fulltext,
+            spatial,
+            parser,
+            mysqlBtree,
+            indexComment,
+            invisible,
+          } = next;
+          actions.push({
+            ...span,
+            kind: "AddConstraint",
+            constraint: {
+              ...span,
+              kind: "Index",
+              indexName: name![0],
+              unique,
+              fulltext,
+              spatial,
+              parser,
+              mysqlBtree,
+              indexComment,
+              invisible,
+              columns: columns.flatMap((p) =>
+                p.name === null ? [] : [p.name],
+              ),
+              parts: columns,
+            },
+          });
+        }
+        if (actions.length) alter(actions);
+        continue;
+      }
       const autoNames = autoBatches.get(tableId);
       if (
         autoNames &&
@@ -668,12 +765,23 @@ export function renderChanges(
       if (object === "option" && ["CHARSET", "COLLATE"].includes(name![0])) {
         if (!converted.has(tableId))
           statements.push(
-            encodingChange(left!, right!, before, changes, target),
+            encodingChange(
+              left!,
+              right!,
+              before,
+              changes,
+              target,
+              options.reviewOnly === true,
+            ),
           );
         converted.add(tableId);
         continue;
       }
-      if (object === "option" && kind === "drop")
+      if (
+        object === "option" &&
+        kind === "drop" &&
+        !(mysql && name![0] === "ROW_FORMAT")
+      )
         manual("Resetting a table option");
       statements.push({
         ...span,
@@ -682,7 +790,7 @@ export function renderChanges(
         ifExists: false,
         actions: [],
         ...(object === "option"
-          ? { options: { [name![0]]: right!.options[name![0]] } }
+          ? { options: { [name![0]]: right!.options[name![0]] ?? "DEFAULT" } }
           : { partitionBy: right!.partitionBy ?? null }),
       });
     } else if (object === "constraint") {
@@ -992,7 +1100,17 @@ export function renderChanges(
       }
     }
   }
-  return [prefix, generate([...statements, ...final], target), suffix]
+  const ordered = [...statements, ...final];
+  return [
+    prefix,
+    generate(
+      mysql && options.combineCompatibleAlters
+        ? combineAlters(ordered)
+        : ordered,
+      target,
+    ),
+    suffix,
+  ]
     .filter(Boolean)
     .join("\n");
 }
