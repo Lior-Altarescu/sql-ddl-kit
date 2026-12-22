@@ -73,7 +73,7 @@ export function scan(sql: string, dialect: Dialect) {
         const guard =
           match(/\/\*!(?:50100|50500)\s+(?=PARTITION\s+BY\b)/iy) ||
           match(/\/\*!80003\s+(?=SRID\s+\d+\s*\*\/)/iy) ||
-          match(/\/\*!80023\s+(?=INVISIBLE\s*\*\/)/iy);
+          match(/\/\*!(?:80000|80023)\s+(?=INVISIBLE\s*\*\/)/iy);
         const end = sql.indexOf("*/", offset + 3);
         if (
           !guard ||

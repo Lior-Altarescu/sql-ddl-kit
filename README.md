@@ -101,6 +101,31 @@ node examples/review.mjs postgresql 19 examples/contacts/current.sql examples/co
 
 The example replaces a required column without a default. PostgreSQL rejects this operation on a populated table. Check `result.identical` first. Empty SQL with `identical: false` means the plan needs review. Check `validation.complete` before relying on validation results.
 
+## Review MySQL migrations
+
+These changes are available in the source checkout for MySQL `8.4`, `9.7`, `26.7` and `26.10`. Build the workspace with `npm run build:kit` before trying the example.
+
+MySQL can include a redundant character set in `SHOW CREATE TABLE` after a migration. The diff compares known collations and inherited defaults so equivalent definitions produce an empty second diff. It preserves primary key prefix lengths, uses `ALTER INDEX` for visibility changes and restores the server default when you remove an explicit `ROW_FORMAT`.
+
+```js
+import { diffSchemas } from "sql-ddl-kit-diff";
+
+const current = "CREATE TABLE notes(body VARCHAR(80)) ENGINE=InnoDB CHARSET=utf8mb4;";
+const desired = "CREATE TABLE notes(body VARCHAR(80)) ENGINE=InnoDB CHARSET=utf8mb3;";
+const plan = diffSchemas(current, desired, { dialect: "mysql", version: "8.4" }, {
+  reviewOnly: true,
+});
+console.log(plan.risk.level);
+```
+
+```text
+critical
+```
+
+**Keep review SQL out of automatic deployment.** The example requests a conversion that can lose four-byte characters. The default planner blocks it. With `reviewOnly: true`, inspect `plan.sql` and `plan.risk.changes` before deciding whether to proceed.
+
+Use `ignoreColumnOrder: true` to skip physical column moves or `mysqlAlterIndexes: true` to express secondary index changes as `ALTER TABLE` clauses. See [MySQL migration review](packages/diff/README.md#mysql-migration-review) for generated column support and conversion limits.
+
 ## What happens when a formula changes?
 
 Changing `price + tax` to `price + coalesce(tax, 0)` changes what customers see when tax is missing. [Walk through the generated DDL, table rewrite risk and JSON Schema output](docs/migration-0.3.md) for a single pricing change.

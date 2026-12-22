@@ -44,7 +44,7 @@ function projectDeclaration(file) {
     return text.replace(
       marker,
       marker +
-        '{ kind: "SetExpression"; name: string; expression: string; tree: Expression } | ',
+        '{ kind: "AlterIndexVisibility"; name: string; invisible: boolean } | { kind: "SetExpression"; name: string; expression: string; tree: Expression } | ',
     );
   }
   // Subquery is an intentional new output variant. Existing AST consumers
@@ -341,7 +341,7 @@ function audit(compiler) {
       /changed runtime behavior/,
     );
     console.log(
-      "Added Subquery and SetExpression. Remaining contracts checked against",
+      "Added Subquery, SetExpression and AlterIndexVisibility. Remaining contracts checked against",
       contract.version,
       "across",
       old.size,

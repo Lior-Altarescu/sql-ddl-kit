@@ -75,12 +75,15 @@ export function diffSchemas(
   if (config.dialect === "mysql")
     for (const input of [source, desired])
       if (typeof input === "string") checkMysqlFeatures(input, config);
+  const review =
+    options.reviewOnly === true ? { reviewOnly: true as const } : {};
   const routine = mysqlRoutineDiff(source, desired, config, options);
-  if (routine) return routine;
+  if (routine) return { ...routine, ...review };
   const pg = pgObjectDiff(source, desired, config, options);
-  if (pg) return pg;
+  if (pg) return { ...pg, ...review };
   const plan = planDeployment(source, desired, config, options);
   return {
+    ...review,
     identical: plan.changes.length === 0,
     sql: plan.forwardSQL,
     risk: {

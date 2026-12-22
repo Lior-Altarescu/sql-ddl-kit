@@ -89,3 +89,47 @@ test("MySQL 8.4 retains inline REFERENCES in SQL but ignores them in the schema"
     3,
   );
 });
+
+test("MySQL 8.4 primary parts survive regeneration and column renames", () => {
+  const target = { dialect: "mysql", version: "8.4" };
+  const sql = "CREATE TABLE t(i INT,v VARCHAR(20),PRIMARY KEY(i,v(10) DESC));";
+  assert.match(
+    generate(parse(sql, target), target),
+    /PRIMARY KEY .*v`\(10\) DESC/,
+  );
+  assert.equal(validateSchema(sql, target).valid, true);
+  assert.equal(validateSchema(sql.replace("10", "21"), target).valid, false);
+  for (const key of ["v(0)", "(lower(v))"])
+    assert.throws(() => parse(sql.replace("v(10) DESC", key), target));
+  const renamed = buildSchema(
+    sql + "ALTER TABLE t RENAME COLUMN v TO w;",
+    target,
+  );
+  assert.equal(renamed.tables[0].constraints[0].parts[1].name, "w");
+  const fk =
+    "CREATE TABLE p(v VARCHAR(20) PRIMARY KEY); CREATE TABLE c(v VARCHAR(20), PRIMARY KEY(v(10)),FOREIGN KEY(v) REFERENCES p(v));";
+  assert.equal(buildSchema(fk, target).implicitIndexes.length, 1);
+});
+
+test("MySQL guarded index visibility, ALTER INDEX and table default resets", () => {
+  const target = { dialect: "mysql", version: "8.4" };
+  const sql =
+    "CREATE TABLE t(v INT,KEY ix(v) /*!80000 INVISIBLE */) CHARSET=utf8mb4 COLLATE=utf8mb4_bin ROW_FORMAT=COMPRESSED;";
+  const script =
+    sql +
+    "ALTER TABLE t ALTER INDEX ix VISIBLE, ROW_FORMAT=DEFAULT, CHARSET=utf8mb3; CREATE INDEX j ON t(v); ALTER TABLE t ALTER INDEX j INVISIBLE;";
+  const generated = generate(parse(script, target), target);
+  assert.match(generated, /ALTER INDEX `ix` VISIBLE/);
+  const model = buildSchema(generated, target);
+  assert.equal(
+    model.indexes.find((i) => i.name[0] === "ix").invisible,
+    undefined,
+  );
+  assert.equal(model.indexes.find((i) => i.name[0] === "j").invisible, true);
+  assert.deepEqual(model.tables[0].options, { CHARSET: "utf8mb3" });
+  assert.throws(() => parse(sql.replace("80000", "80023"), target));
+  assert.throws(() => parse(sql.replace(",KEY ix(v)", ""), target));
+  assert.throws(() =>
+    parse(sql.replace("INVISIBLE", "INVISIBLE UNIQUE"), target),
+  );
+});

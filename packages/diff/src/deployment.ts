@@ -122,6 +122,7 @@ export function planDeployment(
     : reversible
       ? previewDDL(after, before, target, {
           renames: inverseRenames(renames),
+          ignoreColumnOrder: options.ignoreColumnOrder,
         })
       : null;
   if (options.transaction && !outerTransaction && forwardSQL) {
