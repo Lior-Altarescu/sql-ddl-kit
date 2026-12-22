@@ -1,3 +1,4 @@
+import { MigrationReviewError } from "./review-error.js";
 import { deferredForeignKeys, foreignId } from "./planning.js";
 import { specialReference } from "./normalize.js";
 import type {
@@ -83,9 +84,7 @@ export function compareStructure(before: Schema, after: Schema): Change[] {
     "types",
   ] as const) {
     if (key(snapshot(before[name])) !== key(snapshot(after[name])))
-      throw new Error(
-        "Unsupported change to " + name + " requires manual review",
-      );
+      throw new MigrationReviewError("Unsupported change to " + name);
   }
   const changes: Change[] = [];
   function record(
@@ -264,8 +263,8 @@ export function orderChanges(
               modified.has(key([fk.table, name.toLowerCase()])),
             ))
         )
-          throw new Error(
-            "Changing the type of a column bound by a retained MySQL foreign key requires manual review",
+          throw new MigrationReviewError(
+            "Changing the type of a column bound by a retained MySQL foreign key",
           );
       }
     }
@@ -331,9 +330,7 @@ export function orderChanges(
       c.kind === "add" &&
       removed.has(key([c.table.length !== 1, c.table.at(-1)]))
     )
-      throw new Error(
-        "Ambiguous table qualification change requires manual review",
-      );
+      throw new MigrationReviewError("Ambiguous table qualification change");
   function dependencies(schema: Schema, reverse: boolean) {
     const tables = new Map<string, Change>();
     const objects = new Map<string, Change[]>();
@@ -398,9 +395,7 @@ export function orderChanges(
           pg ? name : name.toLowerCase(),
         ]);
         if (occupied.has(id))
-          throw new Error(
-            "Schema name collision for " + name + " requires manual review",
-          );
+          throw new MigrationReviewError("Schema name collision for " + name);
         occupied.add(id);
         if (!change) return;
         if (reverse) released.set(id, change);

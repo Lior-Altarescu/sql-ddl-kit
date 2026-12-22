@@ -1,3 +1,4 @@
+import { MigrationReviewError } from "./review-error.js";
 import { combineColumnChanges, reviewReason, type Moves } from "./automatic.js";
 import { isAutomatic, inputModel } from "./prepared.js";
 import { resolveKeys } from "./pg-unnamed.js";
@@ -24,7 +25,7 @@ export {
   type CatalogQuery,
 } from "./introspect.js";
 export type SchemaInput = string | SchemaSnapshot;
-function ddl(input: SchemaInput, target: Target) {
+export function ddl(input: SchemaInput, target: Target) {
   return typeof input === "string" ? input : readSnapshot(input, target);
 }
 export type ObjectKind =
@@ -69,6 +70,10 @@ export interface DiffOptions {
   ignoreColumnOrder?: boolean;
   /** Use ALTER TABLE for MySQL secondary index additions and drops. */
   mysqlAlterIndexes?: boolean;
+  /** Group selected adjacent MySQL ALTER TABLE operations. */
+  combineCompatibleAlters?: boolean;
+  /** Include MySQL table statement details and independent risk dimensions. */
+  structuredStatements?: boolean;
   /** Allow review SQL for supported MySQL encoding conversions. Never execute automatically. */
   reviewOnly?: boolean;
   /** PostgreSQL session time zone used for conversion estimates. */
@@ -130,6 +135,8 @@ function analyze(
     "ignoreColumnOrder",
     "reviewOnly",
     "mysqlAlterIndexes",
+    "combineCompatibleAlters",
+    "structuredStatements",
   ] as const) {
     if (options[key] !== undefined && typeof options[key] !== "boolean")
       throw new TypeError(key + " must be boolean");
@@ -208,6 +215,7 @@ export function compareSchemas(
   );
   return assessChanges([...prefix.changes, ...changes], before, target, {
     timeZone: options.timeZone,
+    structuredStatements: options.structuredStatements,
   });
 }
 
@@ -219,10 +227,8 @@ function requireParents(schema: Schema) {
       !parent ||
       fk.references.some((name) => !parent.columns.some((c) => c.name === name))
     )
-      throw new Error(
-        "Unresolved foreign key to " +
-          fk.table.join(".") +
-          " requires manual review",
+      throw new MigrationReviewError(
+        "Unresolved foreign key to " + fk.table.join("."),
       );
   }
 }
@@ -254,7 +260,10 @@ function assessMigration(
     [...prefix.changes, ...changes],
     before,
     target,
-    { timeZone: options.timeZone },
+    {
+      timeZone: options.timeZone,
+      structuredStatements: options.structuredStatements,
+    },
   );
   return {
     summary: summarize(assessed),
@@ -330,6 +339,7 @@ function renderPreview(
     epochUnit: options.epochUnit,
     groupReplacements: isAutomatic(options),
     mysqlAlterIndexes: options.mysqlAlterIndexes,
+    combineCompatibleAlters: options.combineCompatibleAlters,
     reviewOnly: options.reviewOnly === true && !isAutomatic(options),
   });
   // A new label cannot be used until commit. Permit unrelated table
@@ -398,7 +408,7 @@ function renderPreview(
         { ignoreColumnOrder: options.ignoreColumnOrder },
       ).length)
   )
-    throw new Error("Incomplete DDL preview requires manual review");
+    throw new MigrationReviewError("Incomplete DDL preview");
   return keys ? keys.resolve(sql) : sql;
 }
 export {

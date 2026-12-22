@@ -1,3 +1,5 @@
+import { mysqlStatements, dimensions } from "./statements.js";
+export { MigrationReviewError } from "./review-error.js";
 import { checkMysqlFeatures, withoutSeedRows } from "./input-guards.js";
 import { mysqlRoutineDiff, prepareMysqlRoutine } from "./mysql-routine.js";
 import { pgObjectDiff, preparePg } from "./pg-objects.js";
@@ -55,6 +57,18 @@ export function diffSchemas(
   desired: SchemaInput,
   config: DatabaseConfig,
   options: DeploymentOptions = {},
+): ReturnType<typeof compareInputs> & {
+  statements?: ReturnType<typeof mysqlStatements>;
+  risk: Partial<ReturnType<typeof dimensions>>;
+} {
+  return compareInputs(source, desired, config, options);
+}
+
+function compareInputs(
+  source: SchemaInput,
+  desired: SchemaInput,
+  config: DatabaseConfig,
+  options: DeploymentOptions,
 ) {
   // Never silently discard a legacy caller's execution constraints.
   for (const key of ["online", "mysqlAlgorithm", "mysqlLock"]) {
@@ -82,12 +96,29 @@ export function diffSchemas(
   const pg = pgObjectDiff(source, desired, config, options);
   if (pg) return { ...pg, ...review };
   const plan = planDeployment(source, desired, config, options);
+  const reviewOnly = options.reviewOnly === true;
+  const statements =
+    options.structuredStatements && config.dialect === "mysql"
+      ? mysqlStatements(
+          source,
+          plan.forwardSQL,
+          plan.changes,
+          config,
+          reviewOnly,
+        )
+      : undefined;
   return {
     ...review,
     identical: plan.changes.length === 0,
     sql: plan.forwardSQL,
+    ...(statements && { statements }),
     risk: {
       level: plan.summary.risk,
+      ...(statements &&
+        dimensions(
+          statements.map((s) => s.risk),
+          reviewOnly,
+        )),
       changes: plan.changes.map(({ before, after, risk, ...identity }) => ({
         ...identity,
         ...risk,

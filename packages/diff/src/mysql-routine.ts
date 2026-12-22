@@ -1,3 +1,4 @@
+import { MigrationReviewError } from "./review-error.js";
 import {
   buildSchema,
   parse,
@@ -114,7 +115,7 @@ export function mysqlRoutineDiff(
   if (target.dialect !== "mysql") return;
   if (typeof desired !== "string" || !delimiter.test(desired)) {
     if (typeof source === "string" && delimiter.test(source))
-      throw Error("Removing a MySQL routine requires manual review");
+      throw new MigrationReviewError("Removing a MySQL routine");
     return;
   }
   const approved = options.mysqlDefiner;

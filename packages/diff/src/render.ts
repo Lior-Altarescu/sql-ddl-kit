@@ -1,3 +1,5 @@
+import { MigrationReviewError } from "./review-error.js";
+import { combineAlters } from "./combine.js";
 import { mysqlEncoding } from "./normalize.js";
 import { stationaryColumns } from "./mysql-position.js";
 import { identityActions } from "./pg-identity.js";
@@ -24,7 +26,7 @@ import { enumCast, epochCast, textInputCast } from "./casts.js";
 const equal = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 function manual(reason: string): never {
-  throw new Error(reason + " requires manual review");
+  throw new MigrationReviewError(reason);
 }
 
 // MODIFY replaces attributes but MySQL retains existing keys. Repeating a
@@ -201,6 +203,10 @@ function encodingChange(
   target: MysqlTarget,
   reviewOnly: boolean,
 ): Statement {
+  const table = right.name.join(".");
+  function blocked(reason: string): never {
+    throw new MigrationReviewError(reason, table);
+  }
   const { CHARSET, COLLATE } = right.options;
   // A multibyte representation can outgrow a byte-limited TEXT column.
   // Never rely on warning-only truncation in a permissive session.
@@ -211,11 +217,9 @@ function encodingChange(
         String(target.sqlMode),
       ))
   )
-    manual("Encoding conversion without a known strict MySQL SQL mode");
+    blocked("Encoding conversion without a known strict MySQL SQL mode");
   const narrowing =
-    reviewOnly &&
-    /^utf8mb4$/i.test(left.options.CHARSET) &&
-    /^utf8mb3$/i.test(CHARSET);
+    /^utf8mb4$/i.test(left.options.CHARSET) && /^utf8mb3$/i.test(CHARSET);
   const supported = /^utf8mb4$/i.test(CHARSET) || narrowing;
   const knownCollation =
     (narrowing && !COLLATE) ||
@@ -229,7 +233,7 @@ function encodingChange(
     !supported ||
     !knownCollation
   )
-    manual(
+    blocked(
       "Changing a MySQL table character set outside supported conversions or with an unresolved collation",
     );
   if (
@@ -239,17 +243,16 @@ function encodingChange(
     ) ||
     left.partitionBy
   )
-    manual(
+    blocked(
       "Changing an encoding with dependent keys, partitions or simultaneous structural edits",
     );
+  let attributes = false;
   const actions: AlterAction[] = [];
   for (const col of right.columns) {
     const dt = col.dataType;
-    if (
-      (!reviewOnly && col.constraints.some((c) => c.kind === "Generated")) ||
-      /^(ENUM|SET|NATIONAL|NCHAR|NVARCHAR|LONG)( |$)/i.test(dt.name)
-    )
-      manual(
+    if (col.constraints.some((c) => c.kind === "Generated")) attributes = true;
+    if (/^(ENUM|SET|NATIONAL|NCHAR|NVARCHAR|LONG)( |$)/i.test(dt.name))
+      blocked(
         "Changing an encoding with generated, enumerated or national columns",
       );
     if (
@@ -258,14 +261,31 @@ function encodingChange(
       )
     )
       continue;
-    if (dt.modifiers.length && !(reviewOnly && mysqlEncoding(dt)))
-      manual("Changing an encoding with column-specific attributes");
+    if (dt.modifiers.length) {
+      if (!mysqlEncoding(dt))
+        blocked("Changing an encoding with column-specific attributes");
+      attributes = true;
+    }
     actions.push({
       kind: "ModifyColumn",
       column: definition(col),
       start: col.start,
       end: col.end,
     });
+  }
+  if (!reviewOnly) {
+    if (narrowing)
+      throw new MigrationReviewError(
+        "MySQL character set conversion from utf8mb4 to utf8mb3",
+        table,
+        "MYSQL_CHARSET_DOWNGRADE",
+      );
+    if (attributes)
+      throw new MigrationReviewError(
+        "Changing an encoding with generated columns or column-specific attributes",
+        table,
+        "MYSQL_ENCODING_ATTRIBUTES",
+      );
   }
   return {
     kind: "AlterTable",
@@ -288,6 +308,7 @@ export function renderChanges(
     transactional?: boolean;
     groupReplacements?: boolean;
     mysqlAlterIndexes?: boolean;
+    combineCompatibleAlters?: boolean;
     reviewOnly?: boolean;
     epochUnit?: "seconds" | "milliseconds";
   } = {},
@@ -1079,7 +1100,17 @@ export function renderChanges(
       }
     }
   }
-  return [prefix, generate([...statements, ...final], target), suffix]
+  const ordered = [...statements, ...final];
+  return [
+    prefix,
+    generate(
+      mysql && options.combineCompatibleAlters
+        ? combineAlters(ordered)
+        : ordered,
+      target,
+    ),
+    suffix,
+  ]
     .filter(Boolean)
     .join("\n");
 }

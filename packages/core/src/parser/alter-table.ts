@@ -319,8 +319,11 @@ export function alterTable(
         (options ??= {})[opt.name] = opt.value;
       } else actions.push(alterAction());
     } while (eat(","));
+    const remove = eat("REMOVE");
+    if (remove) need("PARTITIONING");
     return {
       ...base,
+      ...(remove && { partitionBy: null }),
       ...hints,
       ...(options && { options }),
       actions,

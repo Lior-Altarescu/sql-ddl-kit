@@ -19,6 +19,7 @@ function cost(
   lock: Profile["lock"],
   tableRebuild: Conditional,
   tableScan: Conditional,
+  mayLoseData = false,
 ): Profile {
   return {
     level,
@@ -27,18 +28,20 @@ function cost(
     lock,
     tableRebuild,
     tableScan,
+    mayLoseData,
     concurrentReads: true,
     concurrentWrites: lock === "DEFAULT" ? conditional : lock !== "SHARED",
   };
 }
-const copy = (reason: string, critical = false) =>
+const copy = (reason: string, mayLoseData = false) =>
   cost(
-    critical ? "critical" : "high",
+    mayLoseData ? "critical" : "high",
     reason + " A table copy blocks writes and needs temporary storage.",
     "COPY",
     "SHARED",
     true,
     true,
+    mayLoseData,
   );
 const rebuild = (reason: string) =>
   cost(
@@ -90,6 +93,7 @@ function alter(
     "Strict mode rejects existing NULLs. Without strict mode MySQL copies the table and can replace NULLs with implicit defaults.",
     profile.algorithm === "COPY" ? "COPY" : "DEFAULT",
     profile.lock,
+    true,
     true,
     true,
   );
@@ -236,7 +240,7 @@ export function mysqlRisk(
       object === "column" && kind === "alter"
         ? alter(change.before as Column, change.after as Column, target, ctx)
         : undefined;
-    const loss = conversion?.level === "critical" || object === "partition";
+    const loss = conversion?.mayLoseData === true || object === "partition";
     return {
       ...cost(
         loss ? "critical" : "high",
@@ -248,6 +252,7 @@ export function mysqlRisk(
         conditional,
         conditional,
       ),
+      mayLoseData: loss,
       concurrentReads: conditional,
     };
   }

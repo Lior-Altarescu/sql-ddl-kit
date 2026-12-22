@@ -474,17 +474,17 @@ export function generate(
                 " " +
                 partitions.child(s.partitionLink.bound)
               : "DETACH PARTITION " + path(s.partitionLink.child)
-            : s.partitionBy === null
-              ? "REMOVE PARTITIONING"
-              : s.partitionBy
-                ? partitions.by(s.partitionBy).trimStart()
-                : [
-                    ...Object.entries(s.options ?? {}).map(
-                      ([name, value]) => name + "=" + value,
-                    ),
-                    ...s.actions.map(action),
-                    ...ddlOptions(s),
-                  ].join(", "))
+            : s.partitionBy
+              ? partitions.by(s.partitionBy).trimStart()
+              : [
+                  ...Object.entries(s.options ?? {}).map(
+                    ([name, value]) => name + "=" + value,
+                  ),
+                  ...s.actions.map(action),
+                  ...ddlOptions(s),
+                ].join(", ") +
+                (s.partitionBy === null ? " REMOVE PARTITIONING" : "")
+          ).trimStart()
         );
       case "CreateExtension":
         return (

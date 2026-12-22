@@ -124,6 +124,8 @@ critical
 
 **Keep review SQL out of automatic deployment.** The example requests a conversion that can lose four-byte characters. The default planner blocks it. With `reviewOnly: true`, inspect `plan.sql` and `plan.risk.changes` before deciding whether to proceed.
 
+Set `structuredStatements: true` to get ordered MySQL statements with their own changes, review flags and risk estimates. For example, adding a column to a compressed table can require a rebuild even when `dataLoss` is false. Use `combineCompatibleAlters: true` to group eligible column additions or remove partitioning together with a primary key replacement and column drop. Catch `MigrationReviewError` to check whether review SQL is available.
+
 Use `ignoreColumnOrder: true` to skip physical column moves or `mysqlAlterIndexes: true` to express secondary index changes as `ALTER TABLE` clauses. See [MySQL migration review](packages/diff/README.md#mysql-migration-review) for generated column support and conversion limits.
 
 ## What happens when a formula changes?
