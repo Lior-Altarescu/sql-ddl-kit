@@ -110,23 +110,24 @@ MySQL can include a redundant character set in `SHOW CREATE TABLE` after a migra
 ```js
 import { diffSchemas } from "sql-ddl-kit-diff";
 
-const current = "CREATE TABLE notes(body VARCHAR(80)) ENGINE=InnoDB CHARSET=utf8mb4;";
-const desired = "CREATE TABLE notes(body VARCHAR(80)) ENGINE=InnoDB CHARSET=utf8mb3;";
+const current = "CREATE TABLE notes(body VARCHAR(80)) ENGINE=InnoDB CHARSET=utf8mb4 ROW_FORMAT=COMPRESSED;";
+const desired = "CREATE TABLE notes(body VARCHAR(80)) ENGINE=InnoDB CHARSET=utf8mb3; CREATE TABLE tags(id INT);";
 const plan = diffSchemas(current, desired, { dialect: "mysql", version: "8.4" }, {
   reviewOnly: true,
+  structuredStatements: true,
 });
-console.log(plan.risk.level);
+console.log(plan.risk.level, plan.statements.every(s => s.reviewOnly));
 ```
 
 ```text
-critical
+critical true
 ```
 
-**Keep review SQL out of automatic deployment.** The example requests a conversion that can lose four-byte characters. The default planner blocks it. With `reviewOnly: true`, inspect `plan.sql` and `plan.risk.changes` before deciding whether to proceed.
+**Keep review SQL out of automatic deployment.** The example converts notes to utf8mb3, resets its row format to the server default and creates tags. The conversion can lose four-byte characters. Every statement in this plan carries the review flag, including the new table. The default planner blocks it. With `reviewOnly: true`, inspect `plan.sql` and `plan.risk.changes` before deciding whether to proceed.
 
 Set `structuredStatements: true` to get ordered MySQL statements with their own changes, review flags and risk estimates. For example, adding a column to a compressed table can require a rebuild even when `dataLoss` is false. Use `combineCompatibleAlters: true` to group eligible column additions or remove partitioning together with a primary key replacement and column drop. Catch `MigrationReviewError` to check whether review SQL is available.
 
-Use `ignoreColumnOrder: true` to skip physical column moves or `mysqlAlterIndexes: true` to express secondary index changes as `ALTER TABLE` clauses. See [MySQL migration review](packages/diff/README.md#mysql-migration-review) for generated column support and conversion limits.
+Use `ignoreColumnOrder: true` to skip physical column moves or `mysqlAlterIndexes: true` to express secondary index changes as `ALTER TABLE` clauses. See [MySQL migration review](packages/diff/README.md#mysql-migration-review) for generated column support and conversion limits. The [Skeema comparison](packages/diff/README.md#compare-mysql-planning-with-skeema) explains how to reproduce the timing and safety checks.
 
 ## What happens when a formula changes?
 
