@@ -40,7 +40,11 @@ export function keyChecks(
     }
     if (!key.unique) return [];
   } else if (key.kind === "Unique" || key.kind === "PrimaryKey") {
-    columns = key.columns.map(quote);
+    columns = key.columns.map((name, i) => {
+      const part = key.parts?.[i];
+      const prefix = part?.name != null && part.prefix;
+      return prefix ? "LEFT(" + quote(name) + ", " + prefix + ")" : quote(name);
+    });
   } else return null;
 
   // Count every row involved in a collision, excluding partially NULL keys.

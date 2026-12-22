@@ -65,6 +65,12 @@ export { readRiskContext } from "./risk/session.js";
 export { Algorithm, RiskLevel, TableLocks } from "./risk/types.js";
 export type { RiskAssessment, RiskContext } from "./risk/types.js";
 export interface DiffOptions {
+  /** Compare columns by name without planning physical moves. */
+  ignoreColumnOrder?: boolean;
+  /** Use ALTER TABLE for MySQL secondary index additions and drops. */
+  mysqlAlterIndexes?: boolean;
+  /** Allow review SQL for supported MySQL encoding conversions. Never execute automatically. */
+  reviewOnly?: boolean;
   /** PostgreSQL session time zone used for conversion estimates. */
   timeZone?: string;
   /** Interpret PostgreSQL BIGINT values as UTC epoch time when converting to TIMESTAMP. */
@@ -120,6 +126,14 @@ function analyze(
   target: Target,
   options: DiffOptions,
 ) {
+  for (const key of [
+    "ignoreColumnOrder",
+    "reviewOnly",
+    "mysqlAlterIndexes",
+  ] as const) {
+    if (options[key] !== undefined && typeof options[key] !== "boolean")
+      throw new TypeError(key + " must be boolean");
+  }
   beforeSql = ddl(beforeSql, target);
   afterSql = ddl(afterSql, target);
   const source = inputModel(beforeSql, target, options),
@@ -158,7 +172,11 @@ function analyze(
     ? buildSchema(beforeSql + "\n;\n" + prefix.sql, target)
     : source;
   const objects = planObjects(before, after, target, beforeSql, afterSql);
-  const tableChanges = tableDiff(comparisonBase(before, after), after, target);
+  const tableChanges = tableDiff(
+    comparisonBase(before, after),
+    after,
+    target,
+  ).filter((c) => !options.ignoreColumnOrder || c.object !== "columnOrder");
   const changes = [
     ...objects.beforeTables,
     ...tableChanges,
@@ -311,6 +329,8 @@ function renderPreview(
     transactional: options.transaction === true,
     epochUnit: options.epochUnit,
     groupReplacements: isAutomatic(options),
+    mysqlAlterIndexes: options.mysqlAlterIndexes,
+    reviewOnly: options.reviewOnly === true && !isAutomatic(options),
   });
   // A new label cannot be used until commit. Permit unrelated table
   // operations, but retain the barrier for casts, values and expressions
@@ -375,6 +395,7 @@ function renderPreview(
         (keys?.source ?? ddl(beforeSql, target)) + "\n;\n" + sql,
         afterSql,
         target,
+        { ignoreColumnOrder: options.ignoreColumnOrder },
       ).length)
   )
     throw new Error("Incomplete DDL preview requires manual review");

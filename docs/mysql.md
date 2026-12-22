@@ -2,6 +2,10 @@
 
 Choose `8.4`, `9.7`, `26.7` or `26.10`. Pin the target's initial session settings when replaying a dump. A mode change can alter how the lexer reads quotes or how the analyzer types arithmetic.
 
+## MySQL indexes
+
+The parser distinguishes index visibility (`/*!80000 INVISIBLE */`) from column visibility (`/*!80023 INVISIBLE */`). Handle the new `AlterIndexVisibility` action in exhaustive AST switches. A primary key with prefix lengths or sort directions exposes `parts` alongside its ordered column names.
+
 ## MySQL 8.4 LTS
 
 Pass `{ dialect: "mysql", version: "8.4" }` to use the 8.4 catalog. For example, 8.4 accepts an inline `REFERENCES` clause on a column but creates no foreign key for it. The AST retains the clause while the replayed model reflects the database. To enforce referential integrity, declare the key on the table.

@@ -77,6 +77,24 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
           ...finish(),
         };
       }
+      if (
+        kind === "PrimaryKey" &&
+        column === undefined &&
+        dialect.inlineIndexes
+      ) {
+        const parts = indexParts(input, dialect);
+        const columns = parts.map(
+          (p) => p.name ?? fail("Expected primary key column"),
+        );
+        return {
+          kind,
+          columns,
+          ...(parts.some((p) => ("prefix" in p && p.prefix) || p.order) && {
+            parts,
+          }),
+          ...finish(),
+        };
+      }
       return { kind, columns: cols(), ...timing(), ...finish() };
     }
     if (eat("PRIMARY")) {
@@ -228,6 +246,8 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
       !(positioned && (is("FIRST") || is("AFTER")))
     ) {
       if (dialect.columnAttributes && (is("VISIBLE") || is("INVISIBLE"))) {
+        if (input.visibilityGuard() === "80000")
+          fail("Index visibility guard on column");
         visibility = is("VISIBLE") ? "visible" : "invisible";
         input.take();
       } else if (

@@ -54,6 +54,16 @@ The plugin and `diffSchemas()` retain their explicit rename behavior. Use these 
 
 </details>
 
+## MySQL migration review
+
+Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. All three default to false.
+
+- `ignoreColumnOrder` skips physical moves. Added, removed and changed columns still appear in the plan. Check consumers that depend on positional inserts or `SELECT *`.
+- `mysqlAlterIndexes` emits secondary index changes as ALTER TABLE clauses. Visibility-only changes always use ALTER INDEX. Primary key replacements retain per-column prefixes. The duplicate-key preflight groups prefixed values by their indexed length.
+- `reviewOnly` returns SQL marked `reviewOnly: true` for human review. It permits supported utf8mb4 to utf8mb3 conversions and encoding changes involving generated columns. The former carry critical risk because four-byte characters cannot be represented. Check existing data, generated expressions, dependent indexes and server SQL mode before approval. Unsupported conversions, non-strict sessions, foreign keys, partitions and simultaneous structural edits on the converting table can still block rendering.
+
+Never feed review SQL directly into an automated deployment. Risk levels estimate operational effects and do not establish Skeema approval or data safety. Removing an explicit ROW_FORMAT restores the server default. Equivalent column character sets inferred from known collations and table defaults produce no migration.
+
 ## What’s new in 0.2.1
 
 MySQL requires an `AUTO_INCREMENT` column to have a supporting key. Adding them separately can fail with error 1075. The comparator now groups these changes into one statement.

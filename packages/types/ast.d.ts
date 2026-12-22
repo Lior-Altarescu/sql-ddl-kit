@@ -277,6 +277,7 @@ export type Constraint = (
   | {
       kind: "PrimaryKey" | "Unique";
       columns: string[];
+      parts?: IndexPart[];
       usingIndex?: string;
       deferrable?: boolean;
       initiallyDeferred?: boolean;
@@ -386,6 +387,7 @@ export type AlterAction = Span &
         column: Column;
         position?: ColumnPosition;
       }
+    | { kind: "AlterIndexVisibility"; name: string; invisible: boolean }
     | { kind: "RenameConstraint" | "RenameIndex"; name: string; to: string }
     | {
         kind: "DropKey";

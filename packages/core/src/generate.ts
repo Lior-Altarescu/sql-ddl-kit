@@ -216,7 +216,9 @@ export function generate(
               ? " USING INDEX " + id(c.usingIndex)
               : inline
                 ? ""
-                : " " + keys(c.columns)) +
+                : c.parts
+                  ? " (" + indexParts(c.parts) + ")"
+                  : " " + keys(c.columns)) +
             timing(c)
           );
         case "ForeignKey":
@@ -284,6 +286,12 @@ export function generate(
     switch (a.kind) {
       case "ChangeColumn":
         return "CHANGE COLUMN " + id(a.name) + " " + definition(a);
+      case "AlterIndexVisibility":
+        return (
+          "ALTER INDEX " +
+          id(a.name) +
+          (a.invisible ? " INVISIBLE" : " VISIBLE")
+        );
       case "RenameIndex":
       case "RenameConstraint":
         return (

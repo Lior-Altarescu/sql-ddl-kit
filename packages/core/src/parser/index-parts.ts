@@ -58,6 +58,8 @@ export function mysqlIndexAttributes(
   }
   const parser =
     fulltext && s.eat("WITH") ? (s.need("PARSER"), s.identifier()) : undefined;
+  if (s.is("INVISIBLE") && s.visibilityGuard() === "80023")
+    s.fail("Column visibility guard on index");
   const invisible = s.eat("INVISIBLE");
   if (!invisible) s.eat("VISIBLE");
   return {

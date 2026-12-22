@@ -95,7 +95,10 @@ JS
   node test/planning-live.js "$id" "$dialect" "$version" "$mode"
   node test/objects-live.js "$id" "$dialect" "$version"
   node test/render-live.js "$id" "$dialect" "$version"
-  if [[ $dialect == mysql ]]; then node test/mysql-bundled-live.js "$id" "$dialect" "$version"; fi
+  if [[ $dialect == mysql ]]; then
+    node test/mysql-review-live.js "$id" "$dialect" "$version"
+    node test/mysql-bundled-live.js "$id" "$dialect" "$version"
+  fi
   echo "$image matched desired catalog and preserved existing row"
 )
 images=(postgres:18 postgres:19 mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10 pgvector/pgvector:pg18 pgvector/pgvector:pg19)
