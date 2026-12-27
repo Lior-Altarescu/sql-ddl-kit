@@ -1,3 +1,4 @@
+import { partitionCases } from "./mysql-partition-cases.js";
 import assert from "node:assert/strict";
 import {
   diffSchemas,
@@ -93,6 +94,38 @@ try {
   );
   assert.equal(adds.statements.length, 1);
   await db.execute(adds.sql);
+
+  for (const [partition, type, value] of partitionCases) {
+    const desired = table(
+      "id INT NOT NULL,c " + type + ",PRIMARY KEY(id,c)",
+      "PARTITION BY " + partition,
+    );
+    await db.execute(cleanup);
+    await db.execute(desired);
+    const expected = await actual();
+    await seed(table("id INT NOT NULL PRIMARY KEY"), "(1),(2)");
+    const options = {
+      ...opts,
+      mysqlAlterIndexes: true,
+      ignoreColumnOrder: true,
+    };
+    const migration = diffSchemas(await actual(), expected, target, options);
+    for (const statement of migration.statements)
+      await db.execute(statement.sql);
+    assert.deepEqual(
+      await db.query("SELECT id,c FROM populated ORDER BY id"),
+      [
+        { id: "1", c: value },
+        { id: "2", c: value },
+      ],
+      partition,
+    );
+    assert.equal(
+      diffSchemas(await actual(), expected, target, options).sql,
+      "",
+      partition,
+    );
+  }
 
   // Equal ids in different partitions conflict once k leaves the primary key.
   await seed(partitioned, "(1,0),(1,1)");

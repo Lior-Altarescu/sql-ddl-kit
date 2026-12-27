@@ -1,3 +1,4 @@
+import { partitionCases } from "./mysql-partition-cases.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { diffSchemas, MigrationReviewError } from "../dist/index.js";
@@ -150,5 +151,52 @@ test("incremental LIST additions require an unchanged partition prefix", () => {
   assert.match(
     diffSchemas(a, b.replace("p0", "changed"), db, opts).sql,
     /PARTITION BY LIST/,
+  );
+});
+
+for (const [partition, type] of partitionCases) {
+  test(
+    "prepare column and primary key before " + partition.split(" ")[0],
+    () => {
+      const source =
+        "CREATE TABLE t(id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB;";
+      const desired =
+        "CREATE TABLE t(id INT NOT NULL,c " +
+        type +
+        ",PRIMARY KEY(id,c)) ENGINE=InnoDB PARTITION BY " +
+        partition +
+        ";";
+      for (const options of [{}, opts]) {
+        const plan = diffSchemas(source, desired, db, options);
+        assert.match(
+          plan.sql,
+          /ADD COLUMN `c`[^;]+;\s*ALTER TABLE `t` DROP PRIMARY KEY, ADD PRIMARY KEY \(`id`, `c`\);\s*ALTER TABLE `t` PARTITION BY/,
+        );
+        assert.equal(plan.risk.changes.at(-1).object, "partition");
+        assert.equal(
+          diffSchemas(source + plan.sql, desired, db, options).sql,
+          "",
+        );
+      }
+    },
+  );
+}
+
+test("partition expressions wait for their inputs even without a primary key", () => {
+  const desired =
+    "CREATE TABLE t(id INT,c DATE) PARTITION BY HASH(DAYOFWEEK(c)) PARTITIONS 2;";
+  const added = diffSchemas("CREATE TABLE t(id INT);", desired, db);
+  assert.match(
+    added.sql,
+    /ADD COLUMN `c` DATE;\s*ALTER TABLE `t` PARTITION BY HASH/,
+  );
+  const released = diffSchemas(
+    "CREATE TABLE t(id INT,c DATE,UNIQUE KEY u(id));",
+    desired,
+    db,
+  );
+  assert.match(
+    released.sql,
+    /DROP INDEX `u` ON `t`;\s*ALTER TABLE `t` PARTITION BY HASH/,
   );
 });

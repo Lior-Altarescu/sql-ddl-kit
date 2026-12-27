@@ -357,6 +357,16 @@ export function orderChanges(
       if (!groups.has(table)) groups.set(table, []);
       groups.get(table)!.push(c);
       if (c.object === "table") tables.set(table, c);
+      if (
+        target?.dialect === "mysql" &&
+        c.object === "partition" &&
+        c.name?.[0] === "partitionBy"
+      ) {
+        const layout = (reverse ? c.before : c.after) as NonNullable<
+          CreateTable["partitionBy"]
+        >;
+        register(c.table, "PartitionKey", layout.strategy, c);
+      }
       if (c.object === "column" || c.object === "index")
         register(
           c.table,
@@ -549,6 +559,23 @@ export function orderChanges(
             connect(candidate, dest);
         }
       }
+    }
+  }
+  // MySQL checks every unique key at the PARTITION BY statement boundary.
+  // Include dropped keys too, since they are absent from the target graph.
+  if (target?.dialect === "mysql") {
+    const additions = new Map<string, Change>();
+    for (const c of changes)
+      if (
+        c.object === "partition" &&
+        c.kind === "add" &&
+        c.name?.[0] === "partitionBy"
+      )
+        additions.set(key(c.table), c);
+    for (const c of changes) {
+      if (c.object !== "constraint" && c.object !== "index") continue;
+      const partition = additions.get(key(c.table));
+      if (partition) edge(c, partition);
     }
   }
   for (const [drop, add] of constraintPairs) edge(drop, add);
