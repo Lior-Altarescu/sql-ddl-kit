@@ -281,6 +281,36 @@ try {
     assert.equal(second.identical, true, second.sql);
     return first;
   }
+  const modulo = requested(
+    "i INT,x TINYINT UNSIGNED GENERATED ALWAYS AS (MOD(i,7)) STORED NOT NULL",
+  );
+  await seed(modulo, "(10,DEFAULT),(15,DEFAULT)");
+  assert.equal((await converge(modulo)).sql, "");
+  assert.match(
+    (await converge(modulo.replace("i,7", "i,8"))).sql,
+    /MODIFY COLUMN/,
+  );
+  assert.deepEqual(await db.query("SELECT x FROM populated ORDER BY i"), [
+    { x: "2" },
+    { x: "7" },
+  ]);
+
+  const multi = requested(
+    "p JSON, KEY ix ((CAST(JSON_EXTRACT(p,'$.items') AS CHAR(128) ARRAY)))",
+  );
+  await seed(
+    multi,
+    `('{"items":["a","b"],"other":["c"]}'),('{"items":["d"],"other":["e"]}')`,
+  );
+  assert.equal((await converge(multi)).sql, "");
+  assert.match(
+    (await converge(multi.replace("$.items", "$.other"))).sql,
+    /DROP INDEX/,
+  );
+  assert.deepEqual(await db.query("SELECT COUNT(*) AS n FROM populated"), [
+    { n: "2" },
+  ]);
+
   const json = requested(
     "id INT, bucket INT, payload JSON, calculated_value BIGINT GENERATED ALWAYS AS (JSON_EXTRACT(payload,'$.value'))",
     "PARTITION BY LIST(bucket) (PARTITION p0 VALUES IN (0), PARTITION p1 VALUES IN (1))",

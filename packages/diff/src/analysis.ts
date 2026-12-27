@@ -85,6 +85,12 @@ export type { RiskAssessment, RiskContext } from "./risk/types.js";
 export interface DiffOptions {
   /** Parent definitions used only for resolving external foreign keys. */
   referenceSchema?: SchemaInput;
+  /** Verified MySQL defaults for options omitted from raw desired DDL. */
+  mysqlTableDefaults?: {
+    engine?: string;
+    charset?: string;
+    collation?: string;
+  };
   /** Compare columns by name without planning physical moves. */
   ignoreColumnOrder?: boolean;
   /** Use ALTER TABLE for MySQL secondary index additions and drops. */
@@ -161,6 +167,10 @@ function analyze(
     if (options[key] !== undefined && typeof options[key] !== "boolean")
       throw new TypeError(key + " must be boolean");
   }
+  const defaults =
+    target.dialect === "mysql" && typeof afterSql === "string"
+      ? options.mysqlTableDefaults
+      : undefined;
   beforeSql = ddl(beforeSql, target, options.referenceSchema);
   afterSql = ddl(afterSql, target, options.referenceSchema);
   const source = inputModel(beforeSql, target, options),
@@ -204,6 +214,26 @@ function analyze(
     after,
     target,
   ).filter((c) => {
+    // An explicit character set can select a different default collation.
+    // Only inherit database encoding when both declarations are absent.
+    if (defaults && c.object === "option" && c.kind === "drop") {
+      const key = c.name?.[0];
+      if (key === "ENGINE" && defaults.engine?.toUpperCase() === c.before)
+        return false;
+      if (key === "CHARSET" || key === "COLLATE") {
+        const table = after.tables.find(
+          (t) => JSON.stringify(t.name) === JSON.stringify(c.table),
+        );
+        const value = key === "CHARSET" ? defaults.charset : defaults.collation;
+        if (
+          table &&
+          !table.options.CHARSET &&
+          !table.options.COLLATE &&
+          value?.toUpperCase() === c.before
+        )
+          return false;
+      }
+    }
     // SHOW CREATE omits a reset. An omitted option in partial source SQL
     // does not prove that an explicit reset request has been satisfied.
     if (
@@ -484,6 +514,7 @@ function renderPreview(
         target,
         {
           ignoreColumnOrder: options.ignoreColumnOrder,
+          mysqlTableDefaults: options.mysqlTableDefaults,
           referenceSchema: options.referenceSchema,
         },
         typeof beforeSql !== "string",

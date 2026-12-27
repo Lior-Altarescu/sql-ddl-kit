@@ -70,6 +70,7 @@ Version 0.3.0 adds structured plans, review-only encoding conversions and option
 
 Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. These options default to false.
 
+- `mysqlTableDefaults` accepts verified defaults such as `{ engine: "InnoDB", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci" }`. For raw desired DDL, a matching engine may be omitted. Database encoding defaults apply only when both charset and collation are omitted. Unknown or differing resets still require review.
 - `ignoreColumnOrder` skips physical moves. Added, removed and changed columns still appear in the plan. Check consumers that depend on positional inserts or `SELECT *`.
 - `mysqlAlterIndexes` emits secondary index changes as ALTER TABLE clauses. Visibility-only changes always use ALTER INDEX. Primary key replacements retain per-column prefixes. The duplicate-key preflight groups prefixed values by their indexed length.
 - `combineCompatibleAlters` groups adjacent plain column additions on one table, including nullable columns that MySQL renders with `DEFAULT NULL`. It also combines partition removal, primary key replacement and a column drop when the planner emits that sequence for one table. It leaves other operations separate.

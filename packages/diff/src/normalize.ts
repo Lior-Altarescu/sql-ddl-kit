@@ -178,16 +178,20 @@ function normalizeConstraint(
   if (c.kind === "Generated" && c.storage === null) c.storage = "virtual";
   if (!("tree" in c)) return;
   const mysql = target.dialect === "mysql";
-  // SHOW CREATE adds charset introducers to generated string literals.
-  // Do not assume a connection encoding after session changes.
   const implicitUtf8 =
-    mysql &&
-    c.kind === "Generated" &&
+    c.kind === "Generated" && implicitUtf8Literals(target, sessionChanges);
+  c.tree = visit(c.tree, mysql, mysql && c.kind === "Default", implicitUtf8);
+}
+
+// SHOW CREATE adds introducers in generated columns and functional keys.
+function implicitUtf8Literals(target: Target, sessionChanges: boolean) {
+  return (
+    target.dialect === "mysql" &&
     !sessionChanges &&
     (target.connectionCharacterSet ?? "utf8mb4").toLowerCase() === "utf8mb4" &&
     (!target.connectionCollation ||
-      /^utf8mb4_0900_ai_ci$/i.test(target.connectionCollation));
-  c.tree = visit(c.tree, mysql, mysql && c.kind === "Default", implicitUtf8);
+      /^utf8mb4_0900_ai_ci$/i.test(target.connectionCollation))
+  );
 }
 
 // The parser already folds unquoted names according to the dialect. Retain
@@ -210,6 +214,26 @@ function visit(
   while (!preserveGroup && e.kind === "Group") e = e.items[0];
   if (e.kind === "Reference" && e.quoted && !specialReference(e.name[0]))
     e.quoted = false;
+  // MySQL prints the built-in MOD(a,b) as (a % b). Retain operand order
+  // and grouping encoded in the tree, and leave qualified routines alone.
+  if (
+    mysql &&
+    e.kind === "Call" &&
+    e.name.length === 1 &&
+    /^mod$/i.test(e.name[0]) &&
+    e.args.length === 2
+  ) {
+    e = {
+      kind: "Binary",
+      operator: "%",
+      left: e.args[0],
+      right: e.args[1],
+      start: e.start,
+      end: e.end,
+    };
+  }
+  if (mysql && e.kind === "Cast" && e.dataType.builtIn)
+    e.dataType.name = e.dataType.name.toUpperCase();
   // SHOW CREATE expands MySQL JSON arrows into built-in calls.
   if (
     mysql &&
@@ -254,6 +278,7 @@ function visit(
   if (e.kind === "Literal" && /^(true|false|null)$/i.test(e.text))
     e.text = e.text.toUpperCase();
   if (e.kind === "Binary") {
+    if (mysql && e.operator === "MOD") e.operator = "%";
     if (e.operator === "!=") e.operator = "<>";
     e.left = child(e.left);
     e.right = child(e.right);
@@ -286,12 +311,21 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
     ...index,
     columns: index.columns.map((part) => ({ ...part })),
   }));
+  const implicitUtf8 = implicitUtf8Literals(
+    target,
+    schema.sessionChanges.length > 0,
+  );
   for (const index of indexes) {
     const mysql = target.dialect === "mysql";
     if (index.where) index.where = visit(structuredClone(index.where), mysql);
     for (const part of index.columns) {
       if (part.expression)
-        part.expression = visit(structuredClone(part.expression), mysql);
+        part.expression = visit(
+          structuredClone(part.expression),
+          mysql,
+          false,
+          implicitUtf8,
+        );
     }
     if (target.dialect === "postgresql" && index.method === "btree")
       delete index.method;

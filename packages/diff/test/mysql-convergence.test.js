@@ -193,3 +193,93 @@ test("normalize generated strings only for matching character sets", () => {
     "",
   );
 });
+
+test("MySQL MOD calls and infix forms preserve operand order and grouping", () => {
+  const desired = table(
+    "i INT,x TINYINT UNSIGNED AS (MOD(i,7)) STORED NOT NULL",
+  );
+  const actual = desired.replace("MOD(i,7)", "(`i` % 7)");
+  for (const expr of ["mod(i,7)", "i MOD 7", "i % 7"]) {
+    assert.equal(
+      diffSchemas(actual, desired.replace("MOD(i,7)", expr), target, opts).sql,
+      "",
+    );
+  }
+  for (const expr of ["MOD(i,8)", "MOD(7,i)", "MOD(i+1,7)"]) {
+    assert.match(
+      diffSchemas(actual, desired.replace("MOD(i,7)", expr), target, opts).sql,
+      /MODIFY COLUMN/,
+    );
+  }
+});
+
+test("MySQL multi-valued index casts converge without losing real key changes", () => {
+  const desired = table(
+    "p JSON, KEY ix ((CAST(JSON_EXTRACT(p,'$.items') AS CHAR(128) ARRAY)))",
+  );
+  const actual = table(
+    "p JSON DEFAULT NULL, KEY ix ((cast(json_extract(`p`,_utf8mb4'$.items') as char(128) array)))",
+  );
+  for (const sql of [
+    desired,
+    desired.replace("JSON_EXTRACT(p,'$.items')", "p->'$.items'"),
+  ])
+    assert.equal(diffSchemas(actual, sql, target, opts).sql, "");
+  for (const sql of [
+    desired.replace("items", "other"),
+    desired.replace("128", "64"),
+    desired.replace(" ARRAY", ""),
+    desired.replace("'$", "_latin1'$"),
+  ])
+    assert.match(diffSchemas(actual, sql, target, opts).sql, /DROP INDEX/);
+  assert.notEqual(
+    diffSchemas(
+      actual,
+      desired,
+      { ...target, connectionCharacterSet: "latin1" },
+      opts,
+    ).sql,
+    "",
+  );
+});
+
+test("raw MySQL DDL can inherit verified matching database defaults", () => {
+  const options = {
+    ...opts,
+    mysqlTableDefaults: {
+      engine: "InnoDB",
+      charset: "utf8mb4",
+      collation: "utf8mb4_0900_ai_ci",
+    },
+  };
+  const desired = "CREATE TABLE t(i INT)";
+  assert.equal(diffSchemas(table("i INT"), desired, target, options).sql, "");
+  assert.match(
+    diffSchemas(
+      table("i INT"),
+      desired.replace("INT", "BIGINT"),
+      target,
+      options,
+    ).sql,
+    /MODIFY COLUMN/,
+  );
+  assert.throws(
+    () => diffSchemas(table("i INT"), desired, target, opts),
+    MigrationReviewError,
+  );
+  assert.throws(
+    () =>
+      diffSchemas(table("i INT", "COMMENT='keep'"), desired, target, options),
+    MigrationReviewError,
+  );
+  assert.throws(
+    () =>
+      diffSchemas(
+        table("i INT").replace("0900_ai_ci", "bin"),
+        desired,
+        target,
+        options,
+      ),
+    MigrationReviewError,
+  );
+});
