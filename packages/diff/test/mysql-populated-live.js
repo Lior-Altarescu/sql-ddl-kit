@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
-import { diffSchemas, runPreflight } from "../dist/index.js";
+import {
+  diffSchemas,
+  runPreflight,
+  MigrationReviewError,
+} from "../dist/index.js";
 import { connectSession } from "./session.js";
 
 const [id, dialect, version] = process.argv.slice(2);
@@ -117,7 +121,11 @@ try {
     expansion.risk.changes.map((c) => c.object),
     ["partition"],
   );
+  assert.match(expansion.sql, /ADD PARTITION/);
+  assert.equal(expansion.risk.dataLoss, false);
+  assert.equal(expansion.risk.requiresTableRebuild, false);
   await db.execute(expansion.sql);
+  assert.deepEqual(await db.query("SELECT i FROM populated"), [{ i: "0" }]);
   assert.deepEqual(
     await db.query(
       "SELECT PARTITION_NAME AS part, PARTITION_DESCRIPTION AS val FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='populated' ORDER BY PARTITION_ORDINAL_POSITION",
@@ -128,6 +136,66 @@ try {
     ],
   );
   assert.equal(diffSchemas(await actual(), expanded, target, opts).sql, "");
+
+  const snapshot = (sql) => ({
+    ...target,
+    format: "sql-ddl-kit-diff/v1",
+    schema: "ddl_test",
+    sql,
+  });
+  const compressed = table("i INT PRIMARY KEY", "KEY_BLOCK_SIZE=8");
+  await seed(compressed, "(1)");
+  const configured = snapshot(await actual());
+  await db.execute("ALTER TABLE populated KEY_BLOCK_SIZE=0");
+  const reset = snapshot(await actual());
+  assert.doesNotMatch(reset.sql, /KEY_BLOCK_SIZE/);
+  await seed(compressed, "(1)");
+  const resetPlan = diffSchemas(configured, reset, target, opts);
+  assert.match(resetPlan.sql, /KEY_BLOCK_SIZE=0/);
+  await db.execute(resetPlan.sql);
+  const observed = snapshot(await actual());
+  assert.equal(diffSchemas(observed, reset, target, opts).sql, "");
+  assert.equal(
+    diffSchemas(
+      observed,
+      reset.sql.replace(/;$/, " KEY_BLOCK_SIZE=0;"),
+      target,
+      opts,
+    ).sql,
+    "",
+  );
+
+  await db.execute(cleanup);
+  await db.execute(
+    "CREATE TABLE sample_parent(id INT PRIMARY KEY) ENGINE=InnoDB",
+  );
+  try {
+    const referenceSchema = snapshot(
+      (await db.query("SHOW CREATE TABLE sample_parent"))[0]["Create Table"] +
+        ";",
+    );
+    const child = table("i INT, FOREIGN KEY(i) REFERENCES sample_parent(id)");
+    const plan = diffSchemas("", child, target, { ...opts, referenceSchema });
+    assert.doesNotMatch(plan.sql, /CREATE TABLE .sample_parent/);
+    await db.execute(plan.sql);
+    await assert.rejects(
+      db.execute("INSERT INTO populated VALUES (1)"),
+      /ERROR 1452/,
+    );
+    await db.execute("INSERT INTO sample_parent VALUES (1)");
+    await db.execute("INSERT INTO populated VALUES (1)");
+    assert.throws(
+      () =>
+        diffSchemas("", child.replace("i INT", "i INT UNSIGNED"), target, {
+          ...opts,
+          referenceSchema,
+        }),
+      MigrationReviewError,
+    );
+  } finally {
+    await db.execute(cleanup);
+    await db.execute("DROP TABLE sample_parent");
+  }
 
   // A failed second ALTER does not undo the first. Replan from live DDL.
   await seed(table("v INT"), "(1),(1)");

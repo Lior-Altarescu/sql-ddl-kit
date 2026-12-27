@@ -7,6 +7,9 @@ import { renderChanges, optimizeMysqlColumns } from "./render.js";
 import { readSnapshot, type SchemaSnapshot } from "./introspect.js";
 import {
   buildSchema,
+  generate,
+  validateSchema,
+  type CreateTable,
   tokenize,
   type Schema,
   type Target,
@@ -132,6 +135,7 @@ function analyze(
   afterSql: SchemaInput,
   target: Target,
   options: DiffOptions,
+  sourceSnapshot = typeof beforeSql !== "string",
 ) {
   for (const key of [
     "ignoreColumnOrder",
@@ -185,7 +189,19 @@ function analyze(
     comparisonBase(before, after),
     after,
     target,
-  ).filter((c) => !options.ignoreColumnOrder || c.object !== "columnOrder");
+  ).filter((c) => {
+    // SHOW CREATE omits a reset. An omitted option in partial source SQL
+    // does not prove that an explicit reset request has been satisfied.
+    if (
+      target.dialect === "mysql" &&
+      c.object === "option" &&
+      c.name?.[0] === "KEY_BLOCK_SIZE"
+    ) {
+      if (c.kind === "drop" && c.before === "0") return false;
+      if (sourceSnapshot && c.kind === "add" && c.after === "0") return false;
+    }
+    return !options.ignoreColumnOrder || c.object !== "columnOrder";
+  });
   const changes = [
     ...objects.beforeTables,
     ...tableChanges,
@@ -231,6 +247,8 @@ function requireParents(
     options.referenceSchema === undefined
       ? undefined
       : inputModel(ddl(options.referenceSchema, target), target, options);
+  const parents = new Set<CreateTable>();
+  const local = new Set<CreateTable>();
   for (const fk of schema.relationships) {
     const parent =
       schema.getTable(fk.table) ??
@@ -242,6 +260,22 @@ function requireParents(
       throw new MigrationReviewError(
         "Unresolved foreign key to " + fk.table.join("."),
       );
+    local.add(schema.getTable(fk.from)!);
+    if (schema.getTable(fk.table)) local.add(parent);
+    else parents.add(parent);
+  }
+  if (target.dialect === "mysql" && schema.relationships.length) {
+    // Validate the final tables together, without diffing external tables or
+    // requiring their own dependencies to be part of this migration.
+    const tables = [...parents].map((t) => ({
+      ...t,
+      constraints: t.constraints.filter((c) => c.kind !== "ForeignKey"),
+    }));
+    const sql = generate([...tables, ...local], target);
+    const issue = validateSchema(sql, target).diagnostics.find(
+      (d) => d.code === "FK_TYPE_MISMATCH" || d.code === "FK_ARITY",
+    );
+    if (issue) throw new MigrationReviewError(issue.message, issue.table);
   }
 }
 
@@ -348,6 +382,7 @@ function renderPreview(
       : undefined;
   const tableSQL = renderChanges(before, after, tableChanges, target, {
     transactional: options.transaction === true,
+    targetSnapshot: typeof afterSql !== "string",
     epochUnit: options.epochUnit,
     groupReplacements: isAutomatic(options),
     mysqlAlterIndexes: options.mysqlAlterIndexes,
@@ -413,12 +448,13 @@ function renderPreview(
   if (
     (prefix.changes.length || changes.length) &&
     (!sql ||
-      compareSchemas(
+      analyze(
         (keys?.source ?? ddl(beforeSql, target)) + "\n;\n" + sql,
         afterSql,
         target,
         { ignoreColumnOrder: options.ignoreColumnOrder },
-      ).length)
+        typeof beforeSql !== "string",
+      ).changes.length)
   )
     throw new MigrationReviewError("Incomplete DDL preview");
   return keys ? keys.resolve(sql) : sql;

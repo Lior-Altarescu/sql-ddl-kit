@@ -240,13 +240,22 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
       (token?.kind === "word" || token?.kind === "identifier") &&
       isMysqlType(peek(1)?.text ?? "")
     )
-      fail(
-        "Missing comma before " +
-          token.text +
-          ". Insert ',' before " +
-          token.text,
-      );
+      missingComma(token.text);
     return fail("Unsupported column clause");
+  }
+  function missingComma(token: string) {
+    fail("Missing comma before " + token + ". Insert ',' before " + token);
+  }
+  function checkKeySeparator() {
+    if (!dialect.inlineIndexes) return;
+    if (
+      (is("PRIMARY") &&
+        peek(1)?.text.toUpperCase() === "KEY" &&
+        peek(2)?.text === "(") ||
+      is("KEY") ||
+      is("INDEX")
+    )
+      missingComma(peek()!.text);
   }
   function column(positioned = false): Column {
     const start = here(),
@@ -261,6 +270,7 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
       !is(")") &&
       !(positioned && (is("FIRST") || is("AFTER")))
     ) {
+      if (!positioned) checkKeySeparator();
       if (dialect.columnAttributes && (is("VISIBLE") || is("INVISIBLE"))) {
         if (input.visibilityGuard() === "80000")
           fail("Index visibility guard on column");
@@ -306,5 +316,5 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
   const isTableConstraint = () =>
     ["PRIMARY", "UNIQUE", "FOREIGN", "CHECK", "CONSTRAINT"].some(is) ||
     (dialect.inlineIndexes && ["KEY", "INDEX", "FULLTEXT", "SPATIAL"].some(is));
-  return { column, constraint, isTableConstraint, value };
+  return { column, constraint, isTableConstraint, checkKeySeparator, value };
 }

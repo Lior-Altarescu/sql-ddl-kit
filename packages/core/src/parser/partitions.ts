@@ -146,7 +146,10 @@ export function partitionGrammar(s: Stream, d: Dialect) {
       result.count = number(1, 8192);
     return result;
   }
-  function definition(by: PartitionBy, sub = false): PartitionDefinition {
+  function definition(
+    by: Pick<PartitionBy, "strategy" | "keys" | "subpartition">,
+    sub = false,
+  ): PartitionDefinition {
     need(sub ? "SUBPARTITION" : "PARTITION");
     const part: PartitionDefinition = { name: identifier(), options: {} };
     if (!sub && (by.strategy === "range" || by.strategy === "list")) {
@@ -207,7 +210,11 @@ export function partitionGrammar(s: Stream, d: Dialect) {
     }
     return by;
   }
-  return { partitionOf, partitionBy, partitionBound };
+  function listAdditions() {
+    // The existing partition key comes from the table during replay.
+    return group(() => definition({ strategy: "list", keys: [] }));
+  }
+  return { partitionOf, partitionBy, partitionBound, listAdditions };
 }
 
 export function partitionSQL(
@@ -277,6 +284,7 @@ export function partitionSQL(
     );
   }
   return {
+    definitions,
     child: (b: PartitionBound) => (b.kind === "list" ? "FOR " : "") + bound(b),
     by: (k: PartitionBy) =>
       keys(k) +

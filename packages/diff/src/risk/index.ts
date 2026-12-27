@@ -1,3 +1,4 @@
+import { listAppendOffset } from "../mysql-partitions.js";
 import type { Column, Schema, Target } from "sql-ddl-kit";
 import type { Change, AssessedChange } from "../index.js";
 import { describeChange } from "../safety.js";
@@ -211,7 +212,7 @@ function evaluate(
             : !p.concurrentReads,
         dataLoss:
           change.object === "partition"
-            ? change.kind !== "drop"
+            ? change.kind !== "drop" && !listAppendOffset(change)
             : description.risk === "destructive" ||
               p.mayLoseData === true ||
               (change.object === "column" &&

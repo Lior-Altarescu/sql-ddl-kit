@@ -122,6 +122,7 @@ export function planDeployment(
     : reversible
       ? previewDDL(after, before, target, {
           renames: inverseRenames(renames),
+          referenceSchema: options.referenceSchema,
           ignoreColumnOrder: options.ignoreColumnOrder,
         })
       : null;

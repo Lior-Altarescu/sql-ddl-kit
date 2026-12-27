@@ -467,23 +467,25 @@ export function generate(
           " " +
           path(s.name) +
           " " +
-          (s.partitionLink
-            ? s.partitionLink.bound
-              ? "ATTACH PARTITION " +
-                path(s.partitionLink.child) +
-                " " +
-                partitions.child(s.partitionLink.bound)
-              : "DETACH PARTITION " + path(s.partitionLink.child)
-            : s.partitionBy
-              ? partitions.by(s.partitionBy).trimStart()
-              : [
-                  ...Object.entries(s.options ?? {}).map(
-                    ([name, value]) => name + "=" + value,
-                  ),
-                  ...s.actions.map(action),
-                  ...ddlOptions(s),
-                ].join(", ") +
-                (s.partitionBy === null ? " REMOVE PARTITIONING" : "")
+          (s.addPartitions
+            ? "ADD PARTITION" + partitions.definitions(s.addPartitions)
+            : s.partitionLink
+              ? s.partitionLink.bound
+                ? "ATTACH PARTITION " +
+                  path(s.partitionLink.child) +
+                  " " +
+                  partitions.child(s.partitionLink.bound)
+                : "DETACH PARTITION " + path(s.partitionLink.child)
+              : s.partitionBy
+                ? partitions.by(s.partitionBy).trimStart()
+                : [
+                    ...Object.entries(s.options ?? {}).map(
+                      ([name, value]) => name + "=" + value,
+                    ),
+                    ...s.actions.map(action),
+                    ...ddlOptions(s),
+                  ].join(", ") +
+                  (s.partitionBy === null ? " REMOVE PARTITIONING" : "")
           ).trimStart()
         );
       case "CreateExtension":

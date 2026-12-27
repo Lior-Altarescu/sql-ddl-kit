@@ -6,6 +6,7 @@ import {
   type MysqlTarget,
 } from "sql-ddl-kit";
 import type { Change } from "../index.js";
+import { listAppendOffset } from "../mysql-partitions.js";
 import { losesNumericRange } from "../safety.js";
 import type { RiskContext, Profile, Conditional } from "./types.js";
 
@@ -327,8 +328,15 @@ export function mysqlRisk(
     );
   }
   if (object === "columnOrder") return rebuild("Stored column order changes.");
-  // The renderer emits a complete partition definition or REMOVE
-  // PARTITIONING. Incremental ADD/DROP PARTITION has different rules.
+  if (engine && listAppendOffset(change))
+    return cost(
+      "medium",
+      "Adding LIST partitions leaves existing rows in their partitions. Metadata locks can still wait.",
+      "INPLACE",
+      "METADATA",
+      false,
+      false,
+    );
   if (engine && object === "partition")
     return copy(
       "Replacing the partition layout redistributes existing rows.",

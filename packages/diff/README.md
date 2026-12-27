@@ -56,6 +56,12 @@ The plugin and `diffSchemas()` retain their explicit rename behavior. Use these 
 
 </details>
 
+## MySQL snapshot comparisons
+
+MySQL omits `KEY_BLOCK_SIZE` from `SHOW CREATE TABLE` after a reset. A target snapshot that omits this option resets an existing nonzero setting with `KEY_BLOCK_SIZE=0`. A source snapshot without the option already satisfies an explicit zero. For partial SQL, request the reset explicitly with `KEY_BLOCK_SIZE=0`. Omitting a previously set nonzero value in partial target SQL requires review.
+
+Appending partitions to an unchanged simple LIST definition uses `ADD PARTITION`. Changes to existing partitions, partition keys, or more complex layouts retain full repartitioning.
+
 ## MySQL migration review
 
 Version 0.3.0 adds structured plans, review-only encoding conversions and optional ALTER grouping. Use core 0.3.1 or later in the 0.3 series.
@@ -398,7 +404,7 @@ CREATE INDEX "by_flag" ON "docs" ("flag");
 
 MySQL rejects MariaDB temporal definitions and UCA 14.0 collations. The diff refuses to discard history or substitute a collation. For `CREATE TABLE LIKE`, provide referenced tables in both inputs.
 
-For a partial schema, pass parent DDL or a schema snapshot as `referenceSchema`. The planner uses it only to resolve foreign keys to tables outside both inputs. It never schedules changes to those external tables. Missing parents or referenced columns still require manual review. Verify that the external definitions match the deployed database.
+For a partial schema, pass parent DDL or a schema snapshot as `referenceSchema`. The planner uses it only to resolve foreign keys to tables outside both inputs. It never schedules changes to those external tables. Missing parents or referenced columns still require manual review. MySQL plans also check foreign key types, integer signedness and effective string collations. A mismatch raises `MigrationReviewError`. Verify that the external definitions match the deployed database.
 
 ```js
 const plan = diffSchemas(

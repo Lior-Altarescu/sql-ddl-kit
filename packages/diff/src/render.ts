@@ -1,4 +1,5 @@
 import { MigrationReviewError } from "./review-error.js";
+import { listAppendOffset } from "./mysql-partitions.js";
 import { combineAlters } from "./combine.js";
 import { mysqlEncoding } from "./normalize.js";
 import { stationaryColumns } from "./mysql-position.js";
@@ -306,6 +307,7 @@ export function renderChanges(
   target: Target,
   options: {
     transactional?: boolean;
+    targetSnapshot?: boolean;
     groupReplacements?: boolean;
     mysqlAlterIndexes?: boolean;
     combineCompatibleAlters?: boolean;
@@ -703,6 +705,18 @@ export function renderChanges(
         (defer ? final : statements).push({ ...next, inline: false });
       }
     } else if (object === "option" || object === "partition") {
+      const offset = mysql && listAppendOffset(change);
+      if (offset) {
+        statements.push({
+          ...span,
+          kind: "AlterTable",
+          name: table,
+          ifExists: false,
+          actions: [],
+          addPartitions: right!.partitionBy!.partitions!.slice(offset),
+        });
+        continue;
+      }
       if (!mysql) {
         // Never leave rows detached on an autocommit connection. Detach all
         // edited leaves first so adjacent bounds can change together.
@@ -780,7 +794,11 @@ export function renderChanges(
       if (
         object === "option" &&
         kind === "drop" &&
-        !(mysql && name![0] === "ROW_FORMAT")
+        !(
+          mysql &&
+          (name![0] === "ROW_FORMAT" ||
+            (options.targetSnapshot && name![0] === "KEY_BLOCK_SIZE"))
+        )
       )
         manual("Resetting a table option");
       statements.push({
@@ -790,7 +808,13 @@ export function renderChanges(
         ifExists: false,
         actions: [],
         ...(object === "option"
-          ? { options: { [name![0]]: right!.options[name![0]] ?? "DEFAULT" } }
+          ? {
+              options: {
+                [name![0]]:
+                  right!.options[name![0]] ??
+                  (name![0] === "KEY_BLOCK_SIZE" ? "0" : "DEFAULT"),
+              },
+            }
           : { partitionBy: right!.partitionBy ?? null }),
       });
     } else if (object === "constraint") {

@@ -290,6 +290,12 @@ export function alterTable(
   }
   if (dialect.modifyColumn) {
     const base = { kind: "AlterTable" as const, name, ifExists, actions: [] };
+    if (is("ADD") && input.peek(1)?.text.toUpperCase() === "PARTITION") {
+      need("ADD");
+      need("PARTITION");
+      const addPartitions = partitionGrammar(input, dialect).listAdditions();
+      return { ...base, addPartitions, ...span(start) };
+    }
     if (is("PARTITION")) {
       const partitionBy = partitionGrammar(input, dialect).partitionBy()!;
       return { ...base, partitionBy, ...span(start) };

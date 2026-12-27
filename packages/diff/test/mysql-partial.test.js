@@ -50,3 +50,105 @@ test("remove partitioning before replacing the key and dropping its column", () 
   );
   assert.equal(diffSchemas(source + sql, desired, db).sql, "");
 });
+
+const snapshot = (sql) => ({
+  ...db,
+  format: "sql-ddl-kit-diff/v1",
+  schema: "sample",
+  sql,
+});
+const opts = {
+  structuredStatements: true,
+  combineCompatibleAlters: true,
+  mysqlAlterIndexes: true,
+  ignoreColumnOrder: true,
+};
+
+test("snapshot resets converge while partial DDL retains explicit reset intent", () => {
+  const base = "CREATE TABLE t(id INT PRIMARY KEY) ENGINE=InnoDB";
+  const configured = base + " KEY_BLOCK_SIZE=8;";
+  const reset = base + " KEY_BLOCK_SIZE=0;";
+  const omitted = base + ";";
+  for (const [a, b] of [
+    [snapshot(configured), snapshot(omitted)],
+    [snapshot(configured), reset],
+    [omitted, reset],
+  ]) {
+    assert.equal(
+      diffSchemas(a, b, db, opts).sql,
+      "ALTER TABLE `t` KEY_BLOCK_SIZE=0;",
+    );
+  }
+  for (const b of [snapshot(omitted), reset, snapshot(reset)]) {
+    assert.equal(diffSchemas(snapshot(omitted), b, db, opts).sql, "");
+  }
+  const mixed = diffSchemas(
+    snapshot(omitted),
+    reset.replace("PRIMARY KEY", "PRIMARY KEY, c INT"),
+    db,
+    opts,
+  );
+  assert.match(mixed.sql, /ADD COLUMN/);
+  assert.doesNotMatch(mixed.sql, /KEY_BLOCK_SIZE/);
+  assert.throws(
+    () => diffSchemas(snapshot(configured), omitted, db, opts),
+    MigrationReviewError,
+  );
+});
+
+test("MySQL checks foreign key types, signedness and effective collations", () => {
+  const child = (type, tail = "") =>
+    "CREATE TABLE child(ref " +
+    type +
+    ", FOREIGN KEY(ref) REFERENCES parent(id))" +
+    tail +
+    ";";
+  const parent = (type, tail = "") =>
+    "CREATE TABLE parent(id " + type + " PRIMARY KEY)" + tail + ";";
+  for (const [a, b] of [
+    [child("INT"), parent("VARCHAR(50)")],
+    [child("INT"), parent("INT UNSIGNED")],
+    [child("BIGINT"), parent("INT")],
+    [
+      child("VARCHAR(20) COLLATE utf8mb4_bin"),
+      parent("VARCHAR(20) COLLATE utf8mb4_general_ci"),
+    ],
+    [
+      child("VARCHAR(20)", " COLLATE=utf8mb4_bin"),
+      parent("VARCHAR(20)", " COLLATE=utf8mb4_general_ci"),
+    ],
+  ]) {
+    for (const [desired, referenceSchema] of [
+      [a, b],
+      [a, snapshot(b)],
+      [b + a, undefined],
+    ]) {
+      assert.throws(
+        () => diffSchemas("", desired, db, { ...opts, referenceSchema }),
+        (e) =>
+          e instanceof MigrationReviewError &&
+          e.table === "child" &&
+          /ref and id/.test(e.message),
+      );
+    }
+  }
+  const plan = diffSchemas("", child("VARCHAR(10) COLLATE utf8mb4_bin"), db, {
+    ...opts,
+    referenceSchema: parent("VARCHAR(50)", " COLLATE=utf8mb4_bin"),
+  });
+  assert.match(plan.sql, /CREATE TABLE `child`/);
+  assert.doesNotMatch(plan.sql, /CREATE TABLE `parent`/);
+});
+
+test("incremental LIST additions require an unchanged partition prefix", () => {
+  const a =
+    "CREATE TABLE t(id INT PRIMARY KEY) PARTITION BY LIST(id) (PARTITION p0 VALUES IN (0));";
+  const b = a.replace("));", "),PARTITION p1 VALUES IN (1));");
+  const plan = diffSchemas(a, b, db, opts);
+  assert.match(plan.sql, /ADD PARTITION/);
+  assert.equal(diffSchemas(a + plan.sql, b, db, opts).sql, "");
+  assert.match(
+    diffSchemas(a, b.replace("p0", "changed"), db, opts).sql,
+    /PARTITION BY LIST/,
+  );
+});

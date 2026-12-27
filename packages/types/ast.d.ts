@@ -448,6 +448,7 @@ export type AlterTable = Node<"AlterTable"> &
     actions: AlterAction[];
     options?: Record<string, string>;
     partitionBy?: PartitionBy | null;
+    addPartitions?: PartitionDefinition[];
     partitionLink?: { child: string[]; bound: PartitionBound | null };
   };
 export type CreateExtension = Node<"CreateExtension"> & {

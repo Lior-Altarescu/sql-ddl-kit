@@ -740,6 +740,18 @@ export function buildSchema(sql: string, target: Target): Schema {
           if (!pg && t.options.ROW_FORMAT?.toUpperCase() === "DEFAULT")
             delete t.options.ROW_FORMAT;
         }
+        if (s.addPartitions) {
+          const by = t.partitionBy;
+          if (
+            by?.strategy !== "list" ||
+            !by.partitions ||
+            by.subpartition ||
+            by.columns
+          )
+            throw new Error("Expected simple LIST partitioning");
+          by.partitions.push(...s.addPartitions);
+          if (by.count !== undefined) by.count += s.addPartitions.length;
+        }
         if (s.partitionBy === null) delete t.partitionBy;
         else if (s.partitionBy) t.partitionBy = s.partitionBy;
         const pending: { t: CreateTable; a: AlterAction }[] = s.actions.map(

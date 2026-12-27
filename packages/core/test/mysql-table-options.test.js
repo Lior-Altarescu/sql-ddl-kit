@@ -39,3 +39,46 @@ test("CREATE TABLE comma errors identify the token and correction", () => {
     /Trailing comma ',' .*Remove the comma at 3:6/,
   );
 });
+
+test("missing separators point to table keys without rejecting inline primary keys", () => {
+  for (const [body, token] of [
+    ["id INT NOT NULL DEFAULT 0\nPRIMARY KEY (id)", "PRIMARY"],
+    ["id INT, KEY i(id)\nKEY j(id)", "KEY"],
+    ["id INT\nINDEX i(id)", "INDEX"],
+  ]) {
+    assert.throws(
+      () => parse("CREATE TABLE t (" + body + ");", mysql),
+      new RegExp(
+        "Missing comma before " +
+          token +
+          ".*Insert ',' before " +
+          token +
+          " at 2:1",
+      ),
+    );
+  }
+  parse(
+    "CREATE TABLE t(id INT NOT NULL DEFAULT 0 PRIMARY KEY, KEY i(id));",
+    mysql,
+  );
+});
+
+test("LIST partition additions round trip and extend the schema", () => {
+  const sql =
+    "ALTER TABLE t ADD PARTITION (PARTITION p1 VALUES IN (1), PARTITION p2 VALUES IN (2,3));";
+  const rendered = generate(parse(sql, mysql), mysql);
+  assert.equal(generate(parse(rendered, mysql), mysql), rendered);
+  const model = buildSchema(
+    "CREATE TABLE t(id INT PRIMARY KEY) PARTITION BY LIST(id) (PARTITION p0 VALUES IN (0));" +
+      rendered,
+    mysql,
+  );
+  assert.deepEqual(
+    model.tables[0].partitionBy.partitions.map((p) => p.name),
+    ["p0", "p1", "p2"],
+  );
+  assert.throws(
+    () => buildSchema("CREATE TABLE t(id INT);" + rendered, mysql),
+    /LIST partitioning/,
+  );
+});
