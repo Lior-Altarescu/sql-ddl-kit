@@ -54,6 +54,8 @@ export function alterTable(
     if (eat("ALTER")) {
       if (dialect.inlineIndexes && eat("INDEX")) {
         const name = identifier();
+        if (input.visibilityGuard() === "80023")
+          input.fail("Column visibility guard on index");
         const invisible = eat("INVISIBLE");
         if (!invisible) need("VISIBLE");
         return {

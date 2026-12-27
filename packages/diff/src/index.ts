@@ -105,6 +105,7 @@ function compareInputs(
           plan.changes,
           config,
           reviewOnly,
+          options.referenceSchema,
         )
       : undefined;
   return {

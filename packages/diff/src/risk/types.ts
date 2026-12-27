@@ -20,6 +20,7 @@ export const TableLocks = Object.freeze({
 } as const);
 export type TableLocks = (typeof TableLocks)[keyof typeof TableLocks];
 interface SharedRisk {
+  partitionNamesOnly?: true;
   dataLoss?: boolean;
   requiresTableRebuild?: boolean | null;
   requiresExclusiveLock?: boolean | null;

@@ -3,6 +3,7 @@ import {
   generate,
   parse,
   tokenize,
+  type Schema,
   type Target,
   type CreateTable,
   type CreateView,
@@ -34,7 +35,12 @@ function validName(value: unknown): asserts value is string {
 
 // A child partition inherits its parent's columns. Resolve dependencies before
 // replay, since a catalog is usually sorted by name, not by creation order.
-function project(sql: string, target: Target, schema: string) {
+function project(
+  sql: string,
+  target: Target,
+  schema: string,
+  references?: Schema,
+) {
   const local = (path: string[]) => {
     if (path.length === 2 && path[0] === schema) path.shift();
     if (path.length !== 1)
@@ -108,11 +114,18 @@ function project(sql: string, target: Target, schema: string) {
   const result = generate([...sorted, ...indexes], target);
   const model = buildSchema(result, target);
   for (const fk of model.relationships)
-    if (!model.getTable(fk.table))
+    if (!model.getTable(fk.table) && !references?.getTable(fk.table))
       throw new Error("Missing foreign key target in snapshot");
   return result;
 }
 export function readSnapshot(value: unknown, target: Target): string {
+  return snapshotDDL(value, target);
+}
+export function snapshotDDL(
+  value: unknown,
+  target: Target,
+  references?: Schema,
+): string {
   const s = value as Partial<SchemaSnapshot> | null;
   if (
     s?.format !== "sql-ddl-kit-diff/v1" ||
@@ -123,7 +136,7 @@ export function readSnapshot(value: unknown, target: Target): string {
   )
     throw new Error("Unsupported snapshot or mismatched database target");
   validName(s.schema);
-  return project(s.sql, target, s.schema);
+  return project(s.sql, target, s.schema, references);
 }
 
 // pg_get_indexdef and pg_get_constraintdef preserve predicates, expressions,

@@ -442,6 +442,33 @@ export function renderChanges(
         replacements.set(key, []);
         continue;
       }
+      // A new non-null key can fail uniqueness on populated tables.
+      // Keep simple replacements atomic so failure preserves the old key.
+      if (
+        mysql &&
+        group.some((c) => c.object === "column" && c.kind === "drop") &&
+        group.some((c) => c.object === "column" && c.kind === "add") &&
+        group.some(
+          (c) =>
+            c.object === "constraint" &&
+            (c.before as Constraint)?.kind === "PrimaryKey",
+        ) &&
+        group.some(
+          (c) =>
+            c.object === "constraint" &&
+            (c.after as Constraint)?.kind === "PrimaryKey",
+        ) &&
+        group.every(
+          (c) =>
+            c.object === "column" ||
+            c.object === "columnOrder" ||
+            (c.object === "constraint" &&
+              ((c.before ?? c.after) as Constraint).kind === "PrimaryKey"),
+        )
+      ) {
+        replacements.set(key, []);
+        continue;
+      }
       if (
         !options.groupReplacements ||
         !group.every(
@@ -1023,7 +1050,15 @@ export function renderChanges(
         const add: AlterAction = {
           ...span,
           kind: "AddColumn",
-          column,
+          column:
+            mysql && pendingPrimary.has(tableId)
+              ? {
+                  ...column,
+                  constraints: column.constraints.filter(
+                    (c) => c.kind !== "PrimaryKey",
+                  ),
+                }
+              : column,
           ifNotExists: false,
         };
         // MySQL rejects even a transient unindexed AUTO_INCREMENT column.

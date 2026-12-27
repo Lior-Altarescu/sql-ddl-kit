@@ -4,7 +4,7 @@ import { isAutomatic, inputModel } from "./prepared.js";
 import { resolveKeys } from "./pg-unnamed.js";
 import { planObjects, comparisonBase } from "./objects.js";
 import { renderChanges, optimizeMysqlColumns } from "./render.js";
-import { readSnapshot, type SchemaSnapshot } from "./introspect.js";
+import { snapshotDDL, type SchemaSnapshot } from "./introspect.js";
 import {
   buildSchema,
   generate,
@@ -28,8 +28,22 @@ export {
   type CatalogQuery,
 } from "./introspect.js";
 export type SchemaInput = string | SchemaSnapshot;
-export function ddl(input: SchemaInput, target: Target) {
-  return typeof input === "string" ? input : readSnapshot(input, target);
+export function ddl(
+  input: SchemaInput,
+  target: Target,
+  referenceSchema?: SchemaInput,
+) {
+  if (typeof input === "string") return input;
+  const references =
+    referenceSchema === undefined
+      ? undefined
+      : buildSchema(
+          typeof referenceSchema === "string"
+            ? referenceSchema
+            : snapshotDDL(referenceSchema, target),
+          target,
+        );
+  return snapshotDDL(input, target, references);
 }
 export type ObjectKind =
   | "namespace"
@@ -127,7 +141,7 @@ export function compareTables(
 function tableDiff(before: Schema, after: Schema, target?: Target): Change[] {
   const a = target ? normalizeSchema(before, target) : before;
   const b = target ? normalizeSchema(after, target) : after;
-  return orderChanges(compareStructure(a, b), a, b, target);
+  return orderChanges(compareStructure(a, b, target), a, b, target);
 }
 
 function analyze(
@@ -147,8 +161,8 @@ function analyze(
     if (options[key] !== undefined && typeof options[key] !== "boolean")
       throw new TypeError(key + " must be boolean");
   }
-  beforeSql = ddl(beforeSql, target);
-  afterSql = ddl(afterSql, target);
+  beforeSql = ddl(beforeSql, target, options.referenceSchema);
+  afterSql = ddl(afterSql, target, options.referenceSchema);
   const source = inputModel(beforeSql, target, options),
     after = inputModel(afterSql, target, options);
   // PostgreSQL rejects virtual generated columns anywhere in an index,
@@ -271,9 +285,23 @@ function requireParents(
       ...t,
       constraints: t.constraints.filter((c) => c.kind !== "ForeignKey"),
     }));
-    const sql = generate([...tables, ...local], target);
+    const externalIndexes =
+      external?.indexes.filter(
+        (index) =>
+          !index.inline && parents.has(external.getTable(index.table)!),
+      ) ?? [];
+    const localIndexes = schema.indexes.filter(
+      (index) => !index.inline && local.has(schema.getTable(index.table)!),
+    );
+    const sql = generate(
+      [...tables, ...local, ...externalIndexes, ...localIndexes],
+      target,
+    );
     const issue = validateSchema(sql, target).diagnostics.find(
-      (d) => d.code === "FK_TYPE_MISMATCH" || d.code === "FK_ARITY",
+      (d) =>
+        d.code === "FK_TYPE_MISMATCH" ||
+        d.code === "FK_ARITY" ||
+        (parents.size > 0 && d.code === "FK_NON_UNIQUE"),
     );
     if (issue) throw new MigrationReviewError(issue.message, issue.table);
   }
@@ -375,7 +403,7 @@ function renderPreview(
       ? resolveKeys(
           before,
           tableChanges,
-          ddl(beforeSql, target),
+          ddl(beforeSql, target, options.referenceSchema),
           target,
           options.transaction,
         )
@@ -449,10 +477,15 @@ function renderPreview(
     (prefix.changes.length || changes.length) &&
     (!sql ||
       analyze(
-        (keys?.source ?? ddl(beforeSql, target)) + "\n;\n" + sql,
+        (keys?.source ?? ddl(beforeSql, target, options.referenceSchema)) +
+          "\n;\n" +
+          sql,
         afterSql,
         target,
-        { ignoreColumnOrder: options.ignoreColumnOrder },
+        {
+          ignoreColumnOrder: options.ignoreColumnOrder,
+          referenceSchema: options.referenceSchema,
+        },
         typeof beforeSql !== "string",
       ).changes.length)
   )

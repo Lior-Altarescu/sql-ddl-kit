@@ -54,15 +54,21 @@ function pairs<T>(
     visit(left.get(name), right.get(name));
 }
 
-// Lift equivalent inline constraints on surviving columns. New and removed
-// columns keep their entire definition for risk assessment and DDL rendering.
-function project(table: CreateTable, surviving: Set<string>) {
+// Lift inline constraints on surviving columns. A MySQL primary key swap
+// also needs explicit key nodes when both underlying columns change.
+function project(
+  table: CreateTable,
+  surviving: Set<string>,
+  replacingPrimary: boolean,
+) {
   const constraints = table.constraints.filter(
     (c) => c.kind !== "Index" || !c.indexName,
   );
   const columns = table.columns.map((column) => {
-    if (!surviving.has(column.name)) return column;
+    const retained = surviving.has(column.name);
+    if (!retained && !replacingPrimary) return column;
     const local = column.constraints.filter((c) => {
+      if (!retained && c.kind !== "PrimaryKey") return true;
       if (!["Check", "PrimaryKey", "Unique", "ForeignKey"].includes(c.kind))
         return true;
       constraints.push(c);
@@ -73,7 +79,19 @@ function project(table: CreateTable, surviving: Set<string>) {
   return { columns, constraints };
 }
 
-export function compareStructure(before: Schema, after: Schema): Change[] {
+function hasPrimary(t: CreateTable) {
+  return (
+    t.constraints.some((c) => c.kind === "PrimaryKey") ||
+    t.columns.some((col) =>
+      col.constraints.some((c) => c.kind === "PrimaryKey"),
+    )
+  );
+}
+export function compareStructure(
+  before: Schema,
+  after: Schema,
+  target?: Target,
+): Change[] {
   for (const name of [
     "namespaces",
     "sessionChanges",
@@ -150,8 +168,10 @@ export function compareStructure(before: Schema, after: Schema): Change[] {
         ...to.filter((n) => !oldNames.has(n)),
       ];
       if (key(appended) !== key(to)) record("columnOrder", table, from, to);
-      const left = project(a, newNames),
-        right = project(b, oldNames);
+      const replacingPrimary =
+        target?.dialect === "mysql" && hasPrimary(a) && hasPrimary(b);
+      const left = project(a, newNames, replacingPrimary),
+        right = project(b, oldNames, replacingPrimary);
       // Unnamed constraints are a multiset. Reordering two checks or adding a
       // second identical check must neither invent nor hide a change.
       function identify(list: Constraint[]) {
@@ -211,14 +231,13 @@ export function orderChanges(
   const constraintPairs: [Change, Change][] = [];
   const releasedPrimary = new Map<string, Change>();
   if (target) {
-    if (target.dialect === "postgresql")
-      for (const c of changes)
-        if (
-          c.object === "constraint" &&
-          c.kind === "drop" &&
-          (c.before as Constraint).kind === "PrimaryKey"
-        )
-          releasedPrimary.set(key(c.table), c);
+    for (const c of changes)
+      if (
+        c.object === "constraint" &&
+        c.kind === "drop" &&
+        (c.before as Constraint).kind === "PrimaryKey"
+      )
+        releasedPrimary.set(key(c.table), c);
     const changedTypes = new Set(
       changes
         .filter(
@@ -626,8 +645,32 @@ export function orderChanges(
       c.object === "constraint" &&
       c.kind === "add" &&
       (c.after as Constraint).kind === "PrimaryKey"
-    )
+    ) {
       edge(previous, c);
+      // MySQL renders DROP + ADD PRIMARY KEY at the ADD node. Dropping
+      // a key column earlier can implicitly remove the pending primary key.
+      if (target?.dialect === "mysql")
+        for (const dependent of next.get(previous)!)
+          if (dependent.object === "column" && dependent.kind === "drop")
+            edge(c, dependent);
+    }
+  }
+  // A batched replacement starts at the first new key column. Wait for
+  // foreign keys on the old primary to be released before starting it.
+  if (target?.dialect === "mysql" && releasedPrimary.size) {
+    for (const c of changes) {
+      if (c.object !== "column" || c.kind !== "add") continue;
+      const old = releasedPrimary.get(key(c.table));
+      if (
+        old &&
+        [...next.get(c)!].some(
+          (d) =>
+            d.object === "constraint" &&
+            (d.after as Constraint)?.kind === "PrimaryKey",
+        )
+      )
+        edge(old, c);
+    }
   }
   const ordered = changes.filter((c) => !degree.get(c));
   for (const c of ordered) {

@@ -72,6 +72,8 @@ export function scan(sql: string, dialect: Dialect) {
         // SHOW CREATE emits these guards, active on all supported servers.
         const guard =
           match(/\/\*!(?:50100|50500)\s+(?=PARTITION\s+BY\b)/iy) ||
+          match(/\/\*!80016\s+(?=NOT\s+ENFORCED\s*\*\/)/iy) ||
+          match(/\/\*!50100\s+(?=WITH\s+PARSER\s+`[a-z0-9_]+`\s*\*\/)/iy) ||
           match(/\/\*!80003\s+(?=SRID\s+\d+\s*\*\/)/iy) ||
           match(/\/\*!(?:80000|80023)\s+(?=INVISIBLE\s*\*\/)/iy);
         const end = sql.indexOf("*/", offset + 3);
@@ -79,7 +81,11 @@ export function scan(sql: string, dialect: Dialect) {
           !guard ||
           end < 0 ||
           guardEnd >= 0 ||
-          tokens[first]?.text.toUpperCase() !== "CREATE" ||
+          !(
+            tokens[first]?.text.toUpperCase() === "CREATE" ||
+            (tokens[first]?.text.toUpperCase() === "ALTER" &&
+              tokens[first + 1]?.text.toUpperCase() === "TABLE")
+          ) ||
           sql.slice(offset, end).includes(";")
         )
           throw new SqlSyntaxError("Unsupported executable comment", start);

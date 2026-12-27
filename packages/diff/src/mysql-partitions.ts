@@ -89,3 +89,25 @@ export function checkPartitionSteps(
     if (issue) throw new MigrationReviewError(issue.message, issue.table);
   }
 }
+
+// Input snapshots already omit spans and normalize inherited options.
+export function partitionNamesOnly(change: Change) {
+  if (
+    change.object !== "partition" ||
+    change.kind !== "alter" ||
+    change.name?.[0] !== "partitionBy"
+  )
+    return false;
+  const a = change.before as PartitionBy,
+    b = change.after as PartitionBy;
+  if (!a?.partitions || !b?.partitions) return false;
+  const withoutNames = (by: PartitionBy) =>
+    JSON.stringify({
+      ...by,
+      partitions: by.partitions!.map(({ name, ...part }) => part),
+    });
+  return (
+    a.partitions.some((p, i) => p.name !== b.partitions![i]?.name) &&
+    withoutNames(a) === withoutNames(b)
+  );
+}

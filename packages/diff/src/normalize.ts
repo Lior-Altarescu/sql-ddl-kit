@@ -134,6 +134,15 @@ export function mysqlEncoding(type: DataType) {
   return { charset: effective, collation };
 }
 function normalizeEncoding(type: DataType, options: Record<string, string>) {
+  if (
+    options.CHARSET === "UTF8MB4" &&
+    options.COLLATE === "UTF8MB4_0900_AI_CI" &&
+    type.modifiers.length === 1 &&
+    type.modifiers[0] === "CHARSET UTF8MB4"
+  ) {
+    type.modifiers = [];
+    return;
+  }
   const encoding = mysqlEncoding(type);
   if (!encoding) return;
   type.modifiers =
@@ -144,7 +153,11 @@ function normalizeEncoding(type: DataType, options: Record<string, string>) {
 }
 
 // MySQL distinguishes parenthesized expression defaults from constants.
-function normalizeConstraint(c: Constraint, target: Target) {
+function normalizeConstraint(
+  c: Constraint,
+  target: Target,
+  sessionChanges: boolean,
+) {
   if (c.kind === "Identity") c.options = normalizeIdentityOptions(c.options);
   if (
     c.kind === "ForeignKey" ||
@@ -165,7 +178,16 @@ function normalizeConstraint(c: Constraint, target: Target) {
   if (c.kind === "Generated" && c.storage === null) c.storage = "virtual";
   if (!("tree" in c)) return;
   const mysql = target.dialect === "mysql";
-  c.tree = visit(c.tree, mysql, mysql && c.kind === "Default");
+  // SHOW CREATE adds charset introducers to generated string literals.
+  // Do not assume a connection encoding after session changes.
+  const implicitUtf8 =
+    mysql &&
+    c.kind === "Generated" &&
+    !sessionChanges &&
+    (target.connectionCharacterSet ?? "utf8mb4").toLowerCase() === "utf8mb4" &&
+    (!target.connectionCollation ||
+      /^utf8mb4_0900_ai_ci$/i.test(target.connectionCollation));
+  c.tree = visit(c.tree, mysql, mysql && c.kind === "Default", implicitUtf8);
 }
 
 // The parser already folds unquoted names according to the dialect. Retain
@@ -181,37 +203,61 @@ function visit(
   e: Expression,
   mysql: boolean,
   preserveGroup = false,
+  implicitUtf8 = false,
 ): Expression {
+  const child = (expr: Expression, grouped = false) =>
+    visit(expr, mysql, grouped, implicitUtf8);
   while (!preserveGroup && e.kind === "Group") e = e.items[0];
   if (e.kind === "Reference" && e.quoted && !specialReference(e.name[0]))
     e.quoted = false;
+  // SHOW CREATE expands MySQL JSON arrows into built-in calls.
+  if (
+    mysql &&
+    e.kind === "Binary" &&
+    (e.operator === "->" || e.operator === "->>")
+  ) {
+    const { start, end, jsonPaths } = e;
+    const extract: Expression = {
+      kind: "Call",
+      name: ["json_extract"],
+      args: [e.left, e.right],
+      start,
+      end,
+      ...(jsonPaths && { jsonPaths }),
+    };
+    e =
+      e.operator === "->"
+        ? extract
+        : { kind: "Call", name: ["json_unquote"], args: [extract], start, end };
+  }
   if (e.kind === "Call") {
     // MySQL routine names are case-insensitive, but a database qualifier
     // can be case-sensitive. PostgreSQL quoted routine names stay exact.
     const last = e.name.length - 1;
     if (mysql && /^[A-Za-z_][A-Za-z0-9_]*$/.test(e.name[last]))
       e.name[last] = e.name[last].toLowerCase();
-    e.args = e.args.map((x) => visit(x, mysql));
+    e.args = e.args.map((x) => child(x));
   }
-  if ("operand" in e)
-    e.operand = visit(e.operand, mysql, e.kind === "Subscript");
-  if ("items" in e) e.items = e.items.map((x) => visit(x, mysql));
-  if (e.kind === "Subscript") e.index = visit(e.index, mysql);
+  if ("operand" in e) e.operand = child(e.operand, e.kind === "Subscript");
+  if ("items" in e) e.items = e.items.map((x) => child(x));
+  if (e.kind === "Subscript") e.index = child(e.index);
   if (e.kind === "Case") {
-    if (e.subject) e.subject = visit(e.subject, mysql);
+    if (e.subject) e.subject = child(e.subject);
     for (const b of e.branches) {
-      b.when = visit(b.when, mysql);
-      b.then = visit(b.then, mysql);
+      b.when = child(b.when);
+      b.then = child(b.then);
     }
-    if (e.otherwise) e.otherwise = visit(e.otherwise, mysql);
+    if (e.otherwise) e.otherwise = child(e.otherwise);
   }
+  if (implicitUtf8 && e.kind === "Literal" && /^_utf8mb4'[^']*'$/i.test(e.text))
+    e.text = e.text.slice("_utf8mb4".length);
   if (e.kind === "Literal" && /^(true|false|null)$/i.test(e.text))
     e.text = e.text.toUpperCase();
   if (e.kind === "Binary") {
     if (e.operator === "!=") e.operator = "<>";
-    e.left = visit(e.left, mysql);
-    e.right = visit(e.right, mysql);
-    if (e.escape) e.escape = visit(e.escape, mysql);
+    e.left = child(e.left);
+    e.right = child(e.right);
+    if (e.escape) e.escape = child(e.escape);
   }
   return e;
 }
@@ -268,6 +314,24 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
   const lookup = new Map(schema.tables.map((t, i) => [t, tables[i]]));
   for (const t of tables) {
     if (target.dialect === "mysql") {
+      if (t.partitionBy) {
+        const by = (t.partitionBy = structuredClone(t.partitionBy));
+        by.keys = by.keys.map((e) => visit(e, true));
+        if (by.subpartition)
+          by.subpartition.keys = by.subpartition.keys.map((e) =>
+            visit(e, true),
+          );
+        for (const part of by.partitions ?? []) {
+          for (const item of [part, ...(part.subpartitions ?? [])]) {
+            if (
+              item.options.ENGINE &&
+              item.options.ENGINE.toUpperCase() ===
+                t.options.ENGINE?.toUpperCase()
+            )
+              delete item.options.ENGINE;
+          }
+        }
+      }
       for (const k of ["ENGINE", "CHARSET", "COLLATE", "ROW_FORMAT"]) {
         if (t.options[k]) t.options[k] = mysqlModifier(t.options[k]);
       }
@@ -278,7 +342,7 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
     for (const c of t.constraints) {
       if (c.kind === "PrimaryKey")
         for (const name of c.columns) primary.add(name);
-      normalizeConstraint(c, target);
+      normalizeConstraint(c, target, schema.sessionChanges.length > 0);
     }
     for (const col of t.columns) {
       const builtin =
@@ -304,7 +368,7 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
           ["NotNull", "Identity", "AutoIncrement"].includes(c.kind),
         );
       col.constraints = col.constraints.filter((c) => {
-        normalizeConstraint(c, target);
+        normalizeConstraint(c, target, schema.sessionChanges.length > 0);
         if (c.name) return true;
         if (
           c.kind === "NotNull" &&

@@ -82,3 +82,43 @@ test("LIST partition additions round trip and extend the schema", () => {
     /LIST partitioning/,
   );
 });
+
+test("ALTER TABLE accepts only recognized MySQL visibility guards in the right context", () => {
+  for (const [action, version] of [
+    ["ADD COLUMN hidden_value INT", 80023],
+    ["MODIFY COLUMN hidden_value BIGINT", 80023],
+    ["ADD INDEX ix(hidden_value)", 80000],
+  ]) {
+    const sql = "ALTER TABLE t " + action;
+    const render = (clause) =>
+      generate(parse(sql + " " + clause + ";", mysql), mysql);
+    assert.equal(
+      render("/*!" + version + " INVISIBLE */"),
+      render("INVISIBLE"),
+    );
+    for (const guard of [
+      "99999 INVISIBLE",
+      "80023 INVISIBLE UNIQUE",
+      "80000 INVISIBLE; DROP TABLE t",
+      "80023 + 1",
+      version === 80023 ? "80000 INVISIBLE" : "80023 INVISIBLE",
+    ])
+      assert.throws(() => render("/*!" + guard + " */"));
+  }
+});
+
+test("SHOW CREATE check enforcement and fulltext parser guards are exact", () => {
+  const sql =
+    "CREATE TABLE t(id INT,body TEXT,FULLTEXT KEY ft(body) /*!50100 WITH PARSER `ngram` */,CONSTRAINT positive CHECK(id>0) /*!80016 NOT ENFORCED */);";
+  const rendered = generate(parse(sql, mysql), mysql);
+  assert.match(rendered, /NOT ENFORCED/);
+  assert.match(rendered, /WITH PARSER `ngram`/);
+  assert.throws(
+    () => parse(sql.replace("NOT ENFORCED", "NOT ENFORCED UNIQUE"), mysql),
+    /Unsupported executable comment/,
+  );
+  assert.throws(
+    () => parse(sql.replace("50100", "99999"), mysql),
+    /Unsupported executable comment/,
+  );
+});

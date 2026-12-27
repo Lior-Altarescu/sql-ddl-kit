@@ -62,6 +62,8 @@ MySQL omits `KEY_BLOCK_SIZE` from `SHOW CREATE TABLE` after a reset. A target sn
 
 Appending partitions to an unchanged simple LIST definition uses `ADD PARTITION`. Changes to existing partitions, partition keys, or more complex layouts retain full repartitioning.
 
+When only partition names differ, the corresponding entry in `risk.changes` has `partitionNamesOnly: true`. The plan still includes repartitioning, which may rebuild the table. Inspect this flag before scheduling the change.
+
 ## MySQL migration review
 
 Version 0.3.0 adds structured plans, review-only encoding conversions and optional ALTER grouping. Use core 0.3.1 or later in the 0.3 series.
@@ -404,7 +406,7 @@ CREATE INDEX "by_flag" ON "docs" ("flag");
 
 MySQL rejects MariaDB temporal definitions and UCA 14.0 collations. The diff refuses to discard history or substitute a collation. For `CREATE TABLE LIKE`, provide referenced tables in both inputs.
 
-For a partial schema, pass parent DDL or a schema snapshot as `referenceSchema`. The planner uses it only to resolve foreign keys to tables outside both inputs. It never schedules changes to those external tables. Missing parents or referenced columns still require manual review. MySQL plans also check foreign key types, integer signedness and effective string collations. A mismatch raises `MigrationReviewError`. Verify that the external definitions match the deployed database.
+For a partial schema, pass parent DDL or a schema snapshot as `referenceSchema`. The planner uses it only to resolve foreign keys to tables outside both inputs. It never schedules changes to those external tables. Missing parents or referenced columns still require manual review. MySQL plans also check foreign key types, integer signedness and effective string collations. A mismatch raises `MigrationReviewError`. A child-only snapshot can use the same option. Include the referenced primary or unique key in the parent definition. Verify that the external definitions match the deployed database.
 
 ```js
 const plan = diffSchemas(

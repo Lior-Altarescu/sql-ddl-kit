@@ -270,6 +270,126 @@ try {
     await db.execute("DROP TABLE sample_parent");
   }
 
+  // Compare SHOW CREATE directly to the original request, without first
+  // canonicalizing that request through a second server table.
+  const requested = (body, tail = "") =>
+    table(body, "COLLATE=utf8mb4_0900_ai_ci " + tail);
+  async function converge(desired) {
+    const first = diffSchemas(await actual(), desired, target, opts);
+    for (const step of first.statements) await db.execute(step.sql);
+    const second = diffSchemas(await actual(), desired, target, opts);
+    assert.equal(second.identical, true, second.sql);
+    return first;
+  }
+  const json = requested(
+    "id INT, bucket INT, payload JSON, calculated_value BIGINT GENERATED ALWAYS AS (JSON_EXTRACT(payload,'$.value'))",
+    "PARTITION BY LIST(bucket) (PARTITION p0 VALUES IN (0), PARTITION p1 VALUES IN (1))",
+  );
+  await seed(
+    json,
+    `(1,0,'{"value":3,"other":4}',DEFAULT),(2,1,'{"value":5,"other":6}',DEFAULT)`,
+  );
+  assert.equal((await converge(json)).sql, "");
+  const renamed = json.replace("p0 VALUES", "renamed VALUES");
+  const rename = await converge(renamed);
+  assert.equal(rename.risk.changes[0].partitionNamesOnly, true);
+  assert.doesNotMatch(rename.sql, /MODIFY COLUMN/);
+  assert.match(
+    (await converge(renamed.replace("$.value", "$.other"))).sql,
+    /MODIFY COLUMN/,
+  );
+  assert.deepEqual(
+    await db.query("SELECT calculated_value AS n FROM populated ORDER BY id"),
+    [{ n: "4" }, { n: "6" }],
+  );
+
+  for (const [a, b, layout] of [
+    [
+      "a BIGINT NOT NULL,v INT,PRIMARY KEY(a)",
+      "v INT,b BIGINT NOT NULL,PRIMARY KEY(b)",
+    ],
+    [
+      "a INT NOT NULL,b INT NOT NULL,v INT,PRIMARY KEY(a,b)",
+      "v INT,c INT NOT NULL,d INT NOT NULL,PRIMARY KEY(c,d)",
+    ],
+    [
+      "a INT NOT NULL,b INT NOT NULL,PRIMARY KEY(a,b)",
+      "b INT NOT NULL PRIMARY KEY",
+    ],
+    [
+      "a INT NOT NULL AUTO_INCREMENT PRIMARY KEY,v INT",
+      "v INT,b INT NOT NULL AUTO_INCREMENT PRIMARY KEY",
+    ],
+    [
+      "a INT NOT NULL,b INT NOT NULL,PRIMARY KEY(a,b)",
+      "b INT NOT NULL,c INT NOT NULL,PRIMARY KEY(c,b)",
+      "PARTITION BY HASH(b) PARTITIONS 2",
+    ],
+  ]) {
+    await db.execute(cleanup);
+    await db.execute(requested(a, layout));
+    const replacement = await converge(requested(b, layout));
+    assert.equal(replacement.risk.requiresManualReview, true);
+  }
+  await seed(requested("a INT NOT NULL PRIMARY KEY,v INT"), "(1,10),(2,20)");
+  const prior = await actual();
+  const destructive = diffSchemas(
+    prior,
+    requested("v INT,b INT NOT NULL PRIMARY KEY"),
+    target,
+    opts,
+  );
+  assert.equal(destructive.statements.length, 1);
+  await assert.rejects(db.execute(destructive.sql), /ERROR 1062/);
+  assert.equal(await actual(), prior);
+  assert.deepEqual(await db.query("SELECT a FROM populated ORDER BY a"), [
+    { a: "1" },
+    { a: "2" },
+  ]);
+
+  await db.execute(cleanup);
+  await db.execute(requested("id INT"));
+  for (const action of [
+    "ADD COLUMN hidden_value INT /*!80023 INVISIBLE */",
+    "MODIFY COLUMN hidden_value BIGINT /*!80023 INVISIBLE */",
+    "ADD INDEX ix(hidden_value) /*!80000 INVISIBLE */",
+  ])
+    await db.execute("ALTER TABLE populated " + action);
+  assert.equal(
+    (
+      await converge(
+        requested(
+          "id INT,hidden_value BIGINT INVISIBLE, KEY ix(hidden_value) INVISIBLE",
+        ),
+      )
+    ).sql,
+    "",
+  );
+
+  await db.execute(cleanup);
+  await db.execute(requested("a BIGINT NOT NULL,v INT,PRIMARY KEY(a)"));
+  const childTable =
+    "CREATE TABLE sample_child(ref BIGINT,KEY ix(ref),CONSTRAINT fk_sample FOREIGN KEY(ref) REFERENCES populated(a)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;";
+  await db.execute(childTable);
+  try {
+    const both = async () =>
+      (await actual()) +
+      (await db.query("SHOW CREATE TABLE sample_child"))[0]["Create Table"] +
+      ";";
+    const goal =
+      requested("v INT,b BIGINT NOT NULL,PRIMARY KEY(b)") +
+      childTable.replace("populated(a)", "populated(b)");
+    const migration = diffSchemas(await both(), goal, target, opts);
+    for (const step of migration.statements) await db.execute(step.sql);
+    assert.equal(diffSchemas(await both(), goal, target, opts).sql, "");
+    await assert.rejects(
+      db.execute("INSERT INTO sample_child VALUES (1)"),
+      /ERROR 1452/,
+    );
+  } finally {
+    await db.execute("DROP TABLE sample_child");
+  }
+
   // A failed second ALTER does not undo the first. Replan from live DDL.
   await seed(table("v INT"), "(1),(1)");
   const source = await actual();

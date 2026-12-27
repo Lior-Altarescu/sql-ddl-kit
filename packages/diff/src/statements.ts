@@ -42,9 +42,10 @@ export function mysqlStatements(
   changes: AssessedChange[],
   target: MysqlTarget,
   reviewOnly: boolean,
+  referenceSchema?: SchemaInput,
 ) {
   const nodes = parse(sql, target);
-  let before = ddl(source, target);
+  let before = ddl(source, target, referenceSchema);
   return nodes.map((node, i) => {
     const text = sql.slice(node.start.offset, node.end.offset) + ";";
     const after = before + "\n;\n" + text;
@@ -95,6 +96,10 @@ export function mysqlStatements(
       })),
       risk: {
         level: summarize(local).risk,
+        ...(local.length === 1 &&
+          local[0].risk.partitionNamesOnly && {
+            partitionNamesOnly: true as const,
+          }),
         ...dimensions(
           local.map((c) => c.risk),
           reviewOnly,

@@ -1,4 +1,4 @@
-import { listAppendOffset } from "../mysql-partitions.js";
+import { listAppendOffset, partitionNamesOnly } from "../mysql-partitions.js";
 import type { Column, Schema, Target } from "sql-ddl-kit";
 import type { Change, AssessedChange } from "../index.js";
 import { describeChange } from "../safety.js";
@@ -177,7 +177,13 @@ function evaluate(
         : p.concurrentWrites
           ? TableLocks.NONE
           : TableLocks.WRITES_BLOCKED;
+  const namesOnly = target?.dialect === "mysql" && partitionNamesOnly(change);
+  if (namesOnly)
+    p.reasons.unshift(
+      "Only partition names changed. Applying this change can rebuild the table.",
+    );
   const risk: RiskAssessment = {
+    ...(namesOnly && { partitionNamesOnly: true as const }),
     level:
       engineNeeded && (p.level === "medium" || p.level === "low")
         ? "high"
