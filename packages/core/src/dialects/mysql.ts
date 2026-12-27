@@ -66,6 +66,12 @@ export function mysqlTableOption({
   const defaultPrefix = eat("DEFAULT");
   if (defaultPrefix && !["CHARACTER", "CHARSET", "COLLATE"].some(is))
     fail("Expected character set or collation");
+  if (eat("KEY_BLOCK_SIZE")) {
+    eat("=");
+    if (!/^\d+$/.test(peek()?.text ?? ""))
+      fail("Expected unsigned integer for KEY_BLOCK_SIZE");
+    return { name: "KEY_BLOCK_SIZE", value: take().text };
+  }
   if (eat("AUTO_INCREMENT")) {
     eat("=");
     if (!/^\d+$/.test(peek()?.text ?? ""))

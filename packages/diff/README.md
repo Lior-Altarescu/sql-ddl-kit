@@ -396,7 +396,18 @@ ALTER TABLE "docs" ADD COLUMN "flag" INT;
 CREATE INDEX "by_flag" ON "docs" ("flag");
 ```
 
-MySQL rejects MariaDB temporal definitions and UCA 14.0 collations. The diff refuses to discard history or substitute a collation. Provide referenced tables in both inputs for foreign keys and CREATE TABLE LIKE.
+MySQL rejects MariaDB temporal definitions and UCA 14.0 collations. The diff refuses to discard history or substitute a collation. For `CREATE TABLE LIKE`, provide referenced tables in both inputs.
+
+For a partial schema, pass parent DDL or a schema snapshot as `referenceSchema`. The planner uses it only to resolve foreign keys to tables outside both inputs. It never schedules changes to those external tables. Missing parents or referenced columns still require manual review. Verify that the external definitions match the deployed database.
+
+```js
+const plan = diffSchemas(
+  "CREATE TABLE t(id INT PRIMARY KEY, c INT);",
+  "CREATE TABLE t(id INT PRIMARY KEY, c INT, FOREIGN KEY(c) REFERENCES p(id));",
+  { dialect: "mysql", version: "8.4" },
+  { referenceSchema: "CREATE TABLE p(id INT PRIMARY KEY);" },
+);
+```
 
 For MySQL, use `{ dialect: "mysql", version: "8.4" }`. Read `result.sql` for the commands. It replays generated SQL in memory and throws if supported differences remain. Inspect the risk on each change for lock behavior, algorithm and possible data loss.
 

@@ -90,6 +90,45 @@ try {
   assert.equal(adds.statements.length, 1);
   await db.execute(adds.sql);
 
+  // Equal ids in different partitions conflict once k leaves the primary key.
+  await seed(partitioned, "(1,0),(1,1)");
+  const duplicates = await runPreflight(partitioned, simple, target, db.query);
+  assert.equal(duplicates.status, "blocked", JSON.stringify(duplicates));
+  await assert.rejects(db.execute(retention.sql), /ERROR 1062/);
+  assert.deepEqual(await db.query("SELECT i,k FROM populated ORDER BY k"), [
+    { i: "1", k: "0" },
+    { i: "1", k: "1" },
+  ]);
+
+  // Use the server's own ADD PARTITION result as the expected schema.
+  const list = table(
+    "i INT PRIMARY KEY",
+    "PARTITION BY LIST(i) (PARTITION p0 VALUES IN (0))",
+  );
+  await seed(list, "(0)");
+  const original = await actual();
+  await db.execute(
+    "ALTER TABLE populated ADD PARTITION (PARTITION p1 VALUES IN (1))",
+  );
+  const expanded = await actual();
+  await seed(list, "(0)");
+  const expansion = diffSchemas(original, expanded, target, opts);
+  assert.deepEqual(
+    expansion.risk.changes.map((c) => c.object),
+    ["partition"],
+  );
+  await db.execute(expansion.sql);
+  assert.deepEqual(
+    await db.query(
+      "SELECT PARTITION_NAME AS part, PARTITION_DESCRIPTION AS val FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='populated' ORDER BY PARTITION_ORDINAL_POSITION",
+    ),
+    [
+      { part: "p0", val: "0" },
+      { part: "p1", val: "1" },
+    ],
+  );
+  assert.equal(diffSchemas(await actual(), expanded, target, opts).sql, "");
+
   // A failed second ALTER does not undo the first. Replan from live DDL.
   await seed(table("v INT"), "(1),(1)");
   const source = await actual();

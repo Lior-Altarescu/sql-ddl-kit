@@ -176,6 +176,8 @@ export function parse(sql: string, target: Target): Statement[] {
             }
           } else if (isTableConstraint()) constraints.push(constraint());
           else columns.push(column());
+          if (is(",") && input.peek(1)?.text === ")")
+            input.fail("Trailing comma ',' before ')'. Remove the comma");
         } while (eat(","));
       need(")");
     }

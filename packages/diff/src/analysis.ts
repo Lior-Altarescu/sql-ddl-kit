@@ -66,6 +66,8 @@ export { readRiskContext } from "./risk/session.js";
 export { Algorithm, RiskLevel, TableLocks } from "./risk/types.js";
 export type { RiskAssessment, RiskContext } from "./risk/types.js";
 export interface DiffOptions {
+  /** Parent definitions used only for resolving external foreign keys. */
+  referenceSchema?: SchemaInput;
   /** Compare columns by name without planning physical moves. */
   ignoreColumnOrder?: boolean;
   /** Use ALTER TABLE for MySQL secondary index additions and drops. */
@@ -219,10 +221,20 @@ export function compareSchemas(
   });
 }
 
-// An offline plan cannot establish whether external parent tables exist.
-function requireParents(schema: Schema) {
+// Never use an external definition to mask a parent dropped by this migration.
+function requireParents(
+  { source, after: schema }: Analysis,
+  target: Target,
+  options: DiffOptions,
+) {
+  const external =
+    options.referenceSchema === undefined
+      ? undefined
+      : inputModel(ddl(options.referenceSchema, target), target, options);
   for (const fk of schema.relationships) {
-    const parent = schema.getTable(fk.table);
+    const parent =
+      schema.getTable(fk.table) ??
+      (source.getTable(fk.table) ? undefined : external?.getTable(fk.table));
     if (
       !parent ||
       fk.references.some((name) => !parent.columns.some((c) => c.name === name))
@@ -255,7 +267,7 @@ function assessMigration(
   options: DiffOptions,
 ) {
   const { prefix, changes, before, after } = analysis;
-  requireParents(after);
+  requireParents(analysis, target, options);
   const assessed = assessChanges(
     [...prefix.changes, ...changes],
     before,
@@ -281,7 +293,7 @@ export function previewDDL(
   options: DiffOptions & { transaction?: boolean } = {},
 ): string {
   const analysis = analyze(beforeSql, afterSql, target, options);
-  requireParents(analysis.after);
+  requireParents(analysis, target, options);
   return renderPreview(analysis, beforeSql, afterSql, target, options);
 }
 

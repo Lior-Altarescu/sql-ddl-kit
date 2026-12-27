@@ -1,6 +1,10 @@
 import { identityOptions } from "../dialects/postgres-identity.js";
 import { integer } from "./data-type.js";
-import { mysqlCollation, mysqlSpatialType } from "../dialects/mysql-types.js";
+import {
+  isMysqlType,
+  mysqlCollation,
+  mysqlSpatialType,
+} from "../dialects/mysql-types.js";
 import { indexParts, mysqlIndexAttributes } from "./index-parts.js";
 import { expression } from "./expression.js";
 import { dataType } from "./data-type.js";
@@ -230,6 +234,18 @@ export function columnGrammar(input: Stream, dialect: Dialect) {
         storage = eat("STORED") ? "stored" : eat("VIRTUAL") ? "virtual" : null;
       return { kind: "Generated", ...generated, storage, ...finish() };
     }
+    const token = peek();
+    if (
+      dialect.columnAttributes &&
+      (token?.kind === "word" || token?.kind === "identifier") &&
+      isMysqlType(peek(1)?.text ?? "")
+    )
+      fail(
+        "Missing comma before " +
+          token.text +
+          ". Insert ',' before " +
+          token.text,
+      );
     return fail("Unsupported column clause");
   }
   function column(positioned = false): Column {

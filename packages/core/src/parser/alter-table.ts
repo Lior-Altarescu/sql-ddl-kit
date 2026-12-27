@@ -313,6 +313,7 @@ export function alterTable(
           "COLLATE",
           "COMMENT",
           "ROW_FORMAT",
+          "KEY_BLOCK_SIZE",
         ].some(is)
       ) {
         const opt = mysqlTableOption(input);
