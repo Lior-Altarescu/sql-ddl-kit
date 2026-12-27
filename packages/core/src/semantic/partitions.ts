@@ -57,6 +57,7 @@ export function validatePartition(
   pg: boolean,
   tables: readonly CreateTable[],
   issue: Issue,
+  uniqueIndexes: string[][] = [],
 ) {
   if (t.partitionOf) {
     const { parent, bound } = t.partitionOf;
@@ -174,8 +175,8 @@ export function validatePartition(
       c.kind === "Unique" ||
       (c.kind === "Index" && c.unique),
   );
-  for (const c of unique) {
-    const covered = c.columns.map(normalize);
+  for (const columns of [...unique.map((c) => c.columns), ...uniqueIndexes]) {
+    const covered = columns.map(normalize);
     if (
       (pg && by.keys.some((e) => !simple(e))) ||
       [...required].some((k) => !covered.includes(k))

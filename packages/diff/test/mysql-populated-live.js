@@ -127,6 +127,46 @@ try {
     );
   }
 
+  // Verify each statement against a populated table, including a switch
+  // where neither primary key satisfies both partition expressions.
+  const originalKeys = table(
+    "id INT NOT NULL,c SMALLINT NOT NULL,PRIMARY KEY(id),UNIQUE KEY u(id)",
+  );
+  const firstLayout = table(
+    "id INT NOT NULL,c INT NOT NULL,PRIMARY KEY(id,c),UNIQUE KEY u(id,c)",
+    "PARTITION BY HASH(c) PARTITIONS 2",
+  );
+  const secondLayout = table(
+    "id INT NOT NULL,d DATE NOT NULL DEFAULT '2024-01-01',PRIMARY KEY(id,d),UNIQUE KEY u(id,d)",
+    "PARTITION BY HASH(DAYOFWEEK(d)) PARTITIONS 2",
+  );
+  for (const [start, values, goal] of [
+    [originalKeys, "(1,0),(2,1)", firstLayout],
+    [firstLayout, "(1,0),(2,1)", secondLayout],
+    [
+      secondLayout,
+      "(1,DEFAULT),(2,DEFAULT)",
+      table("id INT NOT NULL PRIMARY KEY"),
+    ],
+  ]) {
+    await db.execute(cleanup);
+    await db.execute(goal);
+    const expected = await actual();
+    await seed(start, values);
+    const plan = diffSchemas(await actual(), expected, target, {
+      ...opts,
+      mysqlAlterIndexes: true,
+    });
+    for (const step of plan.statements) {
+      await db.execute(step.sql);
+      assert.deepEqual(await db.query("SELECT id FROM populated ORDER BY id"), [
+        { id: "1" },
+        { id: "2" },
+      ]);
+    }
+    assert.equal(diffSchemas(await actual(), expected, target, opts).sql, "");
+  }
+
   // Equal ids in different partitions conflict once k leaves the primary key.
   await seed(partitioned, "(1,0),(1,1)");
   const duplicates = await runPreflight(partitioned, simple, target, db.query);

@@ -1,5 +1,5 @@
 import { MigrationReviewError } from "./review-error.js";
-import { listAppendOffset } from "./mysql-partitions.js";
+import { checkPartitionSteps, listAppendOffset } from "./mysql-partitions.js";
 import { combineAlters } from "./combine.js";
 import { mysqlEncoding } from "./normalize.js";
 import { stationaryColumns } from "./mysql-position.js";
@@ -815,7 +815,10 @@ export function renderChanges(
                   (name![0] === "KEY_BLOCK_SIZE" ? "0" : "DEFAULT"),
               },
             }
-          : { partitionBy: right!.partitionBy ?? null }),
+          : {
+              partitionBy:
+                kind === "drop" ? null : (right!.partitionBy ?? null),
+            }),
       });
     } else if (object === "constraint") {
       // A parent's constraint change is replayed on attached children by the
@@ -1125,18 +1128,10 @@ export function renderChanges(
     }
   }
   const ordered = [...statements, ...final];
-  return [
-    prefix,
-    generate(
-      mysql && options.combineCompatibleAlters
-        ? combineAlters(ordered)
-        : ordered,
-      target,
-    ),
-    suffix,
-  ]
-    .filter(Boolean)
-    .join("\n");
+  const steps =
+    mysql && options.combineCompatibleAlters ? combineAlters(ordered) : ordered;
+  if (mysql) checkPartitionSteps(before, steps, target);
+  return [prefix, generate(steps, target), suffix].filter(Boolean).join("\n");
 }
 
 // Only combine independent edits on one table. Never move work across

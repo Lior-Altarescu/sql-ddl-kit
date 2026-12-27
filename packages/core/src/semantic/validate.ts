@@ -1261,6 +1261,20 @@ export function validateModel(
   }
   const domainExpressions = expressions.splice(0);
   if (standalone) inspect({ columns: [], name: [] }, standalone, "expression");
+  // Inline indexes already appear in the table constraints. Standalone
+  // unique indexes must cover MySQL partition columns as well.
+  const uniqueIndexes = new Map<string[], string[][]>();
+  if (!pg)
+    for (const index of db.indexes) {
+      if (!index.unique || index.inline) continue;
+      const keys = uniqueIndexes.get(index.table) ?? [];
+      keys.push(
+        index.columns.flatMap((c) =>
+          c.name === null || c.prefix !== undefined ? [] : [c.name],
+        ),
+      );
+      uniqueIndexes.set(index.table, keys);
+    }
   for (const t of db.tables) {
     function issue(at: Span, column?: string) {
       return (code: string, message: string, warning = false) =>
@@ -1275,7 +1289,7 @@ export function validateModel(
           end: at.end,
         });
     }
-    validatePartition(t, pg, db.tables, issue(t));
+    validatePartition(t, pg, db.tables, issue(t), uniqueIndexes.get(t.name));
     const parent = at(t).table(t.options, issue(t));
     for (const col of t.columns) {
       validateType(col.dataType, issue(col.dataType, col.name));

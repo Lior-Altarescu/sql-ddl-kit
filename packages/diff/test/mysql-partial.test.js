@@ -200,3 +200,35 @@ test("partition expressions wait for their inputs even without a primary key", (
     /DROP INDEX `u` ON `t`;\s*ALTER TABLE `t` PARTITION BY HASH/,
   );
 });
+
+test("switching partition expressions releases the old layout before rekeying", () => {
+  const source =
+    "CREATE TABLE t(id INT NOT NULL,c INT NOT NULL, PRIMARY KEY(id,c)) PARTITION BY HASH(c) PARTITIONS 2;";
+  const desired =
+    "CREATE TABLE t(id INT NOT NULL,d DATE NOT NULL DEFAULT '2024-01-01',PRIMARY KEY(id,d)) PARTITION BY HASH(DAYOFWEEK(d)) PARTITIONS 2;";
+  const plan = diffSchemas(source, desired, db, opts);
+  assert.match(
+    plan.sql,
+    /REMOVE PARTITIONING;.*ADD COLUMN `d`.*DROP PRIMARY KEY, ADD PRIMARY KEY.*PARTITION BY HASH/s,
+  );
+  assert.equal(diffSchemas(source + plan.sql, desired, db, opts).sql, "");
+});
+
+test("reject missing partition inputs and incompatible keys before returning SQL", () => {
+  for (const [body, extra] of [
+    ["id INT PRIMARY KEY,c DATE", ""],
+    ["id INT,c DATE,UNIQUE KEY u(id)", ""],
+    ["id INT,c DATE", "CREATE UNIQUE INDEX u ON t(id);"],
+    ["id INT", ""],
+  ]) {
+    const base = "CREATE TABLE t(" + body + ")";
+    const desired =
+      base + " PARTITION BY HASH(DAYOFWEEK(c)) PARTITIONS 2;" + extra;
+    assert.throws(
+      () => diffSchemas(base + ";" + extra, desired, db, opts),
+      (e) =>
+        e instanceof MigrationReviewError &&
+        /partition (columns|key)/i.test(e.message),
+    );
+  }
+});

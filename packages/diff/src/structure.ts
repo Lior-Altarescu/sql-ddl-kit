@@ -309,6 +309,43 @@ export function orderChanges(
       return split;
     });
   }
+  if (target?.dialect === "mysql") {
+    // A replacement key may cover only the new expression, while the old
+    // key covers only the old one. Release the old layout before switching.
+    const rekeyed = new Set(
+      changes
+        .filter((c) =>
+          c.object === "index"
+            ? (c.before as CreateIndex | undefined)?.unique ||
+              (c.after as CreateIndex | undefined)?.unique
+            : c.object === "constraint" &&
+              [c.before, c.after].some(
+                (node) =>
+                  node &&
+                  ["PrimaryKey", "Unique"].includes((node as Constraint).kind),
+              ),
+        )
+        .map((c) => key(c.table)),
+    );
+    changes = changes.flatMap((c): Change[] => {
+      if (
+        c.object !== "partition" ||
+        c.kind !== "alter" ||
+        !rekeyed.has(key(c.table))
+      )
+        return [c];
+      const inputs = (layout: unknown) => {
+        const by = layout as NonNullable<CreateTable["partitionBy"]>;
+        return key([by.keys, by.subpartition?.keys]);
+      };
+      if (inputs(c.before) === inputs(c.after)) return [c];
+      const { before: old, after: desired, ...rest } = c;
+      return [
+        { ...rest, kind: "drop", before: old },
+        { ...rest, kind: "add", after: desired },
+      ];
+    });
+  }
   const next = new Map(changes.map((c) => [c, new Set<Change>()]));
   const degree = new Map(changes.map((c) => [c, 0]));
   function edge(first: Change, second: Change) {
@@ -565,15 +602,16 @@ export function orderChanges(
   // Include dropped keys too, since they are absent from the target graph.
   if (target?.dialect === "mysql") {
     const additions = new Map<string, Change>();
+    const removals = new Map<string, Change>();
     for (const c of changes)
-      if (
-        c.object === "partition" &&
-        c.kind === "add" &&
-        c.name?.[0] === "partitionBy"
-      )
-        additions.set(key(c.table), c);
+      if (c.object === "partition" && c.name?.[0] === "partitionBy") {
+        if (c.kind === "add") additions.set(key(c.table), c);
+        if (c.kind === "drop") removals.set(key(c.table), c);
+      }
     for (const c of changes) {
       if (c.object !== "constraint" && c.object !== "index") continue;
+      const removal = removals.get(key(c.table));
+      if (removal) edge(removal, c);
       const partition = additions.get(key(c.table));
       if (partition) edge(c, partition);
     }
