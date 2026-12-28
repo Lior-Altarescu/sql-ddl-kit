@@ -513,6 +513,8 @@ export type CreateIndex = Node<"CreateIndex"> &
     indexComment?: string;
     invisible?: boolean;
     inline?: boolean;
+    /** MySQL assigned a name to an unnamed inline unique index. */
+    inferredName?: boolean;
     columns: IndexPart[];
     where?: Expression;
   };

@@ -274,13 +274,82 @@ try {
   // canonicalizing that request through a second server table.
   const requested = (body, tail = "") =>
     table(body, "COLLATE=utf8mb4_0900_ai_ci " + tail);
-  async function converge(desired) {
-    const first = diffSchemas(await actual(), desired, target, opts);
+  async function converge(desired, options = opts) {
+    const first = diffSchemas(await actual(), desired, target, options);
     for (const step of first.statements) await db.execute(step.sql);
-    const second = diffSchemas(await actual(), desired, target, opts);
+    const second = diffSchemas(await actual(), desired, target, options);
     assert.equal(second.identical, true, second.sql);
     return first;
   }
+  const rawOptions = {
+    ...opts,
+    mysqlAlterIndexes: true,
+    ignoreColumnOrder: true,
+    mysqlTableDefaults: {
+      engine: "InnoDB",
+      charset: "utf8mb4",
+      collation: "utf8mb4_0900_ai_ci",
+    },
+    mysqlCharsetDefaultCollations: { utf8mb4: "utf8mb4_0900_ai_ci" },
+  };
+  const raw = `CREATE TABLE populated(
+    id INT PRIMARY KEY, counter INT NOT NULL DEFAULT 0,
+    enabled BOOLEAN NOT NULL DEFAULT FALSE, amount DECIMAL(8,2) DEFAULT -1.5,
+    status VARCHAR(8) CHARACTER SET utf8mb4, payload JSON,
+    CONSTRAINT ck CHECK(status IN ('a','b')),
+    CHECK(JSON_TYPE(payload)='ARRAY'), UNIQUE(status,counter)
+  ) CHARSET=utf8mb4;`;
+  await seed(raw, "(1,DEFAULT,DEFAULT,DEFAULT,'a','[]')");
+  assert.equal((await converge(raw, rawOptions)).sql, "");
+  await db.execute("ALTER TABLE populated RENAME INDEX status TO status_2");
+  assert.equal((await converge(raw, rawOptions)).sql, "");
+  const changed = raw
+    .replace("DEFAULT 0", "DEFAULT 7")
+    .replace("DEFAULT FALSE", "DEFAULT TRUE")
+    .replace("'b'", "'c'");
+  assert.match((await converge(changed, rawOptions)).sql, /SET DEFAULT/);
+  await db.execute("INSERT INTO populated(id,status) VALUES (2,'c')");
+  assert.deepEqual(
+    await db.query("SELECT counter,enabled FROM populated ORDER BY id"),
+    [
+      { counter: "0", enabled: "0" },
+      { counter: "7", enabled: "1" },
+    ],
+  );
+  await assert.rejects(
+    db.execute("INSERT INTO populated(id,status) VALUES (3,'b')"),
+    /ERROR 3819/,
+  );
+  await assert.rejects(
+    db.execute("INSERT INTO populated(id,status) VALUES (3,'c')"),
+    /ERROR 1062/,
+  );
+  await assert.rejects(
+    db.execute("INSERT INTO populated(id,payload) VALUES (3,'{}')"),
+    /ERROR 3819/,
+  );
+  const omitted = "CREATE TABLE populated(id INT PRIMARY KEY);";
+  await seed(omitted, "(1)");
+  assert.equal((await converge(omitted, rawOptions)).sql, "");
+  await db.execute("ALTER TABLE populated COMMENT='keep'");
+  assert.equal(
+    (
+      await converge(omitted, {
+        ...rawOptions,
+        mysqlOmittedTableOptions: "preserve",
+      })
+    ).sql,
+    "",
+  );
+  assert.match(
+    (
+      await converge(omitted, {
+        ...rawOptions,
+        mysqlOmittedTableOptions: "resetToDefaults",
+      })
+    ).sql,
+    /COMMENT/,
+  );
   const modulo = requested(
     "i INT,x TINYINT UNSIGNED GENERATED ALWAYS AS (MOD(i,7)) STORED NOT NULL",
   );

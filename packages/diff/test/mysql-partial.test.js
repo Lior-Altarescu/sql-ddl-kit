@@ -232,3 +232,45 @@ test("reject missing partition inputs and incompatible keys before returning SQL
     );
   }
 });
+
+test("external parents may have their own out-of-scope foreign keys", () => {
+  const child =
+    "CREATE TABLE child(id BIGINT PRIMARY KEY,parent_id BIGINT,FOREIGN KEY(parent_id) REFERENCES parent(id));";
+  const referenceSchema =
+    "CREATE TABLE parent(id BIGINT PRIMARY KEY, other_id BIGINT, FOREIGN KEY(other_id) REFERENCES other(id));";
+  const options = { referenceSchema, mysqlOmittedTableOptions: "preserve" };
+  const plan = diffSchemas("", child, db, options);
+  assert.match(plan.sql, /CREATE TABLE `child`/);
+  assert.doesNotMatch(plan.sql, /CREATE TABLE `parent`|other_id/);
+  assert.equal(diffSchemas(plan.sql, child, db, options).identical, true);
+});
+
+test("LIST append on InnoDB keeps existing rows in their partitions", () => {
+  const a =
+    "CREATE TABLE t(i INT PRIMARY KEY) ENGINE=InnoDB PARTITION BY LIST(i) (PARTITION p0 VALUES IN (0));";
+  const b = a.replace("));", "),PARTITION p1 VALUES IN (1));");
+  const plan = diffSchemas(a, b, db, opts);
+  assert.match(plan.sql, /ADD PARTITION/);
+  assert.match(plan.risk.changes[0].reasons.join(" "), /Adding LIST/);
+});
+
+test("partition replay isolates changed tables and preserves subpartition keys", () => {
+  const a =
+    "CREATE TABLE t(i INT,j INT) PARTITION BY RANGE(i) SUBPARTITION BY HASH(j) SUBPARTITIONS 2 (PARTITION p0 VALUES LESS THAN (MAXVALUE));";
+  const b = a
+    .replace("j INT", "j INT,UNIQUE KEY uq(i,j)")
+    .replace("SUBPARTITIONS 2", "SUBPARTITIONS 3");
+  const other = "CREATE TABLE s(i INT);";
+  const desired = b + "CREATE TABLE s(i INT,j INT); CREATE TABLE u(id INT);";
+  const plan = diffSchemas(a + other, desired, db, opts);
+  assert.match(plan.sql, /SUBPARTITIONS 3/);
+  assert.doesNotMatch(plan.sql, /REMOVE PARTITIONING/);
+  assert.equal(diffSchemas(a + other + plan.sql, desired, db, opts).sql, "");
+});
+
+test("changing HASH partition counts is not a partition rename", () => {
+  const a = "CREATE TABLE t(i INT) PARTITION BY HASH(i) PARTITIONS 2;";
+  const plan = diffSchemas(a, a.replace("2", "4"), db, opts);
+  assert.match(plan.sql, /PARTITIONS 4/);
+  assert.equal(plan.risk.changes[0].partitionNamesOnly, undefined);
+});

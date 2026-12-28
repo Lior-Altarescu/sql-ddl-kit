@@ -30,7 +30,11 @@ export function snapshot(value: unknown): unknown {
       !specialReference(String(source.name))
     )
       continue;
-    if (field === "inline" && source.kind === "CreateIndex") continue;
+    if (
+      (field === "inline" || field === "inferredName") &&
+      source.kind === "CreateIndex"
+    )
+      continue;
     result[field] =
       source.kind === "DataType" && source.builtIn && field === "name"
         ? String(source[field]).toLowerCase()
@@ -87,6 +91,61 @@ function hasPrimary(t: CreateTable) {
     )
   );
 }
+// MySQL stores unnamed UNIQUE constraints as named indexes. Reserve all
+// explicit requests first, then consume each remaining definition once.
+function mysqlUniqueMatches(before: Schema, after: Schema) {
+  const identity = (i: CreateIndex) => key([i.table, i.name]);
+  const reserved = new Set(
+    after.indexes.filter((i) => !i.inferredName).map(identity),
+  );
+  // CONSTRAINT uq UNIQUE (...) also gives MySQL an explicit index name.
+  const symbols = new Set<string>();
+  for (const table of after.tables) {
+    for (const c of table.constraints) {
+      if (c.kind === "Unique" && c.name)
+        symbols.add(key([table.name, [c.name]]));
+    }
+  }
+  const available = new Map<string, CreateIndex[]>();
+  const matched = new Set<CreateIndex>();
+  const shape = ({ name, ...index }: CreateIndex) => key(snapshot(index));
+  for (const index of before.indexes) {
+    if (!index.unique || reserved.has(identity(index))) continue;
+    const id = symbols.has(identity(index))
+      ? key(snapshot(index))
+      : shape(index);
+    const group = available.get(id) ?? [];
+    group.push(index);
+    available.set(id, group);
+  }
+  function take(id: string) {
+    const index = available.get(id)?.pop();
+    if (!index) return false;
+    matched.add(index);
+    return true;
+  }
+  for (const index of after.indexes) {
+    if (index.inferredName && take(shape(index))) matched.add(index);
+  }
+  return {
+    keep: (index: CreateIndex) => !matched.has(index),
+    takeConstraint(table: string[], c: Constraint) {
+      if (c.kind !== "Unique") return false;
+      return take(
+        key(
+          snapshot({
+            kind: "CreateIndex",
+            ...(c.name && { name: [c.name] }),
+            table,
+            unique: true,
+            columns: c.columns.map((name) => ({ name, order: null })),
+          }),
+        ),
+      );
+    },
+  };
+}
+
 export function compareStructure(
   before: Schema,
   after: Schema,
@@ -105,6 +164,8 @@ export function compareStructure(
       throw new MigrationReviewError("Unsupported change to " + name);
   }
   const changes: Change[] = [];
+  const unique =
+    target?.dialect === "mysql" ? mysqlUniqueMatches(before, after) : undefined;
   function record(
     object: Change["object"],
     table: string[],
@@ -172,6 +233,32 @@ export function compareStructure(
         target?.dialect === "mysql" && hasPrimary(a) && hasPrimary(b);
       const left = project(a, newNames, replacingPrimary),
         right = project(b, oldNames, replacingPrimary);
+      // SHOW CREATE names anonymous checks <table>_chk_N. Match only
+      // equal expressions and never consume an explicitly requested name.
+      if (unique) {
+        const named = new Set(right.constraints.map((c) => c.name));
+        const generated = new Map<string, Constraint[]>();
+        const prefix = table.at(-1)! + "_chk_";
+        for (const c of left.constraints) {
+          if (
+            c.kind !== "Check" ||
+            !c.name?.startsWith(prefix) ||
+            !/^[1-9][0-9]*$/.test(c.name.slice(prefix.length)) ||
+            named.has(c.name)
+          )
+            continue;
+          const { name, ...body } = c;
+          const id = key(snapshot(body));
+          const group = generated.get(id) ?? [];
+          group.push(c);
+          generated.set(id, group);
+        }
+        right.constraints = right.constraints.map((c) =>
+          c.kind === "Check" && !c.name
+            ? (generated.get(key(snapshot(c)))?.pop() ?? c)
+            : c,
+        );
+      }
       // Unnamed constraints are a multiset. Reordering two checks or adding a
       // second identical check must neither invent nor hide a change.
       function identify(list: Constraint[]) {
@@ -189,6 +276,7 @@ export function compareStructure(
         identify(right.constraints),
         (x) => x.id,
         (x, y) => {
+          if (!x && unique?.takeConstraint(table, y!.c)) return;
           const name = (x ?? y)!.c.name;
           record(
             "constraint",
@@ -208,8 +296,8 @@ export function compareStructure(
     },
   );
   pairs(
-    before.indexes,
-    after.indexes,
+    unique ? before.indexes.filter(unique.keep) : before.indexes,
+    unique ? after.indexes.filter(unique.keep) : after.indexes,
     (i) => key([i.table, i.name]),
     (a, b) => {
       const index = (a ?? b)!;

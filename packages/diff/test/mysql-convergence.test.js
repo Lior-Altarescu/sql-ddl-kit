@@ -283,3 +283,228 @@ test("raw MySQL DDL can inherit verified matching database defaults", () => {
     MigrationReviewError,
   );
 });
+
+const defaults = {
+  mysqlTableDefaults: {
+    engine: "InnoDB",
+    charset: "utf8mb4",
+    collation: "utf8mb4_0900_ai_ci",
+  },
+  mysqlCharsetDefaultCollations: {
+    utf8mb4: "utf8mb4_0900_ai_ci",
+    latin1: "latin1_swedish_ci",
+  },
+};
+function same(current, desired, options = opts) {
+  const plan = diffSchemas(current, desired, target, options);
+  assert.equal(plan.identical, true, plan.sql);
+  assert.equal(plan.sql, "");
+}
+test("MySQL numeric defaults compare exact literal digits only", () => {
+  for (const [type, stored, desired] of [
+    ["INT", "0", "0"],
+    ["INT", "0001", "+1"],
+    ["FLOAT", "0", "-0.0"],
+    ["BIGINT", "9223372036854775807", "9223372036854775807"],
+    ["DECIMAL(32,4)", "-1.5000", "-1.5"],
+    ["DECIMAL(32,4)", "0.5000", "0.5"],
+    ["BOOLEAN", "0", "false"],
+    ["BOOL", "1", "TRUE"],
+  ])
+    same(
+      table(
+        "v " +
+          (/BOOL/.test(type) ? "tinyint(1)" : type) +
+          " NOT NULL DEFAULT '" +
+          stored +
+          "'",
+      ),
+      table("v " + type + " NOT NULL DEFAULT " + desired),
+    );
+  for (const [type, a, b] of [
+    ["INT", "'1'", "0"],
+    ["VARCHAR(8)", "'01'", "'1'"],
+    ["BIGINT", "'9007199254740993'", "9007199254740992"],
+    ["DECIMAL(24,4)", "'9007199254740992.0001'", "9007199254740992.0002"],
+    ["INT", "(0)", "0"],
+    ["INT", "'0'", "1"],
+  ])
+    assert.match(
+      diffSchemas(
+        table("v " + type + " DEFAULT " + a),
+        table("v " + type + " DEFAULT " + b),
+        target,
+      ).sql,
+      /DEFAULT/,
+    );
+});
+
+test("MySQL CHECK literals respect connection settings, names and values", () => {
+  const a = table(
+    "s varchar(8) default null,constraint ck check ((`s` in (_utf8mb4'a',_utf8mb4'b')))",
+  );
+  const b = table("s varchar(8),constraint ck check (s in ('a','b'))");
+  same(a, b);
+  const json = table(
+    "p json, constraint t_chk_1 check ((json_type(`p`) = _utf8mb4'ARRAY'))",
+  );
+  const requested = table("p json, check(JSON_TYPE(p)='ARRAY')");
+  same(json, requested);
+  for (const [current, desired, config] of [
+    [a, b.replace("'b'", "'c'")],
+    [a.replaceAll("_utf8mb4", "_latin1"), b],
+    [a, b, { connectionCharacterSet: "latin1" }],
+    [a, b, { connectionCollation: "utf8mb4_bin" }],
+    ["SET sql_mode='ANSI';" + a, "SET sql_mode='ANSI';" + b],
+    [json, requested.replace("ARRAY", "OBJECT")],
+    [json, requested.replace("check", "constraint explicit_ck check")],
+    [json.replace("t_chk_1", "t_chk_other"), requested],
+  ])
+    assert.match(
+      diffSchemas(current, desired, { ...target, ...config }).sql,
+      /DROP CHECK/,
+    );
+});
+
+test("MySQL unnamed unique keys consume matching indexes once", () => {
+  const key = (definition) => table("a varchar(12), b int," + definition);
+  for (const name of ["a", "a_2", "custom"])
+    same(key("unique key " + name + "(a,b)"), key("unique(a,b)"));
+  for (const suffix of [
+    "(a(3))",
+    "(a desc,b)",
+    "((lower(a)))",
+    "(a,b) invisible",
+    "(a,b) using btree",
+  ])
+    same(key("unique key custom " + suffix), key("unique " + suffix));
+  same(table("a int, unique key custom(a)"), table("a int unique"));
+  same(key("unique key custom(a,b)"), key("constraint custom unique(a,b)"));
+  same(
+    key("unique key custom(a,b), unique key a_2(a,b)"),
+    key("unique(a,b),constraint custom unique(a,b)"),
+  );
+  for (const [current, desired] of [
+    ["key a(a,b)", "unique(a,b)"],
+    ["unique key a(b,a)", "unique(a,b)"],
+    ["unique key a(a,b) invisible", "unique(a,b)"],
+    ["unique key a(a,b)", "unique key custom(a,b)"],
+    ["unique key a(a,b)", "unique(a,b),unique(a,b)"],
+    ["unique key a(a,b)", "unique(a,b),unique key a(a,b)"],
+    ["unique key custom(a(3))", "unique(a(4))"],
+    ["unique key custom(a desc)", "unique(a asc)"],
+    ["unique key custom((lower(a)))", "unique((upper(a)))"],
+  ])
+    assert.match(
+      diffSchemas(key(current), key(desired), target, opts).sql,
+      /ADD UNIQUE/,
+    );
+});
+
+test("verified MySQL charset defaults remain separate from inherited database settings", () => {
+  const a = table("v varchar(12)");
+  const b = "CREATE TABLE t(v varchar(12))";
+  same(a, b, defaults);
+  same(a, b + " DEFAULT CHARSET=utf8mb4", defaults);
+  same(a, b + " COLLATE=utf8mb4_0900_ai_ci", defaults);
+  same(a, b.replace("12)", "12) CHARACTER SET utf8mb4"), defaults);
+  same(a, b.replace("12)", "12) COLLATE utf8mb4_0900_ai_ci"), defaults);
+  same(
+    b + " CHARSET=latin1 COLLATE=latin1_swedish_ci",
+    b + " CHARSET=latin1",
+    defaults,
+  );
+  same(b + " COLLATE=latin1_swedish_ci", b + " CHARSET=latin1", defaults);
+  same(a, b, {
+    mysqlTableDefaults: { engine: "innodb", collation: "utf8mb4_0900_ai_ci" },
+  });
+  assert.throws(
+    () =>
+      diffSchemas(a, b + " CHARSET=utf8mb4", target, {
+        mysqlTableDefaults: defaults.mysqlTableDefaults,
+      }),
+    MigrationReviewError,
+  );
+  assert.throws(
+    () => diffSchemas(a, b + " COLLATE=unknown_name", target, defaults),
+    MigrationReviewError,
+  );
+  assert.match(
+    diffSchemas(a, b + " COLLATE=utf8mb4_bin", target, defaults).sql,
+    /COLLATE/,
+  );
+  for (const options of [
+    { mysqlCharsetDefaultCollations: { latin1: "utf8mb4_bin" } },
+    { mysqlTableDefaults: { charset: "latin1", collation: "utf8mb4_bin" } },
+    { mysqlTableDefaults: { engine: "bad option" } },
+    { mysqlTableDefaults: { charset: "bad charset" } },
+    { mysqlOmittedTableOptions: "unknown" },
+  ])
+    assert.throws(() => diffSchemas(a, b, target, options), TypeError);
+});
+
+test("omitted MySQL options have an explicit policy, with replay after changes", () => {
+  const a = table("id int", "COMMENT='keep' KEY_BLOCK_SIZE=8");
+  const b = "CREATE TABLE t(id int)";
+  const preserve = { mysqlOmittedTableOptions: "preserve" };
+  const reset = { ...defaults, mysqlOmittedTableOptions: "resetToDefaults" };
+  const review = { ...defaults, mysqlOmittedTableOptions: "requireReview" };
+  same(a, b, preserve);
+  same(table("id int"), b, review);
+  assert.throws(() => diffSchemas(a, b, target, review), MigrationReviewError);
+  assert.throws(
+    () =>
+      diffSchemas(a, b, target, {
+        mysqlOmittedTableOptions: "resetToDefaults",
+      }),
+    MigrationReviewError,
+  );
+  const sql = diffSchemas(a, b, target, reset).sql;
+  assert.match(sql, /KEY_BLOCK_SIZE=0/);
+  assert.match(sql, /COMMENT=''/);
+  const change = diffSchemas(
+    a,
+    b.replace("id int", "id bigint"),
+    target,
+    preserve,
+  ).sql;
+  assert.match(change, /MODIFY COLUMN/);
+  assert.doesNotMatch(change, /ENGINE|COMMENT|COLLATE|KEY_BLOCK_SIZE/);
+  assert.match(
+    diffSchemas(a, b + " COMMENT='changed'", target, preserve).sql,
+    /COMMENT='changed'/,
+  );
+});
+
+test("preserve database collation differences and reverse only new indexes", () => {
+  const current = table("v int");
+  const desired = "CREATE TABLE t(v int)";
+  assert.throws(
+    () =>
+      diffSchemas(current, desired, target, {
+        ...defaults,
+        mysqlTableDefaults: {
+          ...defaults.mysqlTableDefaults,
+          collation: "utf8mb4_bin",
+        },
+      }),
+    MigrationReviewError,
+  );
+  const plan = diffSchemas(
+    current,
+    "CREATE TABLE t(v int,KEY ix(v))",
+    target,
+    defaults,
+  );
+  assert.match(plan.rollbackSQL, /DROP INDEX/);
+  assert.doesNotMatch(plan.rollbackSQL, /ENGINE|COLLATE/);
+  same(
+    "CREATE TABLE t(v int) CHARSET=utf8mb4",
+    "CREATE TABLE t(v int) COLLATE=utf8mb4_0900_ai_ci",
+    defaults,
+  );
+  same(
+    table("v decimal(6,2) default '.50'"),
+    table("v decimal(6,2) default 0.5"),
+  );
+});

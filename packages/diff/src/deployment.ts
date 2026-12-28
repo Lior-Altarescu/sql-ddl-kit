@@ -1,5 +1,6 @@
 import { parse, type Target } from "sql-ddl-kit";
 import {
+  ddl,
   planMigration,
   planWithPreview,
   previewDDL,
@@ -117,10 +118,17 @@ export function planDeployment(
     ((indexes &&
       statements.every((s) => s.kind === "CreateIndex" && !s.ifNotExists)) ||
       plan.changes.every((c) => c.kind === "rename"));
+  // An omitted option or an anonymous key may be known only on the
+  // original table. Reverse the actual edits rather than recreating a
+  // partial requested definition with different defaults or index names.
+  const rollbackSource =
+    target.dialect === "mysql" && reversible && !plan.identical
+      ? ddl(before, target, options.referenceSchema) + "\n;\n" + sql
+      : after;
   let rollbackSQL = plan.identical
     ? ""
     : reversible
-      ? previewDDL(after, before, target, {
+      ? previewDDL(rollbackSource, before, target, {
           renames: inverseRenames(renames),
           referenceSchema: options.referenceSchema,
           ignoreColumnOrder: options.ignoreColumnOrder,

@@ -70,7 +70,9 @@ Version 0.3.0 adds structured plans, review-only encoding conversions and option
 
 Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. These options default to false.
 
-- `mysqlTableDefaults` accepts verified defaults such as `{ engine: "InnoDB", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci" }`. For raw desired DDL, a matching engine may be omitted. Database encoding defaults apply only when both charset and collation are omitted. Unknown or differing resets still require review.
+- `mysqlTableDefaults` accepts verified defaults such as `{ engine: "InnoDB", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci" }`. For raw desired DDL, a matching engine may be omitted. Database encoding defaults apply only when both charset and collation are omitted. By default, unknown or differing resets still require review.
+- `mysqlCharsetDefaultCollations` accepts a verified mapping such as `{ utf8mb4: "utf8mb4_0900_ai_ci", latin1: "latin1_swedish_ci" }`. Use the server's defaults for each explicit character set, which can differ from the database collation. The planner checks each pairing against its collation catalog. A known explicit collation also identifies its charset.
+- `mysqlOmittedTableOptions` controls missing options on existing tables in raw MySQL requests. Choose `"preserve"` to keep current values, `"requireReview"` to reject omissions without a verified match, or `"resetToDefaults"` to request verified engine and encoding defaults, clear comments and reset row format and key block size. Unsupported resets and unsafe conversions still require review. Leave this option unset to keep the existing comparison policy. Explicit table settings and desired catalog snapshots retain their own meaning.
 - `ignoreColumnOrder` skips physical moves. Added, removed and changed columns still appear in the plan. Check consumers that depend on positional inserts or `SELECT *`.
 - `mysqlAlterIndexes` emits secondary index changes as ALTER TABLE clauses. Visibility-only changes always use ALTER INDEX. Primary key replacements retain per-column prefixes. The duplicate-key preflight groups prefixed values by their indexed length.
 - `combineCompatibleAlters` groups adjacent plain column additions on one table, including nullable columns that MySQL renders with `DEFAULT NULL`. It also combines partition removal, primary key replacement and a column drop when the planner emits that sequence for one table. It leaves other operations separate.
@@ -78,6 +80,12 @@ Pass options as the fourth argument to `diffSchemas(current, desired, config, op
 - `reviewOnly` returns SQL marked `reviewOnly: true` for human review. It permits supported utf8mb4 to utf8mb3 conversions and encoding changes involving generated columns. The former carry critical risk because four-byte characters cannot be represented. Check existing data, generated expressions, dependent indexes and server SQL mode before approval. Unsupported conversions, non-strict sessions, foreign keys, partitions and simultaneous structural edits on the converting table can still block rendering.
 
 Never feed review SQL directly into an automated deployment. Risk levels estimate operational effects and do not establish Skeema approval or data safety. Removing an explicit ROW_FORMAT restores the server default. Equivalent column character sets inferred from known collations and table defaults produce no migration.
+
+### Compare a MySQL table with its original DDL
+
+Use `SHOW CREATE TABLE` as the source. Supply verified database settings for omitted options and per-charset defaults for explicit character sets. Pass external parent definitions through `referenceSchema` when the migration covers only the child table. The planner validates these references without scheduling changes to the parent.
+
+The comparison treats quoted MySQL numeric defaults as exact decimal digits on numeric columns. String defaults and expression defaults remain distinct. CHECK comparisons account for MySQL's generated check names and implicit `_utf8mb4` literals under compatible connection settings. For unnamed unique keys, each existing matching index satisfies one request. Explicit index names, column order, prefixes, direction, visibility and expressions remain significant.
 
 ### Read statement risk independently of severity
 

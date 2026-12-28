@@ -1,3 +1,5 @@
+import type { DiffOptions } from "./analysis.js";
+import { MigrationReviewError } from "./review-error.js";
 import { getCollations } from "sql-ddl-kit";
 import { normalizeIdentityOptions } from "./pg-identity.js";
 import type {
@@ -133,15 +135,119 @@ export function mysqlEncoding(type: DataType) {
   if (!effective || (charset && charset !== effective)) return;
   return { charset: effective, collation };
 }
-function normalizeEncoding(type: DataType, options: Record<string, string>) {
+// An explicit charset selects its own default, even when the database
+// uses a different collation for that same charset.
+export function charsetDefaults(
+  input: DiffOptions["mysqlCharsetDefaultCollations"],
+) {
+  const result = new Map<string, string>();
+  for (const [key, value] of Object.entries(input ?? {})) {
+    const charset = key.toUpperCase();
+    const collation = value.toUpperCase();
+    if (mysqlCharsets.get(collation) !== charset || result.has(charset))
+      throw new TypeError("Invalid MySQL default collation for " + key);
+    result.set(charset, collation);
+  }
+  return result;
+}
+
+export function mysqlDesiredOptions(
+  before: Schema,
+  after: Schema,
+  options: DiffOptions,
+  defaults: Map<string, string>,
+): Schema {
+  const policy = options.mysqlOmittedTableOptions;
   if (
-    options.CHARSET === "UTF8MB4" &&
-    options.COLLATE === "UTF8MB4_0900_AI_CI" &&
+    policy !== undefined &&
+    !["preserve", "resetToDefaults", "requireReview"].includes(policy)
+  )
+    throw new TypeError("Invalid mysqlOmittedTableOptions");
+  const db = options.mysqlTableDefaults;
+  if (!db && !policy && !defaults.size) return after;
+  const charset = db?.charset?.toUpperCase();
+  const collation = db?.collation?.toUpperCase();
+  const engine = db?.engine?.toUpperCase();
+  if (
+    (engine && !/^[A-Z0-9_]+$/.test(engine)) ||
+    (charset && !/^[A-Z0-9_]+$/.test(charset)) ||
+    (collation &&
+      (!mysqlCharsets.has(collation) ||
+        (charset && mysqlCharsets.get(collation) !== charset)))
+  )
+    throw new TypeError("Invalid mysqlTableDefaults");
+  const verified: Record<string, string | undefined> = {
+    ENGINE: engine,
+    CHARSET: charset ?? (collation && mysqlCharsets.get(collation)),
+    COLLATE: collation,
+  };
+  const tables = after.tables.map((t) => {
+    const left = before.getTable(t.name);
+    if (!left) return t;
+    const current = left.options;
+    const out = { ...t.options };
+    const omittedEncoding = !out.CHARSET && !out.COLLATE;
+    if (out.COLLATE && !out.CHARSET) {
+      const implied = mysqlCharsets.get(out.COLLATE.toUpperCase());
+      if (implied) out.CHARSET = implied;
+    }
+    if (out.CHARSET && !out.COLLATE) {
+      const value = defaults.get(out.CHARSET.toUpperCase());
+      if (value) out.COLLATE = value;
+    }
+    for (const [key, previous] of Object.entries(current)) {
+      if (Object.hasOwn(out, key)) continue;
+      if ((key === "CHARSET" || key === "COLLATE") && !omittedEncoding)
+        continue;
+      if (policy === "preserve") {
+        out[key] = previous;
+        continue;
+      }
+      const value = verified[key];
+      if (
+        value &&
+        (previous.toUpperCase() === value || policy === "resetToDefaults")
+      )
+        out[key] = value;
+      else if (policy === "requireReview" || value)
+        throw new MigrationReviewError(
+          "Resetting a table option " + key,
+          t.name.join("."),
+        );
+      else if (policy === "resetToDefaults" && key === "COMMENT")
+        out.COMMENT = "''";
+    }
+    return { ...t, options: out };
+  });
+  const byTable = new Map(after.tables.map((t, i) => [t, tables[i]]));
+  return {
+    ...after,
+    tables,
+    getTable(name) {
+      const t = after.getTable(name);
+      return t && byTable.get(t);
+    },
+  };
+}
+
+function normalizeEncoding(
+  type: DataType,
+  options: Record<string, string>,
+  defaults: Map<string, string>,
+) {
+  const charset =
     type.modifiers.length === 1 &&
-    type.modifiers[0] === "CHARSET UTF8MB4"
-  ) {
-    type.modifiers = [];
-    return;
+    /^CHARSET ([A-Z0-9_]+)$/.exec(type.modifiers[0]);
+  if (charset) {
+    const selected =
+      defaults.get(charset[1]) ??
+      (charset[1] === "UTF8MB4" ? "UTF8MB4_0900_AI_CI" : undefined);
+    if (
+      selected &&
+      (defaults.has(charset[1]) ||
+        (options.COLLATE === selected && options.CHARSET === charset[1]))
+    )
+      type.modifiers = ["COLLATE " + selected];
   }
   const encoding = mysqlEncoding(type);
   if (!encoding) return;
@@ -150,6 +256,35 @@ function normalizeEncoding(type: DataType, options: Record<string, string>) {
     (!options.CHARSET || options.CHARSET === encoding.charset)
       ? []
       : ["COLLATE " + encoding.collation];
+}
+
+// Compare exact decimal digits. Rounding through Number can hide BIGINT
+// changes. Keep grouped expressions, bit literals and string columns intact.
+function numericDefault(tree: Expression): Expression {
+  let value = tree;
+  let sign = "";
+  if (
+    tree.kind === "Unary" &&
+    (tree.operator === "-" || tree.operator === "+")
+  ) {
+    sign = tree.operator;
+    value = tree.operand;
+  }
+  if (value.kind !== "Literal") return tree;
+  let text = value.text;
+  if (!sign && text.startsWith("'") && text.endsWith("'"))
+    text = text.slice(1, -1);
+  else if (text === "TRUE" || text === "FALSE")
+    text = text === "TRUE" ? "1" : "0";
+  const match = /^([+-]?)([0-9]*)(?:\.([0-9]*))?$/.exec(sign + text);
+  if (!match || !(match[2] || match[3])) return tree;
+  const whole = match[2].replace(/^0+/, "") || "0";
+  const fraction = (match[3] ?? "").replace(/0+$/, "");
+  const negative = match[1] === "-" && (whole !== "0" || fraction);
+  return {
+    ...value,
+    text: (negative ? "-" : "") + whole + (fraction ? "." + fraction : ""),
+  };
 }
 
 // MySQL distinguishes parenthesized expression defaults from constants.
@@ -179,11 +314,12 @@ function normalizeConstraint(
   if (!("tree" in c)) return;
   const mysql = target.dialect === "mysql";
   const implicitUtf8 =
-    c.kind === "Generated" && implicitUtf8Literals(target, sessionChanges);
+    (c.kind === "Generated" || c.kind === "Check") &&
+    implicitUtf8Literals(target, sessionChanges);
   c.tree = visit(c.tree, mysql, mysql && c.kind === "Default", implicitUtf8);
 }
 
-// SHOW CREATE adds introducers in generated columns and functional keys.
+// SHOW CREATE adds introducers in generated columns, checks and functional keys.
 function implicitUtf8Literals(target: Target, sessionChanges: boolean) {
   return (
     target.dialect === "mysql" &&
@@ -273,7 +409,11 @@ function visit(
     }
     if (e.otherwise) e.otherwise = child(e.otherwise);
   }
-  if (implicitUtf8 && e.kind === "Literal" && /^_utf8mb4'[^']*'$/i.test(e.text))
+  if (
+    implicitUtf8 &&
+    e.kind === "Literal" &&
+    /^_utf8mb4'(?:[^']|'')*'$/i.test(e.text)
+  )
     e.text = e.text.slice("_utf8mb4".length);
   if (e.kind === "Literal" && /^(true|false|null)$/i.test(e.text))
     e.text = e.text.toUpperCase();
@@ -288,7 +428,11 @@ function visit(
 }
 
 /** Comparison-only projection. Keep source names and the original AST for DDL rendering. */
-export function normalizeSchema(schema: Schema, target: Target): Schema {
+export function normalizeSchema(
+  schema: Schema,
+  target: Target,
+  defaults = new Map<string, string>(),
+): Schema {
   // Copy only the paths that normalization writes. In particular, visit()
   // edits expression descendants, so constraint trees need an isolated copy.
   const copyConstraint = (c: Constraint) =>
@@ -370,6 +514,12 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
         if (t.options[k]) t.options[k] = mysqlModifier(t.options[k]);
       }
     }
+    if (target.dialect === "mysql") {
+      const implied = mysqlCharsets.get(t.options.COLLATE);
+      if (!t.options.CHARSET && implied) t.options.CHARSET = implied;
+      const selected = defaults.get(t.options.CHARSET);
+      if (!t.options.COLLATE && selected) t.options.COLLATE = selected;
+    }
     if (target.dialect === "mysql" && t.options.ROW_FORMAT === "DEFAULT")
       delete t.options.ROW_FORMAT;
     const primary = new Set<string>();
@@ -386,7 +536,7 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
       if (builtin)
         normalizeType(col.dataType, target, schema.sessionChanges.length > 0);
       if (builtin && target.dialect === "mysql")
-        normalizeEncoding(col.dataType, t.options);
+        normalizeEncoding(col.dataType, t.options, defaults);
       if (col.visibility === "visible") delete col.visibility;
       const pk =
         primary.has(col.name) ||
@@ -403,6 +553,15 @@ export function normalizeSchema(schema: Schema, target: Target): Schema {
         );
       col.constraints = col.constraints.filter((c) => {
         normalizeConstraint(c, target, schema.sessionChanges.length > 0);
+        if (
+          builtin &&
+          target.dialect === "mysql" &&
+          c.kind === "Default" &&
+          /^(TINYINT|SMALLINT|MEDIUMINT|INT|BIGINT|DECIMAL|FLOAT|DOUBLE)$/.test(
+            col.dataType.name,
+          )
+        )
+          c.tree = numericDefault(c.tree);
         if (c.name) return true;
         if (
           c.kind === "NotNull" &&

@@ -194,6 +194,7 @@ export function buildSchema(sql: string, target: Target): Schema {
         if (i.where) renameRef(i.where, from, to);
       }
   }
+  const inferredNames = new WeakSet<Constraint>();
   function nameInlineIndexes(t: CreateTable) {
     const used = new Set<string>(["primary"]);
     for (const c of t.constraints)
@@ -208,6 +209,7 @@ export function buildSchema(sql: string, target: Target): Schema {
         const suffix = "_" + n;
         candidate = base.slice(0, 64 - suffix.length) + suffix;
       }
+      inferredNames.add(c);
       c.indexName = candidate;
       used.add(candidate.toLowerCase());
     }
@@ -375,7 +377,10 @@ export function buildSchema(sql: string, target: Target): Schema {
         index.name = [to];
         local.set(key(index.name), index);
       }
-      if (index.kind === "Index") index.indexName = to;
+      if (index.kind === "Index") {
+        inferredNames.delete(index);
+        index.indexName = to;
+      }
     } else if (index.kind === "CreateIndex")
       removeIndex(indexes.indexOf(index));
     else removeConstraint(t, index);
@@ -995,6 +1000,9 @@ export function buildSchema(sql: string, target: Target): Schema {
         end: c.end,
         table: table.name,
         name: [c.indexName],
+        ...(inferredNames.has(c) &&
+          c.unique &&
+          !c.name && { inferredName: true }),
         ifNotExists: false,
         unique: c.unique,
         ...(c.fulltext && { fulltext: true }),

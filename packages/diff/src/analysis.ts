@@ -18,7 +18,11 @@ import {
   type Constraint,
 } from "sql-ddl-kit";
 
-import { normalizeSchema } from "./normalize.js";
+import {
+  normalizeSchema,
+  charsetDefaults,
+  mysqlDesiredOptions,
+} from "./normalize.js";
 import { compareStructure, orderChanges } from "./structure.js";
 import { planRenames, suggestRenames, type Rename } from "./safety.js";
 export {
@@ -91,6 +95,10 @@ export interface DiffOptions {
     charset?: string;
     collation?: string;
   };
+  /** Verified per-charset defaults for explicit MySQL character sets. */
+  mysqlCharsetDefaultCollations?: Readonly<Record<string, string>>;
+  /** How to interpret table options omitted from raw MySQL DDL. */
+  mysqlOmittedTableOptions?: "preserve" | "resetToDefaults" | "requireReview";
   /** Compare columns by name without planning physical moves. */
   ignoreColumnOrder?: boolean;
   /** Use ALTER TABLE for MySQL secondary index additions and drops. */
@@ -144,9 +152,14 @@ export function compareTables(
 ): AssessedChange[] {
   return assessChanges(tableDiff(before, after, target), before, target);
 }
-function tableDiff(before: Schema, after: Schema, target?: Target): Change[] {
-  const a = target ? normalizeSchema(before, target) : before;
-  const b = target ? normalizeSchema(after, target) : after;
+function tableDiff(
+  before: Schema,
+  after: Schema,
+  target?: Target,
+  defaults?: Map<string, string>,
+): Change[] {
+  const a = target ? normalizeSchema(before, target, defaults) : before;
+  const b = target ? normalizeSchema(after, target, defaults) : after;
   return orderChanges(compareStructure(a, b, target), a, b, target);
 }
 
@@ -167,19 +180,21 @@ function analyze(
     if (options[key] !== undefined && typeof options[key] !== "boolean")
       throw new TypeError(key + " must be boolean");
   }
-  const defaults =
-    target.dialect === "mysql" && typeof afterSql === "string"
-      ? options.mysqlTableDefaults
-      : undefined;
+  const rawMysql = target.dialect === "mysql" && typeof afterSql === "string";
+  const defaults = charsetDefaults(
+    target.dialect === "mysql"
+      ? options.mysqlCharsetDefaultCollations
+      : undefined,
+  );
   beforeSql = ddl(beforeSql, target, options.referenceSchema);
   afterSql = ddl(afterSql, target, options.referenceSchema);
   const source = inputModel(beforeSql, target, options),
-    after = inputModel(afterSql, target, options);
+    requested = inputModel(afterSql, target, options);
   // PostgreSQL rejects virtual generated columns anywhere in an index,
   // including expression arguments and partial-index predicates.
   if (target.dialect === "postgresql") {
-    const graph = after.dependencyGraph;
-    for (const table of after.tables) {
+    const graph = requested.dependencyGraph;
+    for (const table of requested.tables) {
       for (const column of table.columns) {
         if (
           !column.constraints.some(
@@ -204,36 +219,20 @@ function analyze(
       }
     }
   }
-  const prefix = planRenames(source, after, target, options.renames ?? []);
+  const prefix = planRenames(source, requested, target, options.renames ?? []);
   const before = prefix.sql
     ? buildSchema(beforeSql + "\n;\n" + prefix.sql, target)
     : source;
+  const after = rawMysql
+    ? mysqlDesiredOptions(before, requested, options, defaults)
+    : requested;
   const objects = planObjects(before, after, target, beforeSql, afterSql);
   const tableChanges = tableDiff(
     comparisonBase(before, after),
     after,
     target,
+    defaults,
   ).filter((c) => {
-    // An explicit character set can select a different default collation.
-    // Only inherit database encoding when both declarations are absent.
-    if (defaults && c.object === "option" && c.kind === "drop") {
-      const key = c.name?.[0];
-      if (key === "ENGINE" && defaults.engine?.toUpperCase() === c.before)
-        return false;
-      if (key === "CHARSET" || key === "COLLATE") {
-        const table = after.tables.find(
-          (t) => JSON.stringify(t.name) === JSON.stringify(c.table),
-        );
-        const value = key === "CHARSET" ? defaults.charset : defaults.collation;
-        if (
-          table &&
-          !table.options.CHARSET &&
-          !table.options.COLLATE &&
-          value?.toUpperCase() === c.before
-        )
-          return false;
-      }
-    }
     // SHOW CREATE omits a reset. An omitted option in partial source SQL
     // does not prove that an explicit reset request has been satisfied.
     if (
@@ -440,7 +439,9 @@ function renderPreview(
       : undefined;
   const tableSQL = renderChanges(before, after, tableChanges, target, {
     transactional: options.transaction === true,
-    targetSnapshot: typeof afterSql !== "string",
+    targetSnapshot:
+      typeof afterSql !== "string" ||
+      options.mysqlOmittedTableOptions === "resetToDefaults",
     epochUnit: options.epochUnit,
     groupReplacements: isAutomatic(options),
     mysqlAlterIndexes: options.mysqlAlterIndexes,
@@ -515,6 +516,8 @@ function renderPreview(
         {
           ignoreColumnOrder: options.ignoreColumnOrder,
           mysqlTableDefaults: options.mysqlTableDefaults,
+          mysqlCharsetDefaultCollations: options.mysqlCharsetDefaultCollations,
+          mysqlOmittedTableOptions: options.mysqlOmittedTableOptions,
           referenceSchema: options.referenceSchema,
         },
         typeof beforeSql !== "string",

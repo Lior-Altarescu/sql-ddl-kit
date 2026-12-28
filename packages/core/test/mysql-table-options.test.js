@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parse, generate, buildSchema } from "../dist/index.js";
+import { parse, generate, buildSchema, validateSchema } from "../dist/index.js";
 
 const mysql = { dialect: "mysql" };
 test("KEY_BLOCK_SIZE retains explicit zero in standalone and mixed ALTERs", () => {
@@ -121,4 +121,22 @@ test("SHOW CREATE check enforcement and fulltext parser guards are exact", () =>
     () => parse(sql.replace("50100", "99999"), mysql),
     /Unsupported executable comment/,
   );
+});
+
+test("standalone unique indexes must include entire partition columns", () => {
+  const base =
+    "CREATE TABLE t(a VARCHAR(10), b INT) PARTITION BY KEY(a) PARTITIONS 2;";
+  for (const [parts, invalid] of [
+    ["a,b", false],
+    ["a(3),b", true],
+    ["b", true],
+  ]) {
+    const sql = base + "CREATE UNIQUE INDEX uq ON t(" + parts + ");";
+    assert.equal(
+      validateSchema(sql, mysql).diagnostics.some(
+        (d) => d.code === "PARTITION_UNIQUE_KEY",
+      ),
+      invalid,
+    );
+  }
 });
