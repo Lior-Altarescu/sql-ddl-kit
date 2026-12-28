@@ -4,6 +4,13 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 
+## Diff 0.3.1, Core 0.3.2, Types 0.2.2 and JSON Schema 0.4.2
+
+- Avoid repeated MySQL migrations for equivalent numeric defaults, CHECK expressions, generated columns and unnamed unique keys.
+- Resolve MySQL encoding defaults, choose how to handle omitted table options and supply external foreign key parents through `referenceSchema`.
+- Improve primary key replacements and partition changes, including incremental LIST additions. The shared AST exposes `addPartitions` and `inferredName`.
+- Both plugins now require core 0.3.2 or later in the 0.3 series. Core requires types 0.2.2 or later in the 0.2 series.
+
 ## Diff 0.3.0, Core 0.3.1, Types 0.2.1 and JSON Schema 0.4.1
 
 - Inspect MySQL statements, data-loss risk and review restrictions separately. Handle reviewable conversions with typed errors.

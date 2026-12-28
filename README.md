@@ -39,7 +39,7 @@ For PostgreSQL, use `{ dialect: "postgresql", version: "18" }`. Pin the database
 | 🟢 [sql-ddl-kit-diff](packages/diff/README.md) | Preview SQL, risk and rollback between two schemas | [![sql-ddl-kit-diff on npm](https://img.shields.io/npm/v/sql-ddl-kit-diff?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-diff) |
 | 🟣 [sql-ddl-kit-types](packages/types/README.md) | Write a typed plugin or consume a model without runtime code | [![sql-ddl-kit-types on npm](https://img.shields.io/npm/v/sql-ddl-kit-types?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-types) |
 
-**New in [Diff 0.3.0](packages/diff/README.md#mysql-migration-review)** · Inspect individual statements, separate possible data loss from operational cost and combine compatible MySQL ALTER operations.
+**New in [Diff 0.3.1](packages/diff/README.md#mysql-migration-review)** · Avoid repeated MySQL migrations for equivalent defaults, CHECK constraints and unnamed unique indexes.
 
 ## One schema, three questions
 
@@ -103,7 +103,7 @@ The example replaces a required column without a default. PostgreSQL rejects thi
 
 ## Review MySQL migrations
 
-Diff 0.3.0 supports MySQL `8.4`, `9.7`, `26.7` and `26.10`. The badges above follow npm’s latest published versions. To try the example from source, run `npm run build:kit` first.
+Diff 0.3.1 supports MySQL `8.4`, `9.7`, `26.7` and `26.10`. The badges above follow npm’s latest published versions. To try the example from source, run `npm run build:kit` first.
 
 MySQL can include a redundant character set in `SHOW CREATE TABLE` after a migration. The diff compares known collations and inherited defaults so equivalent definitions produce an empty second diff. It preserves primary key prefix lengths, uses `ALTER INDEX` for visibility changes and restores the server default when you remove an explicit `ROW_FORMAT`.
 
