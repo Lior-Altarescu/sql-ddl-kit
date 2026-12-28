@@ -1,5 +1,6 @@
 import { mysqlStatements, dimensions } from "./statements.js";
-export { MigrationReviewError } from "./review-error.js";
+import { MigrationReviewError } from "./review-error.js";
+export { MigrationReviewError };
 import { checkMysqlFeatures, withoutSeedRows } from "./input-guards.js";
 import { mysqlRoutineDiff, prepareMysqlRoutine } from "./mysql-routine.js";
 import { pgObjectDiff, preparePg } from "./pg-objects.js";
@@ -224,3 +225,64 @@ export const SchemaDiff: new (config: DatabaseConfig) => {
     );
   }
 };
+
+export {
+  introspectMysqlCatalog,
+  readMysqlContext,
+  planMysqlPrograms,
+  type MysqlProgram,
+  type MysqlCatalog,
+} from "./mysql-programs.js";
+
+import { planMysqlPrograms, type MysqlCatalog } from "./mysql-programs.js";
+import type { MysqlTarget } from "sql-ddl-kit";
+
+/** Separate review steps for trusted catalogs. A stored program can refer
+ * to other tables or use dynamic SQL, so dependency review is conservative. */
+export function reviewMysqlCatalog(
+  current: MysqlCatalog,
+  desired: MysqlCatalog,
+  target: MysqlTarget,
+  options: DeploymentOptions & { dropMissing?: boolean } = {},
+) {
+  if (current.snapshot.schema !== desired.snapshot.schema)
+    throw new Error("MySQL catalog schemas must match");
+  const programs = planMysqlPrograms(
+    current.programs,
+    desired.programs,
+    options,
+  );
+  const tables = diffSchemas(current.snapshot, desired.snapshot, target, {
+    ...options,
+    reviewOnly: true,
+    structuredStatements: true,
+  });
+  // MySQL drops triggers with their table, even if the program plan
+  // otherwise preserves omitted definitions.
+  for (const change of tables.risk.changes) {
+    if (
+      change.object === "table" &&
+      change.kind === "drop" &&
+      options.dropMissing !== true &&
+      current.programs.some((p) => p.trigger?.table === change.table[0])
+    )
+      throw new MigrationReviewError(
+        "Dropping a MySQL table with unmanaged triggers",
+        change.table[0],
+      );
+  }
+  const dependencies = tables.identical
+    ? []
+    : current.programs.map((p) => ({
+        kind: p.kind,
+        name: p.name,
+        table: p.trigger?.table,
+      }));
+  return {
+    reviewOnly: true as const,
+    identical: tables.identical && programs.identical,
+    programs,
+    tables,
+    dependencies,
+  };
+}

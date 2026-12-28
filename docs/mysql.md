@@ -75,3 +75,15 @@ Place the generation clause immediately after the data type. For example, use `t
 The optional `Column.visibility` field records explicit `VISIBLE` or `INVISIBLE` attributes as lowercase strings. MySQL also emits `/*!80023 INVISIBLE */` in `SHOW CREATE TABLE`. The parser recognizes this specific guard. A table with only invisible columns produces `NO_VISIBLE_COLUMN`. A trailing `COLLATE` on a generated column is stored with its type modifiers.
 
 [All guides](README.md) · [Generated expression example](expressions.md) · [MySQL session output](../packages/core/examples/settings.mysql.json) · [Function tests](../packages/core/test/paths/advanced.js)
+
+## Verify a MySQL migration
+
+Start with a populated disposable database. Capture its connection settings and full table definitions, including external parents. Compare raw requested DDL with the current definitions. Check the changes and preflight results, apply the reviewed statements and compare again. The second plan should be empty. Verify retained rows, generated values, the next ID, duplicate rejection and referential actions separately.
+
+An anonymous foreign key can match its server-generated symbol and an ordinary supporting index. Explicitly named constraints remain significant. With `combineCompatibleAlters`, adjacent foreign key drops and anonymous additions on one table can share an ALTER. Reusing a named symbol can require separate statements. Protect writes during that gap. The planner never needs to turn off foreign key checks for the anonymous replacement.
+
+### Replay private comparisons
+
+After `npm run build:kit`, run `node scripts/replay-mysql.mjs < /path/to/private.jsonl` locally. Each line is one JSON object containing `current` (the stored DDL), `desired` (the original request), optional `version`, `settings`, `options` and `expected`. The expected outcome is `empty` by default, or `change` or `review`. Pass external parents in `options.referenceSchema`. Omit version to compare a portable SQL pair on all four targets. Use the observed version for server-specific SQL.
+
+The offline replay prints counts and failing line numbers. It exits unsuccessfully on unexpected results, malformed inputs or an empty dataset. It executes no SQL. A successful replay cannot establish server upgrade compatibility. For upgrades, also run the live suite on each server version and compare independently created catalogs.

@@ -77,6 +77,14 @@ function normalizeType(
       type.name = "TINYINT";
       args.push("1");
     }
+    // SHOW CREATE omits integer display widths except TINYINT(1) and ZEROFILL.
+    if (
+      /^(TINYINT|SMALLINT|MEDIUMINT|INT|BIGINT)$/.test(type.name) &&
+      args.length === 1 &&
+      !(type.name === "TINYINT" && args[0] === "1") &&
+      !type.modifiers.some((m) => /^zerofill$/i.test(m))
+    )
+      args.length = 0;
     if (!args.length) {
       if (type.name === "DECIMAL") args.push("10");
       if (["TIME", "DATETIME", "TIMESTAMP"].includes(type.name)) args.push("0");
@@ -164,7 +172,20 @@ export function mysqlDesiredOptions(
   )
     throw new TypeError("Invalid mysqlOmittedTableOptions");
   const db = options.mysqlTableDefaults;
-  if (!db && !policy && !defaults.size) return after;
+  const counter = options.mysqlAutoIncrement;
+  if (
+    counter !== undefined &&
+    !["ignore", "increaseOnly", "requireReview"].includes(counter)
+  )
+    throw new TypeError("Invalid mysqlAutoIncrement");
+  if (
+    !db &&
+    !policy &&
+    !defaults.size &&
+    !counter &&
+    !before.tables.some((t) => t.options.AUTO_INCREMENT)
+  )
+    return after;
   const charset = db?.charset?.toUpperCase();
   const collation = db?.collation?.toUpperCase();
   const engine = db?.engine?.toUpperCase();
@@ -186,6 +207,29 @@ export function mysqlDesiredOptions(
     if (!left) return t;
     const current = left.options;
     const out = { ...t.options };
+    // SHOW CREATE reports a moving next id. Preserve it on omission, and
+    // compare explicit seeds as integers even beyond Number.MAX_SAFE_INTEGER.
+    const live = current.AUTO_INCREMENT;
+    const seed = out.AUTO_INCREMENT;
+    if (counter === "ignore") {
+      if (live) out.AUTO_INCREMENT = live;
+      else delete out.AUTO_INCREMENT;
+    } else if (live !== seed && (live || seed)) {
+      if (counter === "requireReview")
+        throw new MigrationReviewError(
+          "Changing MySQL AUTO_INCREMENT",
+          t.name.join("."),
+        );
+      if (live && !seed) out.AUTO_INCREMENT = live;
+      else if (live && seed && BigInt(seed) < BigInt(live)) {
+        if (counter !== "increaseOnly")
+          throw new MigrationReviewError(
+            "Lowering MySQL AUTO_INCREMENT",
+            t.name.join("."),
+          );
+        out.AUTO_INCREMENT = live;
+      }
+    }
     const omittedEncoding = !out.CHARSET && !out.COLLATE;
     if (out.COLLATE && !out.CHARSET) {
       const implied = mysqlCharsets.get(out.COLLATE.toUpperCase());
@@ -287,13 +331,25 @@ function numericDefault(tree: Expression): Expression {
   };
 }
 
+// SHOW CREATE discards NO ACTION and prints DELETE before UPDATE.
+function mysqlActions(actions: string) {
+  return actions
+    .toUpperCase()
+    .split(/\s+(?=ON )/)
+    .filter((a) => !/^ON (UPDATE|DELETE) NO ACTION$/.test(a))
+    .sort()
+    .join(" ");
+}
+
 // MySQL distinguishes parenthesized expression defaults from constants.
 function normalizeConstraint(
   c: Constraint,
   target: Target,
   sessionChanges: boolean,
-  hasValueColumn = false,
+  columns?: ReadonlyMap<string, string>,
 ) {
+  if (target.dialect === "mysql" && c.kind === "ForeignKey")
+    c.actions = mysqlActions(c.actions);
   if (c.kind === "Identity") c.options = normalizeIdentityOptions(c.options);
   if (
     c.kind === "ForeignKey" ||
@@ -314,6 +370,31 @@ function normalizeConstraint(
   if (c.kind === "Generated" && c.storage === null) c.storage = "virtual";
   if (!("tree" in c)) return;
   const mysql = target.dialect === "mysql";
+  if (mysql && (c.kind === "Default" || c.kind === "OnUpdate")) {
+    const tree = c.tree;
+    if (
+      (tree.kind === "Call" || (tree.kind === "Reference" && !tree.quoted)) &&
+      tree.name.length === 1 &&
+      /^(current_timestamp|localtimestamp|localtime|now)$/i.test(
+        tree.name[0],
+      ) &&
+      (tree.kind === "Call" || !/^now$/i.test(tree.name[0]))
+    ) {
+      const args = tree.kind === "Call" ? tree.args : [];
+      c.tree = {
+        kind: "Call",
+        name: ["current_timestamp"],
+        args:
+          args.length === 1 &&
+          args[0].kind === "Literal" &&
+          args[0].text === "0"
+            ? []
+            : args,
+        start: tree.start,
+        end: tree.end,
+      };
+    }
+  }
   const implicitUtf8 =
     (c.kind === "Generated" || c.kind === "Check") &&
     implicitUtf8Literals(target, sessionChanges);
@@ -322,7 +403,7 @@ function normalizeConstraint(
     mysql,
     mysql && c.kind === "Default",
     implicitUtf8,
-    c.kind === "Generated" && hasValueColumn,
+    c.kind === "Generated" || c.kind === "Check" ? columns : undefined,
   );
 }
 
@@ -340,7 +421,7 @@ function implicitUtf8Literals(target: Target, sessionChanges: boolean) {
 // The parser already folds unquoted names according to the dialect. Retain
 // quote distinctions for bare SQL functions, which can also be column names.
 export function specialReference(name: string) {
-  return /^(current_.*|localtime(stamp)?|session_user|system_user|user|value|sysdate)$/i.test(
+  return /^(current_.*|utc_(date|time|timestamp)|localtime(stamp)?|session_user|system_user|user|value|sysdate)$/i.test(
     name,
   );
 }
@@ -351,20 +432,26 @@ function visit(
   mysql: boolean,
   preserveGroup = false,
   implicitUtf8 = false,
-  valueIsColumn = false,
+  columns?: ReadonlyMap<string, string>,
 ): Expression {
   const child = (expr: Expression, grouped = false) =>
-    visit(expr, mysql, grouped, implicitUtf8, valueIsColumn);
+    visit(expr, mysql, grouped, implicitUtf8, columns);
   while (!preserveGroup && e.kind === "Group") e = e.items[0];
-  // SHOW CREATE quotes VALUE when it refers to a local column. Keep bare
+  // Bind unqualified identifiers against the local table. Keep bare
   // functions such as CURRENT_DATE distinct even with a namesake column.
-  if (
-    e.kind === "Reference" &&
-    e.quoted &&
-    (!specialReference(e.name[0]) ||
-      (valueIsColumn && e.name.length === 1 && /^value$/i.test(e.name[0])))
-  )
-    e.quoted = false;
+  if (e.kind === "Reference") {
+    const name = e.name[0];
+    const declared = e.name.length === 1 && columns?.get(name.toLowerCase());
+    if (
+      declared &&
+      !/^(current_(date|time|timestamp|user|role)|utc_(date|time|timestamp)|localtime(stamp)?)$/i.test(
+        name,
+      )
+    ) {
+      e.name[0] = declared;
+      e.quoted = false;
+    } else if (e.quoted && !specialReference(name)) e.quoted = false;
+  }
   // MySQL prints the built-in MOD(a,b) as (a % b). Retain operand order
   // and grouping encoded in the tree, and leave qualified routines alone.
   if (
@@ -474,6 +561,15 @@ export function normalizeSchema(
     target,
     schema.sessionChanges.length > 0,
   );
+  const bindings = new Map<string, Map<string, string>>();
+  if (target.dialect === "mysql") {
+    for (const table of tables)
+      bindings.set(
+        JSON.stringify(table.name),
+        new Map(table.columns.map((col) => [col.name.toLowerCase(), col.name])),
+      );
+  }
+  const lookup = new Map(schema.tables.map((t, i) => [t, tables[i]]));
   for (const index of indexes) {
     const mysql = target.dialect === "mysql";
     if (index.where) index.where = visit(structuredClone(index.where), mysql);
@@ -484,6 +580,7 @@ export function normalizeSchema(
           mysql,
           false,
           implicitUtf8,
+          bindings.get(JSON.stringify(index.table)),
         );
     }
     if (target.dialect === "postgresql" && index.method === "btree")
@@ -504,15 +601,15 @@ export function normalizeSchema(
     for (const plugin of target.plugins ?? [])
       for (const type of plugin.types) shadowed.add(type.name);
   }
-  const lookup = new Map(schema.tables.map((t, i) => [t, tables[i]]));
   for (const t of tables) {
+    const columns = bindings.get(JSON.stringify(t.name));
     if (target.dialect === "mysql") {
       if (t.partitionBy) {
         const by = (t.partitionBy = structuredClone(t.partitionBy));
-        by.keys = by.keys.map((e) => visit(e, true));
+        by.keys = by.keys.map((e) => visit(e, true, false, false, columns));
         if (by.subpartition)
           by.subpartition.keys = by.subpartition.keys.map((e) =>
-            visit(e, true),
+            visit(e, true, false, false, columns),
           );
         for (const part of by.partitions ?? []) {
           for (const item of [part, ...(part.subpartitions ?? [])]) {
@@ -541,11 +638,8 @@ export function normalizeSchema(
     for (const c of t.constraints) {
       if (c.kind === "PrimaryKey")
         for (const name of c.columns) primary.add(name);
-      normalizeConstraint(c, target, schema.sessionChanges.length > 0);
+      normalizeConstraint(c, target, schema.sessionChanges.length > 0, columns);
     }
-    const hasValueColumn =
-      target.dialect === "mysql" &&
-      t.columns.some((col) => /^value$/i.test(col.name));
     for (const col of t.columns) {
       const builtin =
         col.dataType.builtIn &&
@@ -574,7 +668,7 @@ export function normalizeSchema(
           c,
           target,
           schema.sessionChanges.length > 0,
-          hasValueColumn,
+          columns,
         );
         if (
           builtin &&
@@ -613,6 +707,13 @@ export function normalizeSchema(
   }
   return {
     ...schema,
+    relationships:
+      target.dialect === "mysql"
+        ? schema.relationships.map((fk) => ({
+            ...fk,
+            actions: mysqlActions(fk.actions),
+          }))
+        : schema.relationships,
     tables,
     indexes,
     getTable(name) {

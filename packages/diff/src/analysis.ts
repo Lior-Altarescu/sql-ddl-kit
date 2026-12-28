@@ -97,6 +97,8 @@ export interface DiffOptions {
   };
   /** Verified per-charset defaults for explicit MySQL character sets. */
   mysqlCharsetDefaultCollations?: Readonly<Record<string, string>>;
+  /** Existing table counter policy. Omission normally preserves the next id. */
+  mysqlAutoIncrement?: "ignore" | "increaseOnly" | "requireReview";
   /** How to interpret table options omitted from raw MySQL DDL. */
   mysqlOmittedTableOptions?: "preserve" | "resetToDefaults" | "requireReview";
   /** Compare columns by name without planning physical moves. */
@@ -517,6 +519,7 @@ function renderPreview(
           ignoreColumnOrder: options.ignoreColumnOrder,
           mysqlTableDefaults: options.mysqlTableDefaults,
           mysqlCharsetDefaultCollations: options.mysqlCharsetDefaultCollations,
+          mysqlAutoIncrement: options.mysqlAutoIncrement,
           mysqlOmittedTableOptions: options.mysqlOmittedTableOptions,
           referenceSchema: options.referenceSchema,
         },

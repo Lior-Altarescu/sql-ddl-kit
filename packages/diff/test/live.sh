@@ -47,6 +47,7 @@ probe() (
   if [[ ${PREFLIGHT_ONLY:-} == 1 ]]; then node test/preflight-live.js "$id" "$dialect" "$version"; exit 0; fi
   if [[ ${LARGE_ONLY:-} == 1 ]]; then node test/large.js "$id" "$dialect" "$version"; exit 0; fi
   if [[ ${INDEX_ONLY:-} == 1 ]]; then node test/index-live.js "$id" "$dialect" "$version"; exit 0; fi
+  if [[ $dialect == mysql && ${VERIFY_ONLY:-} != 1 ]]; then node test/mysql-programs-live.js "$id" "$dialect" "$version"; fi
   if [[ $image != pgvector/* && ${VERIFY_ONLY:-} != 1 ]]; then node test/index-live.js "$id" "$dialect" "$version"; fi
   if [[ $image != pgvector/* ]]; then node test/verify-live.js "$id" "$dialect" "$version"; fi
   if [[ ${VERIFY_ONLY:-} == 1 ]]; then exit 0; fi
@@ -97,6 +98,7 @@ JS
   node test/render-live.js "$id" "$dialect" "$version"
   if [[ $dialect == mysql ]]; then
     node test/mysql-review-live.js "$id" "$dialect" "$version"
+    node test/mysql-semantics-live.js "$id" "$dialect" "$version"
     node test/mysql-populated-live.js "$id" "$dialect" "$version"
     node test/mysql-bundled-live.js "$id" "$dialect" "$version"
   fi

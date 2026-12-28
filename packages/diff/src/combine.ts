@@ -27,6 +27,22 @@ export function combineAlters(statements: Statement[]) {
       prev?.kind === "AlterTable" &&
       JSON.stringify(prev.name) === JSON.stringify(s.name)
     ) {
+      // A new anonymous symbol avoids MySQL's duplicate-name error.
+      // Keep enforcement continuous when no intervening edit is needed.
+      const prior = prev.actions[0],
+        replacement = s.actions[0];
+      if (
+        prev.actions.length === 1 &&
+        s.actions.length === 1 &&
+        prior.kind === "DropKey" &&
+        prior.key === "FOREIGN KEY" &&
+        replacement.kind === "AddConstraint" &&
+        replacement.constraint.kind === "ForeignKey" &&
+        !replacement.constraint.name
+      ) {
+        result[result.length - 1] = { ...prev, actions: [prior, replacement] };
+        continue;
+      }
       if (plainAdds(prev) && plainAdds(s)) {
         result[result.length - 1] = {
           ...prev,

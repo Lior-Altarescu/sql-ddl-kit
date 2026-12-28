@@ -72,6 +72,7 @@ Pass options as the fourth argument to `diffSchemas(current, desired, config, op
 
 - `mysqlTableDefaults` accepts verified defaults such as `{ engine: "InnoDB", charset: "utf8mb4", collation: "utf8mb4_0900_ai_ci" }`. For raw desired DDL, a matching engine may be omitted. Database encoding defaults apply only when both charset and collation are omitted. By default, unknown or differing resets still require review.
 - `mysqlCharsetDefaultCollations` accepts a verified mapping such as `{ utf8mb4: "utf8mb4_0900_ai_ci", latin1: "latin1_swedish_ci" }`. Use the server's defaults for each explicit character set, which can differ from the database collation. The planner checks each pairing against its collation catalog. A known explicit collation also identifies its charset.
+- `mysqlAutoIncrement` controls the next ID in raw DDL for existing tables. Omission preserves the observed counter. Explicit increases are planned and decreases require review. Use `"increaseOnly"` to treat a requested seed as a floor, `"ignore"` to ignore all counter differences or `"requireReview"` to stop on any difference. Supply fresh `SHOW CREATE TABLE` output for counter comparisons. Portable snapshots omit counters. These settings leave the column attribute and new table seeds intact.
 - `mysqlOmittedTableOptions` controls missing options on existing tables in raw MySQL requests. Choose `"preserve"` to keep current values, `"requireReview"` to reject omissions without a verified match, or `"resetToDefaults"` to request verified engine and encoding defaults, clear comments and reset row format and key block size. Unsupported resets and unsafe conversions still require review. Leave this option unset to keep the existing comparison policy. Explicit table settings and desired catalog snapshots retain their own meaning.
 - `ignoreColumnOrder` skips physical moves. Added, removed and changed columns still appear in the plan. Check consumers that depend on positional inserts or `SELECT *`.
 - `mysqlAlterIndexes` emits secondary index changes as ALTER TABLE clauses. Visibility-only changes always use ALTER INDEX. Primary key replacements retain per-column prefixes. The duplicate-key preflight groups prefixed values by their indexed length.
@@ -676,6 +677,48 @@ export function review(savedJSON, current, desiredSQL, config) {
 Serialize the result with `JSON.stringify`. Both inputs to `diffSchemas` and `planMigration` accept SQL or snapshots. Snapshots express one namespace with unqualified object names. Compare snapshots from the same dialect and version. A live server can materialize implicit names, storage options and default values that were absent from handwritten SQL. Inspect these differences before assuming drift.
 
 Snapshots support simple nested views and PostgreSQL declarative partition trees. Unsupported security settings and cross-schema dependencies can prevent capture. PostgreSQL uses a single catalog query. MySQL captures twice and rejects a changed inventory or definition. Use a quiet database and verify metadata privileges. Neither method proves that the account can see every object. Snapshots contain DDL, including potentially sensitive defaults and comments. Store them privately. They exclude rows and are unsuitable for backups.
+
+### MySQL connection settings and stored programs
+
+Use a dedicated connection with the application's session settings and the intended database selected. The account must see all tables, triggers, routines and events. A privilege-filtered inventory can look empty. Keep catalog files private because they contain executable SQL and definer names.
+
+```js
+import {
+  diffSchemas,
+  introspectMysqlCatalog,
+  readMysqlContext,
+  reviewMysqlCatalog,
+} from "sql-ddl-kit-diff";
+
+export async function reviewMySQL(connection, desiredCatalog) {
+  const query = async sql => (await connection.query(sql))[0];
+  const { target, session } = await readMysqlContext(query, {
+    dialect: "mysql",
+    version: "8.4",
+  });
+  const current = await introspectMysqlCatalog(query, target, session.db_name);
+  return reviewMysqlCatalog(current, desiredCatalog, target);
+}
+
+export async function compareMySQLTable(connection, storedDDL, desiredDDL) {
+  const query = async sql => (await connection.query(sql))[0];
+  const { target, options } = await readMysqlContext(query, {
+    dialect: "mysql",
+    version: "8.4",
+  });
+  return diffSchemas(storedDDL, desiredDDL, target, options);
+}
+```
+
+`readMysqlContext` returns database defaults, per-charset collations, connection settings and the raw session metadata. Review case sensitivity, foreign key restrictions, time zone, generated primary keys and increment settings separately. Changing the session requires a new capture. Hidden generated keys prevent context capture. Removing a possible server-generated invisible identity requires manual review.
+
+`introspectMysqlCatalog` captures a table and view snapshot plus a separate inventory of triggers, procedures, functions and events. It reads the programs twice and rejects drift or missing definitions. The ordinary `introspectSchema` still rejects tables with detected triggers.
+
+Compare **trusted server captures from the same schema and version**. For programs alone, call `planMysqlPrograms(current.programs, desired.programs)`. Omitted programs are preserved. Only use `{ dropMissing: true }` with complete inventories when deletion is intended. A changed trigger group needs every trigger sharing its table, timing and event. The plan rebuilds that group in action order. It reports definer changes separately.
+
+These plans are for human review. Inspect the table changes, program drops, create definitions and any dependencies together. A table change lists every current program for inspection because bodies can contain dynamic SQL. The comparison preserves SQL text, including compound bodies, so formatting differences may require review. It does not parse arbitrary dump delimiters or infer a safe execution order across routines, views and events.
+
+Before applying a reviewed plan, check grants, event scheduling and definer accounts. Verify the selected schema, use the recorded session settings, pause affected writers and send each definition separately. DDL can commit implicitly. Preserve original definitions and grants for recovery, then capture again and verify behavior with test rows.
 
 ## Check for drift after deployment
 

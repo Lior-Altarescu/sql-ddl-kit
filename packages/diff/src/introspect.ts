@@ -23,7 +23,7 @@ export interface SchemaSnapshot {
   sql: string;
 }
 
-function validName(value: unknown): asserts value is string {
+export function validName(value: unknown): asserts value is string {
   if (
     typeof value !== "string" ||
     !value.length ||
@@ -207,7 +207,7 @@ function postgresCatalog(hex: string) {
     ORDER BY c.relname COLLATE "C"`;
 }
 
-function quote(name: string) {
+export function quote(name: string) {
   return "`" + name.replaceAll("`", "``") + "`";
 }
 
@@ -308,6 +308,16 @@ export async function introspectSchema(
   target: Target,
   schema: string,
 ): Promise<SchemaSnapshot> {
+  return captureSchema(query, target, schema, new Set());
+}
+
+// Only the companion catalog reader supplies inventoried trigger tables.
+export async function captureSchema(
+  query: CatalogQuery,
+  target: Target,
+  schema: string,
+  triggerTables: ReadonlySet<string>,
+): Promise<SchemaSnapshot> {
   validName(schema);
   if (!target.version) throw new Error("Explicit database version required");
   const hex = Array.from(new TextEncoder().encode(schema), (b) =>
@@ -335,7 +345,11 @@ export async function introspectSchema(
       if (row.name === null && rows.length === 1) continue;
       validName(row.name);
       let ddl = row.ddl;
-      if (!pg && row.kind === "BASE TABLE") {
+      if (
+        !pg &&
+        (row.kind === "BASE TABLE" ||
+          (row.kind === "TRIGGER" && triggerTables.has(row.name)))
+      ) {
         const result = await query(
           "SHOW CREATE TABLE " + quote(schema) + "." + quote(row.name),
         );
