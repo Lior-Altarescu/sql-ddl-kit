@@ -25,6 +25,7 @@ jobs:
           node-version: 26
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - run: npm run test:release-gates
       - run: npm run test:kit
       - run: node scripts/api-contracts.mjs
       - run: npm run coverage -w sql-ddl-kit-json-schema

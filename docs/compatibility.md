@@ -22,7 +22,7 @@ The [verification report](../packages/core/VERIFICATION.md) records the exact se
 
 ## Limits
 
-- General queries, triggers, stored programs, grants and complex views are outside the parser's scope. For other use cases, see the [parser comparison](comparison.md).
+- General queries, triggers, stored programs, grants and complex views are outside the parser's scope.
 - Some ALTER variants, partition-bound comparisons, dynamic search paths and cross-schema cascades are incomplete. Check physical index sizes, storage options and extension operator classes on a matching server.
 - The analyzer does not model privileges, lock duration, production row contents or every runtime cast. Successful analysis cannot authorize SQL or guarantee deployment safety.
 - SQL generation targets the input dialect. Cross-dialect translation, automatic migration generation and arbitrary AST edits are outside the tested contract.

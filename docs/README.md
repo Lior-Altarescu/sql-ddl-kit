@@ -36,7 +36,4 @@ Start with [your first table](getting-started.md), or pick the question you need
 
 ## Reference
 
-[Compare four SQL libraries](comparison.md) on six fixed inputs. See which tools preserve expression structure and which handle general queries.
-
-
-For a side-by-side look at the same DDL in four libraries, see the [parser comparison](comparison.md). Use the [public API](../packages/core/API.md) for exported types and functions, the [dialect reference](dialect-reference.md) for detailed rules and the [verification report](../packages/core/VERIFICATION.md) for live database comparisons. For an API change, review the [compatibility policy](../packages/core/COMPATIBILITY.md).
+Use the [public API](../packages/core/API.md) for exported types and functions, the [dialect reference](dialect-reference.md) for detailed rules and the [verification report](../packages/core/VERIFICATION.md) for live database comparisons. For an API change, review the [compatibility policy](../packages/core/COMPATIBILITY.md).

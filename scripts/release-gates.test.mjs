@@ -11,7 +11,21 @@ const manifest = (workspace) =>
 const core = manifest("core");
 const types = manifest("types");
 
-for (const workspace of ["types", "core", "json-schema", "diff"]) {
+const upstream = {
+  types: "ci.yml",
+  core: "publish-types.yml",
+  "json-schema": "publish.yml",
+  diff: "publish.yml",
+};
+
+test("production checks start on pushes to main", () => {
+  assert.match(
+    read(".github/workflows/ci.yml"),
+    /^  push:\n    branches: \[main\]$/m,
+  );
+});
+
+for (const [workspace, parentFile] of Object.entries(upstream)) {
   const pkg = manifest(workspace);
   const file =
     workspace === "core" ? "publish.yml" : `publish-${workspace}.yml`;
@@ -23,17 +37,18 @@ for (const workspace of ["types", "core", "json-schema", "diff"]) {
       yaml,
       /github.repository == 'Lior-Altarescu\/sql-ddl-kit' && github.event.repository.private == false && github.ref == 'refs\/heads\/main'/,
     );
-    const parent =
-      workspace === "types"
-        ? "Production checks"
-        : workspace === "core"
-          ? "Publish approved shared types release"
-          : "Publish approved npm release";
+    const parent = read(".github/workflows/" + parentFile).match(
+      /^name: (.+)$/m,
+    )?.[1];
+    assert.ok(parent, parentFile + " needs a workflow name");
+    assert.ok(
+      yaml.includes(
+        `  workflow_run:\n    workflows: ["${parent}"]\n    branches: [main]\n    types: [completed]`,
+      ),
+      file + " must follow " + parentFile + " on main",
+    );
     const event = workspace === "types" ? "push" : "workflow_run";
     for (const guard of [
-      `workflows: ["${parent}"]`,
-      "branches: [main]",
-      "types: [completed]",
       `github.event.workflow_run.event == '${event}'`,
       "github.event.workflow_run.conclusion == 'success'",
       "github.event.workflow_run.head_repository.full_name == github.repository",
