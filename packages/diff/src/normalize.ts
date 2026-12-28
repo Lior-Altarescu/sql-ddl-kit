@@ -292,6 +292,7 @@ function normalizeConstraint(
   c: Constraint,
   target: Target,
   sessionChanges: boolean,
+  hasValueColumn = false,
 ) {
   if (c.kind === "Identity") c.options = normalizeIdentityOptions(c.options);
   if (
@@ -316,7 +317,13 @@ function normalizeConstraint(
   const implicitUtf8 =
     (c.kind === "Generated" || c.kind === "Check") &&
     implicitUtf8Literals(target, sessionChanges);
-  c.tree = visit(c.tree, mysql, mysql && c.kind === "Default", implicitUtf8);
+  c.tree = visit(
+    c.tree,
+    mysql,
+    mysql && c.kind === "Default",
+    implicitUtf8,
+    c.kind === "Generated" && hasValueColumn,
+  );
 }
 
 // SHOW CREATE adds introducers in generated columns, checks and functional keys.
@@ -344,11 +351,19 @@ function visit(
   mysql: boolean,
   preserveGroup = false,
   implicitUtf8 = false,
+  valueIsColumn = false,
 ): Expression {
   const child = (expr: Expression, grouped = false) =>
-    visit(expr, mysql, grouped, implicitUtf8);
+    visit(expr, mysql, grouped, implicitUtf8, valueIsColumn);
   while (!preserveGroup && e.kind === "Group") e = e.items[0];
-  if (e.kind === "Reference" && e.quoted && !specialReference(e.name[0]))
+  // SHOW CREATE quotes VALUE when it refers to a local column. Keep bare
+  // functions such as CURRENT_DATE distinct even with a namesake column.
+  if (
+    e.kind === "Reference" &&
+    e.quoted &&
+    (!specialReference(e.name[0]) ||
+      (valueIsColumn && e.name.length === 1 && /^value$/i.test(e.name[0])))
+  )
     e.quoted = false;
   // MySQL prints the built-in MOD(a,b) as (a % b). Retain operand order
   // and grouping encoded in the tree, and leave qualified routines alone.
@@ -528,6 +543,9 @@ export function normalizeSchema(
         for (const name of c.columns) primary.add(name);
       normalizeConstraint(c, target, schema.sessionChanges.length > 0);
     }
+    const hasValueColumn =
+      target.dialect === "mysql" &&
+      t.columns.some((col) => /^value$/i.test(col.name));
     for (const col of t.columns) {
       const builtin =
         col.dataType.builtIn &&
@@ -552,7 +570,12 @@ export function normalizeSchema(
           ["NotNull", "Identity", "AutoIncrement"].includes(c.kind),
         );
       col.constraints = col.constraints.filter((c) => {
-        normalizeConstraint(c, target, schema.sessionChanges.length > 0);
+        normalizeConstraint(
+          c,
+          target,
+          schema.sessionChanges.length > 0,
+          hasValueColumn,
+        );
         if (
           builtin &&
           target.dialect === "mysql" &&

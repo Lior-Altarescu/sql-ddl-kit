@@ -508,3 +508,42 @@ test("preserve database collation differences and reverse only new indexes", () 
     table("v decimal(6,2) default 0.5"),
   );
 });
+
+test("MySQL generated expressions resolve value as a declared column", () => {
+  const generated = (expression) =>
+    table(
+      "value INT, calculated INT GENERATED ALWAYS AS (" +
+        expression +
+        ") STORED",
+    );
+  const stored = generated("(`value` + 1)");
+  const result = diffSchemas(stored, generated("value + 1"), target, opts);
+  assert.equal(result.sql, "");
+  assert.equal(result.identical, true);
+  assert.match(
+    diffSchemas(stored, generated("value + 2"), target, opts).sql,
+    /MODIFY COLUMN/,
+  );
+  assert.equal(
+    diffSchemas(
+      generated("abs(`value`)"),
+      generated("ABS(value)"),
+      target,
+      opts,
+    ).sql,
+    "",
+  );
+});
+
+test("a quoted column remains distinct from a bare MySQL function", () => {
+  const ddl = (expr) =>
+    table(
+      "`current_date` INT, calculated INT GENERATED ALWAYS AS (" +
+        expr +
+        ") STORED",
+    );
+  assert.match(
+    diffSchemas(ddl("`current_date`"), ddl("current_date"), target, opts).sql,
+    /MODIFY COLUMN/,
+  );
+});

@@ -350,6 +350,19 @@ try {
     ).sql,
     /COMMENT/,
   );
+  const calculated = requested(
+    "value INT, calculated INT GENERATED ALWAYS AS (value + 1) STORED",
+  );
+  await seed(calculated, "(10,DEFAULT)");
+  assert.equal((await converge(calculated)).sql, "");
+  assert.match(
+    (await converge(calculated.replace("+ 1", "+ 2"))).sql,
+    /MODIFY COLUMN/,
+  );
+  assert.deepEqual(await db.query("SELECT calculated FROM populated"), [
+    { calculated: "12" },
+  ]);
+
   const modulo = requested(
     "i INT,x TINYINT UNSIGNED GENERATED ALWAYS AS (MOD(i,7)) STORED NOT NULL",
   );
