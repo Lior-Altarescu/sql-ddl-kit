@@ -418,6 +418,8 @@ MySQL rejects MariaDB temporal definitions and UCA 14.0 collations. The diff ref
 For a partial schema, pass parent DDL or a schema snapshot as `referenceSchema`. The planner uses it only to resolve foreign keys to tables outside both inputs. It never schedules changes to those external tables. Missing parents or referenced columns still require manual review. MySQL plans also check foreign key types, integer signedness and effective string collations. A mismatch raises `MigrationReviewError`. A child-only snapshot can use the same option. Include the referenced primary or unique key in the parent definition. Verify that the external definitions match the deployed database.
 
 ```js
+import { diffSchemas } from "sql-ddl-kit-diff";
+
 const plan = diffSchemas(
   "CREATE TABLE t(id INT PRIMARY KEY, c INT);",
   "CREATE TABLE t(id INT PRIMARY KEY, c INT, FOREIGN KEY(c) REFERENCES p(id));",

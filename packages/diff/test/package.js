@@ -150,6 +150,7 @@ try {
     ...cases,
     "sandbox.js",
     "expression-fixtures.js",
+    "mysql-partition-cases.js",
     "seeded-pairs.js",
   ])
     copyFileSync(join("test", f), join(suite, f));
