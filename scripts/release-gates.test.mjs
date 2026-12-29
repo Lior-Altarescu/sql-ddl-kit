@@ -2,7 +2,11 @@ import { candidate } from "./npm-candidate.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { approve, checkDependencies } from "./release-gates.mjs";
+import {
+  approve,
+  checkDependencies,
+  waitForPublication,
+} from "./release-gates.mjs";
 
 const read = (path) =>
   readFileSync(new URL("../" + path, import.meta.url), "utf8");
@@ -186,4 +190,46 @@ test("auto releases fail closed on registry failures or unrecognized packages", 
     await assert.rejects(
       candidate("core", { ...core, private: false }, request),
     );
+});
+
+test("a newly published dependency must resolve at its exact registry URL", async () => {
+  const url = "https://registry.npmjs.org/" + types.name + "/" + types.version;
+  let calls = 0;
+  const waits = [];
+  await checkDependencies("core", core, async (requested) =>
+    waitForPublication(
+      requested,
+      async (actual, options) => {
+        assert.equal(actual, url);
+        assert.equal(options.redirect, "error");
+        return ++calls === 3
+          ? Response.json(types)
+          : new Response(null, { status: 404 });
+      },
+      async (ms) => waits.push(ms),
+    ),
+  );
+  assert.deepEqual(waits, [30000, 30000]);
+});
+test("registry propagation waits are bounded and other failures stop immediately", async () => {
+  for (const [status, max] of [
+    [404, 12],
+    [403, 0],
+    [500, 0],
+  ]) {
+    let waits = 0;
+    await assert.rejects(
+      checkDependencies("core", core, (url) =>
+        waitForPublication(
+          url,
+          async () => new Response(null, { status }),
+          async () => {
+            waits++;
+          },
+        ),
+      ),
+      new RegExp("HTTP " + status),
+    );
+    assert.equal(waits, max);
+  }
 });

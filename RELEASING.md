@@ -8,6 +8,8 @@ Bump the intended package to a new stable `major.minor.patch` version. Update de
 
 GitHub skips locked packages and versions already present on npm. The automatic path refuses unpublished downgrades, prereleases, missing packages and unverified registry responses. It reconsiders pending versions after subsequent successful pushes, including documentation changes. The `npm-production` environment accepts only the `main` branch. No additional deployment approval is required. No version is generated automatically.
 
+When npm returns HTTP 404 for a newly published dependency, the release job waits 30 seconds between checks for up to 12 retries. It still requires the exact version before publishing. Other HTTP errors stop the job immediately.
+
 For recovery, use GitHub Actions to dispatch the affected package workflow on `main` with the exact manifest version. A manual run releases only that package. Retry any remaining packages in dependency order.
 
 ## Review locally

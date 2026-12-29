@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { setTimeout as delay } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 
 const packages = {
@@ -28,6 +29,22 @@ export function approve(workspace, version, pkg) {
     throw new Error(
       "Expected an explicitly unlocked package at the approved stable version",
     );
+  }
+}
+
+// npm can return 404 for several minutes after a successful upstream
+// publish. Retry only the read. Never resubmit a publication or relax the
+// exact name and version checks below.
+export async function waitForPublication(url, request = fetch, pause = delay) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await request(url, {
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
+    });
+    if (response.status !== 404 || attempt === 12) return response;
+    await response.body?.cancel();
+    console.warn("Waiting for npm to serve " + url);
+    await pause(30000);
   }
 }
 
@@ -72,7 +89,9 @@ if (
       execFileSync("tar", ["-xOf", file, "package/package.json"]),
     );
     approve(workspace, version, packed);
-    await checkDependencies(workspace, packed);
+    await checkDependencies(workspace, packed, (url) =>
+      waitForPublication(url),
+    );
   } else if (stage !== "approval") {
     throw new Error("Expected approval or archive");
   }
