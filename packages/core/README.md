@@ -126,6 +126,6 @@ Pin the server version to select the correct type and function catalog. [API ref
 
 The parser targets table DDL and supported migrations. It does not execute SQL, translate dialects, parse general queries or generate migrations from a diff. Server settings, privileges, extension code and data can affect execution.
 
-For untrusted SQL set `maxInputLength` and `maxTokens`. Both default to unlimited. Bound standalone JSON paths separately and use process isolation for strict resource limits.
+For untrusted SQL set `maxInputLength` and `maxTokens`. SQL defaults to 16,777,216 UTF-16 code units and 1,000,000 tokens. Standalone JSON paths default to 1,048,576 code units and 524,288 tokens. Raise the limits explicitly for larger trusted inputs. Use process isolation for strict resource limits.
 
 [Compatibility details](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/compatibility.md) · [Security policy](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/SECURITY.md) · [Changelog](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/CHANGELOG.md)

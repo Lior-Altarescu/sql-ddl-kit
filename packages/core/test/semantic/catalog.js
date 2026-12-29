@@ -67,7 +67,9 @@ async function mysql(run) {
     "EXTRACT",
   ]);
   for (const [, row] of page.matchAll(/<th scope="row">([\s\S]*?)<\/th>/g)) {
-    for (const [, name] of row.replace(/<[^>]+>/g, "").matchAll(/\b(\w+)\(\)/g))
+    for (const [, name] of row.matchAll(
+      /\b([A-Za-z_][A-Za-z_0-9]*)\(\)(?=<|\s|$)/g,
+    ))
       names.add(name.toUpperCase());
   }
   for (const n of ["IN", "OF"]) names.delete(n);

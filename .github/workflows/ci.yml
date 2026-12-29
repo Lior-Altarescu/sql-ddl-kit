@@ -18,7 +18,10 @@ jobs:
   security:
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -30,6 +33,12 @@ jobs:
           "$HOME/.local/bin/gitleaks" git --redact --no-banner .
       - if: github.event_name == 'pull_request'
         uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
+
+      - name: Require CodeQL before releasing from main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: node scripts/check-codeql.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   suites:
     if: github.event.repository.private == false
@@ -82,6 +91,7 @@ jobs:
         name: Audit dependencies and scan the npm archive
         run: |
           bash scripts/install-gitleaks.sh
+          npm audit signatures
           npm run security:check
           npm run pack:types
       - if: matrix.node != 26

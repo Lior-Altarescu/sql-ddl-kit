@@ -323,7 +323,10 @@ function numericDefault(tree: Expression): Expression {
   const match = /^([+-]?)([0-9]*)(?:\.([0-9]*))?$/.exec(sign + text);
   if (!match || !(match[2] || match[3])) return tree;
   const whole = match[2].replace(/^0+/, "") || "0";
-  const fraction = (match[3] ?? "").replace(/0+$/, "");
+  const digits = match[3] ?? "";
+  let end = digits.length;
+  while (end && digits[end - 1] === "0") end--;
+  const fraction = digits.slice(0, end);
   const negative = match[1] === "-" && (whole !== "0" || fraction);
   return {
     ...value,
@@ -335,7 +338,8 @@ function numericDefault(tree: Expression): Expression {
 function mysqlActions(actions: string) {
   return actions
     .toUpperCase()
-    .split(/\s+(?=ON )/)
+    .replace(/\s+/g, " ")
+    .split(/ (?=ON )/)
     .filter((a) => !/^ON (UPDATE|DELETE) NO ACTION$/.test(a))
     .sort()
     .join(" ");

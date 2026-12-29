@@ -107,12 +107,13 @@ export function attributes(target: Target, version: string) {
     let name = s
       .trim()
       .replace(
-        /\s+(?:unsigned|signed|zerofill|charset|character set|collate)\b.*/i,
+        /\s(?:unsigned|signed|zerofill|charset|character set|collate)\b[\s\S]*/i,
         "",
       );
+    name = name.trimEnd();
     if (pg) {
       const parts = (
-        name.replace(/\(.*$/, "").match(/"(?:[^"]|"")*"|[^.]+/g) ?? []
+        name.split("(", 1)[0].match(/"(?:[^"]|"")*"|[^.]+/g) ?? []
       ).map((x) =>
         x.startsWith('"') ? unquote(x).replaceAll('""', '"') : x.toLowerCase(),
       );

@@ -68,7 +68,7 @@ Pass a `DatabaseConfig` to the constructor or to individual functions. Pin the v
 
 In TypeScript, use `const pg = { dialect: "postgresql", version: "19" } satisfies PostgreSQLConfig` with `import type { PostgreSQLConfig } from "sql-ddl-kit"`. See `MysqlSettings` and `PostgresSettings` for dialect options.
 
-The SQL lexer accepts optional nonnegative safe integers `maxInputLength` (UTF-16 code units including comments) and `maxTokens` (SQL tokens across the input). Both default to unlimited. These bounds do not cap memory or elapsed time.
+The SQL lexer accepts optional nonnegative safe integers `maxInputLength` (UTF-16 code units including comments) and `maxTokens` (SQL tokens across the input). SQL defaults to 16,777,216 UTF-16 code units and 1,000,000 tokens. Standalone JSON paths default to 1,048,576 code units and 524,288 tokens. Raise the limits explicitly for larger trusted inputs. These bounds do not cap memory or elapsed time.
 
 SQL expressions have a depth limit of 150, including chains of binary and
 postfix operators. JSON path expressions have a depth limit of 100. Flat path

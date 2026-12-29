@@ -58,7 +58,7 @@ export function expressionSize(
     return copy(a);
   if (e.kind === "Cast") return declaredSize(type, e.dataType.arguments, pg);
   if (e.kind === "Literal") {
-    if (/^\d*\.?\d+$/.test(e.text))
+    if (/^(?:\d+|\d*\.\d+)$/.test(e.text))
       return {
         precision: e.text.replace(".", "").length,
         scale: e.text.split(".")[1]?.length ?? 0,

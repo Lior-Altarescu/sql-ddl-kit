@@ -45,6 +45,6 @@ try {
 { "offset": 16, "line": 1, "column": 17 }
 ```
 
-For user-supplied input, configure `maxInputLength` in UTF-16 code units and `maxTokens` across the entire input. Both default to unlimited. See the [security policy](../SECURITY.md) for isolation guidance. Generate SQL only from trusted inputs and trees, and verify the result on the target server.
+For user-supplied input, configure `maxInputLength` in UTF-16 code units and `maxTokens` across the entire input. SQL defaults to 16,777,216 UTF-16 code units and 1,000,000 tokens. Standalone JSON paths default to 1,048,576 code units and 524,288 tokens. Raise the limits explicitly for larger trusted inputs. See the [security policy](../SECURITY.md) for isolation guidance. Generate SQL only from trusted inputs and trees, and verify the result on the target server.
 
 [All guides](README.md) · [Replay migrations](migrations.md)

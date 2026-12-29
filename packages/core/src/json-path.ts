@@ -5,8 +5,8 @@ import type {
   DynamicJsonPath,
 } from "sql-ddl-kit-types";
 export type { JsonSegment, JsonPath, DynamicJsonPath } from "sql-ddl-kit-types";
-import { readPath } from "./path-expression.js";
-import type { Target } from "./dialects/index.js";
+import { quotedEnd, readPath } from "./path-expression.js";
+import { validateLimits, type Target } from "./dialects/index.js";
 import type { Expression } from "./parser/expression.js";
 
 const property = (name: string): JsonSegment => ({ kind: "Property", name });
@@ -14,7 +14,17 @@ function path(raw: string, parts: JsonSegment[]): JsonPath {
   return { kind: "JsonPath", raw, segments: [{ kind: "Root" }, ...parts] };
 }
 export function parseJsonPath(raw: string, target: Target): JsonPath {
-  return readPath(raw, target.dialect === "postgresql");
+  validateLimits(target);
+  checkPathLength(raw.length, target);
+  return readPath(
+    raw,
+    target.dialect === "postgresql",
+    target.maxTokens ?? 524_288,
+  );
+}
+function checkPathLength(length: number, target: Target) {
+  if (length > (target.maxInputLength ?? 1_048_576))
+    throw new SyntaxError("JSON path input length limit exceeded");
 }
 function unwrap(e: Expression): Expression {
   while (e.kind === "Cast" || e.kind === "Group")
@@ -44,21 +54,35 @@ function stringLiteral(input: string, pg: boolean, noEscapes: boolean) {
         );
   }
 }
-function arrayKeys(raw: string) {
+function arrayKeys(raw: string, limit = 524_288) {
   raw = raw.trim();
   if (/^\{\s*\}$/.test(raw)) return [];
   if (!raw.startsWith("{") || !raw.endsWith("}")) return;
   const keys: string[] = [];
-  // Unquoted fields consume their own spaces. Overlapping whitespace
-  // quantifiers cause cubic backtracking on malformed arrays.
-  const token = /(?:\s*"((?:[^"\\]|\\.)*)"\s*|((?:[^,"{}\\]|\\.)+))([,}])/gy;
-  token.lastIndex = 1;
-  while (token.lastIndex < raw.length) {
-    const m = token.exec(raw);
-    if (!m || m[2]?.trim() === "" || m[2]?.trim().toUpperCase() === "NULL")
-      return;
-    keys.push((m[1] ?? m[2].trim()).replace(/\\(.)/gs, "$1"));
-    if (m[3] === "}") return token.lastIndex === raw.length ? keys : undefined;
+  let i = 1;
+  while (i < raw.length) {
+    while (/\s/.test(raw[i])) i++;
+    let field: string;
+    if (raw[i] === '"') {
+      const end = quotedEnd(raw, i);
+      if (end < 0) return;
+      field = raw.slice(i + 1, end - 1);
+      i = end;
+      while (/\s/.test(raw[i])) i++;
+    } else {
+      const start = i;
+      while (i < raw.length && !/[,"{}]/.test(raw[i])) {
+        if (raw[i] === "\\") i++;
+        i++;
+      }
+      field = raw.slice(start, i).trimEnd();
+      if (!field || field.toUpperCase() === "NULL") return;
+    }
+    if (keys.length === limit)
+      throw new SyntaxError("JSON path token limit exceeded");
+    keys.push(field.replace(/\\(.)/gs, "$1"));
+    if (raw[i] === "}") return i === raw.length - 1 ? keys : undefined;
+    if (raw[i++] !== ",") return;
   }
 }
 function pgKeys(keys: string[], raw: string) {
@@ -104,14 +128,27 @@ export function resolveJsonPath(
 ): JsonPath {
   if (spec.format === "path" && typeof value === "string")
     return parseJsonPath(value, target);
+  validateLimits(target);
+  const limit = target.maxTokens ?? 524_288;
+  if ((Array.isArray(value) ? value.length : 1) > limit)
+    throw new SyntaxError("JSON path token limit exceeded");
+  if (Array.isArray(value)) {
+    let length = 0;
+    for (const key of value) {
+      if (typeof key !== "string")
+        throw new TypeError("Invalid runtime JSON path value");
+      length += key.length;
+      checkPathLength(length, target);
+    }
+  } else checkPathLength(String(value).length, target);
   if (spec.format === "key") {
     if (typeof value === "string") return path(value, [property(value)]);
     if (typeof value === "number" && Number.isSafeInteger(value))
       return path(String(value), [{ kind: "ArrayIndex", index: value }]);
   }
   if (spec.format === "keys") {
-    const keys = typeof value === "string" ? arrayKeys(value) : value;
-    if (Array.isArray(keys) && keys.every((key) => typeof key === "string"))
+    const keys = typeof value === "string" ? arrayKeys(value, limit) : value;
+    if (Array.isArray(keys))
       return pgKeys(
         keys,
         typeof value === "string" ? value : JSON.stringify(keys),
