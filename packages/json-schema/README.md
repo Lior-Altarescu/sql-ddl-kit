@@ -1,8 +1,10 @@
-![SQL DDL Kit JSON Schema generator](https://raw.githubusercontent.com/Lior-Altarescu/sql-ddl-kit/main/docs/assets/json-schema.svg)
+![SQL DDL Kit JSON Schema generator](https://lior-altarescu.github.io/sql-ddl-kit/guides/assets/json-schema.svg)
 
 # sql-ddl-kit-json-schema
 
 [![sql-ddl-kit-json-schema on npm](https://img.shields.io/npm/v/sql-ddl-kit-json-schema?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-json-schema)
+
+[Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Conversion guide](https://lior-altarescu.github.io/sql-ddl-kit/guides/row-schemas.html)
 
 Generate JSON Schema Draft 2020-12 or Draft 7 from MySQL or PostgreSQL DDL. Each table becomes a schema for a complete row.
 
@@ -88,6 +90,6 @@ console.log(JSON.stringify(schemas.authors.properties.email));
 
 MySQL 8.4, 9.7, 26.7 and 26.10 · PostgreSQL 18 and 19. Complete rows include identity, defaulted and generated columns. Define a separate schema for partial updates. Inspect `diagnostics` for conversion limits. The database still enforces unique indexes, foreign keys and constraints that depend on other rows.
 
-[Conversion options and limits](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/row-schemas.md) · [Core parser](https://www.npmjs.com/package/sql-ddl-kit) · [Migration previews](https://www.npmjs.com/package/sql-ddl-kit-diff) · [Shared types](https://www.npmjs.com/package/sql-ddl-kit-types)
+[Conversion options and limits](https://lior-altarescu.github.io/sql-ddl-kit/guides/row-schemas.html) · [Core parser](https://www.npmjs.com/package/sql-ddl-kit) · [Migration previews](https://www.npmjs.com/package/sql-ddl-kit-diff) · [Shared types](https://www.npmjs.com/package/sql-ddl-kit-types)
 
-[Upgrade to 1.0 and review compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-1.md)
+[Upgrade to 1.0 and review compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/migration-1.html)

@@ -21,7 +21,7 @@
     "directory": "packages/types"
   },
   "private": false,
-  "homepage": "https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/packages/types#readme",
+  "homepage": "https://lior-altarescu.github.io/sql-ddl-kit/",
   "bugs": {
     "url": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues"
   },
