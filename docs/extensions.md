@@ -61,8 +61,7 @@ const report = validateSchema(`
 
 console.log(JSON.stringify({
   valid: report.valid, types: report.columns.map(column => column.type)
-}));
-// => { "valid": true, "types": ["vector", "citext", "hstore", "integer"] }
+})); // => { "valid": true, "types": ["vector", "citext", "hstore", "integer"] }
 ```
 
 Store manifests privately. Object names, defaults and constraint literals can be sensitive. Refresh after changes to installed extensions, visibility, locales or server version. Core signatures come from the matching major version bundled with the package.

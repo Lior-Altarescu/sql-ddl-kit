@@ -51,8 +51,7 @@ const { schemas } = generateJsonSchema(
 const validate = new Ajv2020().compile(schemas.authors);
 const complete = validate({ id: 7, email: null });
 const missing = validate({ id: 7 });
-console.log(JSON.stringify({ complete, missing, reason: validate.errors[0].keyword }));
-// => { "complete": true, "missing": false, "reason": "required" }
+console.log(JSON.stringify({ complete, missing, reason: validate.errors[0].keyword })); // => { "complete": true, "missing": false, "reason": "required" }
 ```
 
 ## Preserve exact values
@@ -67,8 +66,7 @@ const { schemas } = generator.generate(
   "CREATE TABLE books(id BIGINT PRIMARY KEY, total DECIMAL(12,2) NOT NULL);"
 );
 const fields = schemas.books.properties;
-console.log(JSON.stringify({ id: fields.id.type, total: fields.total.type }));
-// => { "id": "string", "total": "string" }
+console.log(JSON.stringify({ id: fields.id.type, total: fields.total.type })); // => { "id": "string", "total": "string" }
 ```
 
 ## Follow a migration
@@ -82,8 +80,7 @@ const { schemas } = generateJsonSchema(`
   CREATE TABLE authors(id INT PRIMARY KEY);
   ALTER TABLE authors ADD COLUMN email TEXT;
 `, { dialect: "postgresql", version: "18" });
-console.log(JSON.stringify(schemas.authors.properties.email));
-// => { "type": ["string", "null"] }
+console.log(JSON.stringify(schemas.authors.properties.email)); // => { "type": ["string", "null"] }
 ```
 
 ## Supported databases and limits

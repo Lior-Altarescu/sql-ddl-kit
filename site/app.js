@@ -55,7 +55,7 @@ function editor(input, pre, position) {
   input.onkeydown = (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
-      run();
+      runAndReveal();
     }
   };
   return paint;
@@ -76,7 +76,7 @@ function cancel(stop = true) {
   copy.textContent = "Copy result";
   output.replaceChildren();
 }
-function render({ value, error, risk }) {
+function render({ value, error, risk, columns }) {
   clearTimeout(timeout);
   output.classList.toggle("error", !!error);
   result =
@@ -91,6 +91,16 @@ function render({ value, error, risk }) {
         ? "Migration preview"
         : "Ready";
   if (error || view !== "Schema") {
+    if (columns?.length) {
+      const list = add(output, "ul", "");
+      list.className = "changes";
+      for (const { action, name } of columns) {
+        const item = add(list, "li", "");
+        item.className = action.toLowerCase();
+        add(item, "strong", action + " ");
+        add(item, "code", name);
+      }
+    }
     add(output, "pre", result);
     for (const reason of new Set(risk)) add(output, "p", reason);
   } else {
@@ -169,7 +179,17 @@ function changeDb() {
   if (!dirty) load();
   else run();
 }
-get("run").onclick = run;
+function reveal() {
+  const heading = get("migration");
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "start" });
+}
+function runAndReveal() {
+  run();
+  if (view === "Diff" && matchMedia("(max-width: 890px)").matches) reveal();
+}
+get("jump").onclick = reveal;
+get("rerun").onclick = get("run").onclick = runAndReveal;
 get("reset").onclick = load;
 get("compare").onclick = () => {
   if (view === "Diff") selectView(previous);

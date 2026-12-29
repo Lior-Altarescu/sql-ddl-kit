@@ -36,8 +36,7 @@ const db = buildSchema(`
   ALTER TABLE books ADD COLUMN status VARCHAR(12) NOT NULL;
 `, { dialect: "postgresql", version: "18" });
 
-console.log(db.getTable("books").columns.map(c => c.name).join(", "));
-// => id, status
+console.log(db.getTable("books").columns.map(c => c.name).join(", ")); // => id, status
 ```
 
 Use `buildSchema` for the final state. To see the individual statements in execution order, use `parse` instead.
@@ -50,8 +49,7 @@ const sql = `
   ALTER TABLE books ADD COLUMN status VARCHAR(12) NOT NULL;
 `;
 const statements = parse(sql, { dialect: "mysql", version: "8.4" });
-console.log(statements.map(s => s.kind).join(", "));
-// => CreateTable, AlterTable
+console.log(statements.map(s => s.kind).join(", ")); // => CreateTable, AlterTable
 ```
 
 ### MySQL and PostgreSQL
@@ -75,8 +73,7 @@ const report = validateSchema(
   "CREATE TABLE books (id INT PRIMARY KEY, CHECK (price >= 0));",
   { dialect: "mysql", version: "8.4" }
 );
-console.log(report.diagnostics.map(d => d.code).join(", "));
-// => UNKNOWN_COLUMN
+console.log(report.diagnostics.map(d => d.code).join(", ")); // => UNKNOWN_COLUMN
 ```
 
 ## Trace dependencies
@@ -96,8 +93,7 @@ const schema = buildSchema(`
 
 const graph = schema.dependencyGraph;
 const status = graph.column("books", "status");
-console.log(graph.dependentsOf(status.id).map(node => node.name).join(", "));
-// => idx_status
+console.log(graph.dependentsOf(status.id).map(node => node.name).join(", ")); // => idx_status
 ```
 
 ## Preview a migration
@@ -135,8 +131,7 @@ import { diffSchemas } from "sql-ddl-kit-diff";
 const stored = "CREATE TABLE books (id INT PRIMARY KEY, illustrated TINYINT(1) NOT NULL DEFAULT '0');";
 const desired = "CREATE TABLE books (id INT PRIMARY KEY, illustrated BOOLEAN NOT NULL DEFAULT FALSE);";
 const plan = diffSchemas(stored, desired, { dialect: "mysql", version: "8.4" });
-console.log(plan.identical ? "No changes" : plan.sql);
-// => No changes
+console.log(plan.identical ? "No changes" : plan.sql); // => No changes
 ```
 
 ## Generate JSON Schema
@@ -152,8 +147,7 @@ import { generateJsonSchema } from "sql-ddl-kit-json-schema";
 
 const ddl = "CREATE TABLE books (id INT PRIMARY KEY, status VARCHAR(12) NOT NULL);";
 const { schemas } = generateJsonSchema(ddl, { dialect: "mysql", version: "8.4" });
-console.log(JSON.stringify(schemas.books.properties.status));
-// => { "type": "string", "maxLength": 12 }
+console.log(JSON.stringify(schemas.books.properties.status)); // => { "type": "string", "maxLength": 12 }
 ```
 
 [Generate row schemas](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/row-schemas.md)
@@ -178,8 +172,7 @@ function missing(schema: Schema, table: string, expected: string[]) {
 
 const db = buildSchema("CREATE TABLE books (id INT PRIMARY KEY);",
   { dialect: "mysql", version: "8.4" });
-console.log(missing(db, "books", ["id", "status"]).join(", "));
-// => status
+console.log(missing(db, "books", ["id", "status"]).join(", ")); // => status
 ```
 
 [Build a typed plugin](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/types/README.md)

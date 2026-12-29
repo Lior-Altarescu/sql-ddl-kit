@@ -29,7 +29,7 @@ node scripts/test-pages.mjs
 python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/pages
 ```
 
-The [Pages workflow](.github/workflows/pages.yml) builds and tests the site on pushes to main. Select GitHub Actions as the Pages source in repository settings, then run **Schema playground** on main for the first deployment. Subsequent main pushes deploy automatically. The site uses the locally built packages. No database or credentials are required.
+The [Pages workflow](.github/workflows/pages.yml) builds and tests the site on pushes to main. Select GitHub Actions as the Pages source in repository settings, then run **Schema playground** on main for the first deployment. Subsequent main pushes deploy automatically. The site uses the locally built packages. Local builds label versions as local. Run `node scripts/build-pages.mjs --published` to check npm latest and provenance metadata against stable GitHub releases. Pages refreshes after verified releases. Guide search is built from Markdown by `node scripts/pages-guides.mjs`. After Jekyll renders the guides, run that script with `finish` and then `verify` to add metadata and check links. No database or credentials are required.
 
 ## Adding dialect behavior
 

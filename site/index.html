@@ -30,8 +30,8 @@
       <div class="intro">
         <div class="hero wrap">
           <div>
-            <a class="eyebrow" href="./guides/migration-1.html"
-              >SQL DDL KIT <span>v1.0</span></a
+            <a class="eyebrow" href="https://www.npmjs.com/package/sql-ddl-kit"
+              >SQL DDL KIT <span>{{sql-ddl-kit}}</span></a
             >
             <h1>See what your<br /><em>SQL builds.</em></h1>
             <p>
@@ -95,8 +95,8 @@
             </button>
           </div>
           <p id="direction" hidden>
-            Edit both definitions and run to preview the SQL that changes the
-            current schema into the desired schema. Nothing is executed.
+            <button id="jump">View migration SQL ↓</button>
+            Preview changes without executing SQL.
           </p>
           <div class="workspace" id="workspace">
             <section class="editor" id="baseline" hidden>
@@ -143,10 +143,15 @@
                 ><button aria-pressed="false">AST</button
                 ><button aria-pressed="false">JSON Schema</button>
               </div>
-              <div class="bar" id="migration" hidden>
-                Migration SQL · Current → Desired
+              <div class="bar" id="migration" tabindex="-1" hidden>
+                Migration SQL <button id="rerun">Run comparison</button>
               </div>
-              <div id="output" tabindex="0" aria-label="Result"></div>
+              <div
+                id="output"
+                role="region"
+                tabindex="0"
+                aria-label="Result"
+              ></div>
               <div class="foot">
                 <span id="status" role="status">Loading…</span
                 ><button id="copy">Copy result</button>
@@ -185,7 +190,7 @@
               Parse DDL, validate references, and inspect tables and indexes.
             </p>
             <a class="npm" href="https://www.npmjs.com/package/sql-ddl-kit"
-              >sql-ddl-kit</a
+              >sql-ddl-kit <span class="badge">{{sql-ddl-kit}}</span></a
             >
           </article>
           <article>
@@ -205,7 +210,8 @@
             <h3><a href="./guides/schema-diff.html">Diff →</a></h3>
             <p>Compare schemas and review migration SQL and data loss risks.</p>
             <a class="npm" href="https://www.npmjs.com/package/sql-ddl-kit-diff"
-              >sql-ddl-kit-diff</a
+              >sql-ddl-kit-diff
+              <span class="badge">{{sql-ddl-kit-diff}}</span></a
             >
           </article>
           <article>
@@ -229,7 +235,8 @@
             <a
               class="npm"
               href="https://www.npmjs.com/package/sql-ddl-kit-json-schema"
-              >sql-ddl-kit-json-schema</a
+              >sql-ddl-kit-json-schema
+              <span class="badge">{{sql-ddl-kit-json-schema}}</span></a
             >
           </article>
           <article>
@@ -256,7 +263,8 @@
             <a
               class="npm"
               href="https://www.npmjs.com/package/sql-ddl-kit-types"
-              >sql-ddl-kit-types</a
+              >sql-ddl-kit-types
+              <span class="badge">{{sql-ddl-kit-types}}</span></a
             >
           </article>
         </div>

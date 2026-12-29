@@ -36,8 +36,7 @@ const path = parseJsonPath(
   { dialect: "postgresql", version: "19" }
 );
 const filter = path.segments.find(step => step.kind === "Filter");
-console.log(JSON.stringify({ operator: filter.predicate.operator }));
-// => { "operator": "&&" }
+console.log(JSON.stringify({ operator: filter.predicate.operator })); // => { "operator": "&&" }
 ```
 
 For a top-level arithmetic or predicate expression, inspect `path.expression`. Its access nodes have their own segments and the top-level `segments` can be empty.
@@ -55,8 +54,7 @@ console.log(JSON.stringify({
   argument: spec.argument,
   builder: call.args[spec.argument].name,
   path: path.raw
-}));
-// => { "argument": 1, "builder": ["CONCAT"], "path": "$.name" }
+})); // => { "argument": 1, "builder": ["CONCAT"], "path": "$.name" }
 ```
 
 `argument` is zero-based. A variadic path can also have a `count`. Supply the evaluated value yourself. The parser does not run `CONCAT` or evaluate predicates. A recognized SQL expression may retain an unsupported literal without path annotations. A direct unsupported `parseJsonPath` call throws `SyntaxError`.

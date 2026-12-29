@@ -36,8 +36,7 @@ const graph = schema.dependencyGraph;
 const column = graph.column("editions", "attributes");
 if (!column) throw new Error("Missing editions.attributes");
 
-console.log(JSON.stringify(graph.dependentsOf(column.id).map(n => n.name)));
-// => ["$.format", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
+console.log(JSON.stringify(graph.dependentsOf(column.id).map(n => n.name))); // => ["$.format", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
 ```
 
 Use `dependenciesOf(id)` to walk in the other direction. IDs are local to a graph. See [dependency traversal](https://lior-altarescu.github.io/sql-ddl-kit/guides/dependency-graph.html) and [dynamic JSON paths](https://lior-altarescu.github.io/sql-ddl-kit/guides/json-paths.html).
@@ -84,8 +83,7 @@ const report = validateSchema(
 console.log(JSON.stringify({
   valid: report.valid,
   issues: report.diagnostics.map(d => d.code)
-}));
-// => { "valid": false, "issues": ["UNKNOWN_COLUMN"] }
+})); // => { "valid": false, "issues": ["UNKNOWN_COLUMN"] }
 ```
 
 | `report.valid` | What to do |

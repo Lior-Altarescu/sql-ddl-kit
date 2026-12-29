@@ -26,6 +26,12 @@
     </header>
     <div class="wrap reader">
       <nav aria-label="Guides">
+        <div role="search" hidden id="search">
+          <label for="query">Search guides</label>
+          <input type="search" id="query" placeholder="Try “foreign key”" autocomplete="off" />
+          <div id="matches" role="status"></div>
+          <div id="hits"></div>
+        </div>
         <details open>
           <summary>Browse guides</summary>
           <h2>Start here</h2>

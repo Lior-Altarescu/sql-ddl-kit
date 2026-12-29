@@ -15,8 +15,7 @@ const desired = "CREATE TABLE authors(id INT PRIMARY KEY, email_address VARCHAR(
 const diff = new SchemaDiff({ dialect: "postgresql", version: "18" });
 const result = diff.compare(current, desired);
 
-console.log(result.sql);
-// => ALTER TABLE "authors" DROP COLUMN "email", ADD COLUMN "email_address" VARCHAR(80);
+console.log(result.sql); // => ALTER TABLE "authors" DROP COLUMN "email", ADD COLUMN "email_address" VARCHAR(80);
 ```
 
 **This example discards the stored addresses.** The comparator matches columns by name in both dialects. Identical types, positions and index names cannot establish a rename. The result has `risk.level: "critical"`, separate drop and add entries, and `rollbackSQL: null`. For a confirmed rename, see [the explicit API](#review-a-possible-rename).
@@ -143,8 +142,7 @@ const current = "CREATE TABLE authors(id INT, email VARCHAR(80));";
 const desired = "CREATE TABLE authors(id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(80));";
 
 const diff = new SchemaDiff({ dialect: "mysql", version: "8.4" });
-console.log(diff.compare(current, desired).sql);
-// => ALTER TABLE `authors` MODIFY COLUMN `id` INT AUTO_INCREMENT, ADD PRIMARY KEY (`id`);
+console.log(diff.compare(current, desired).sql); // => ALTER TABLE `authors` MODIFY COLUMN `id` INT AUTO_INCREMENT, ADD PRIMARY KEY (`id`);
 ```
 
 Review existing IDs for duplicates, nulls and zero values before applying this change. A single statement can still rebuild the table.
@@ -312,8 +310,7 @@ console.log(JSON.stringify({
   column: change.name,
   from: change.before.dataType.arguments,
   to: change.after.dataType.arguments
-}));
-// => {"column":["title"],"from":["120"],"to":["60"]}
+})); // => {"column":["title"],"from":["120"],"to":["60"]}
 ```
 
 The new definition allows shorter titles. Check existing values before applying the change. The diff engine has no connection to your data.
@@ -335,8 +332,7 @@ console.table(plan.suggestions);
 
 // Only supply a mapping after confirming intent.
 const renames = [{ object: "column", table: ["books"], from: "title", to: "label" }];
-console.log(diffSchemas(before, after, config, { renames }).sql);
-// => ALTER TABLE "books" RENAME COLUMN "title" TO "label";
+console.log(diffSchemas(before, after, config, { renames }).sql); // => ALTER TABLE "books" RENAME COLUMN "title" TO "label";
 ```
 
 For a table rename, use `{ object: "table", from: ["public", "books"], to: ["public", "editions"] }`. Column mappings use the original table name. Mappings must be one-to-one within a namespace. Occupied destinations, chains and swaps require a separate migration.
@@ -586,8 +582,7 @@ console.log(JSON.stringify({
   objects: desired.objects.map(o => o.object),
   identical: plan.identical,
   unchecked: kit.validate(desired).unvalidatedObjects
-}));
-// => {"objects":["privilege"],"identical":false,"unchecked":["privilege"]}
+})); // => {"objects":["privilege"],"identical":false,"unchecked":["privilege"]}
 ```
 
 `schema.objects` is optional. Extended definitions are frozen with the table model. PostgreSQL inheritance exposes inherited columns to row consumers while preserving the declared column list for DDL generation. Literal seed rows expose a redacted description and row count. The source still requires `ignoreSourceInserts: true` to compare. Destination inserts are rejected. MySQL definer functions still require a matching `mysqlDefiner` in the comparison options. Stored object definitions and the original input may contain sensitive SQL.

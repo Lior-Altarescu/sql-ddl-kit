@@ -24,8 +24,7 @@ import { diffSchemas } from "sql-ddl-kit-diff";
 const current = "CREATE TABLE authors(id INT PRIMARY KEY, email TEXT NOT NULL);";
 const desired = current + " CREATE INDEX email_search ON authors(lower(email));";
 const plan = diffSchemas(current, desired, { dialect: "postgresql", version: "18" });
-console.log(plan.sql);
-// => CREATE INDEX "email_search" ON "authors" (lower("email"));
+console.log(plan.sql); // => CREATE INDEX "email_search" ON "authors" (lower("email"));
 ```
 
 A regular PostgreSQL index build can block writes. Inspect `plan.risk.changes` and review the expected locks before scheduling it.
@@ -44,8 +43,7 @@ const renames = [
   { object: "column", table: ["authors"], from: "email", to: "email_address" }
 ];
 
-console.log(diffSchemas(current, desired, target, { renames }).sql);
-// => ALTER TABLE "authors" RENAME COLUMN "email" TO "email_address";
+console.log(diffSchemas(current, desired, target, { renames }).sql); // => ALTER TABLE "authors" RENAME COLUMN "email" TO "email_address";
 ```
 
 ## Avoid a repeated MySQL migration
@@ -58,8 +56,7 @@ import { diffSchemas } from "sql-ddl-kit-diff";
 const stored = "CREATE TABLE book_stock(quantity INT NOT NULL DEFAULT '0');";
 const requested = "CREATE TABLE book_stock(quantity INT NOT NULL DEFAULT 0);";
 const plan = diffSchemas(stored, requested, { dialect: "mysql", version: "8.4" });
-console.log(JSON.stringify({ identical: plan.identical, sql: plan.sql }));
-// => { "identical": true, "sql": "" }
+console.log(JSON.stringify({ identical: plan.identical, sql: plan.sql })); // => { "identical": true, "sql": "" }
 ```
 
 Check `identical` before treating empty SQL as a match. A change needing manual review can also produce empty SQL.
