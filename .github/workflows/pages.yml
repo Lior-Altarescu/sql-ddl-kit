@@ -2,6 +2,7 @@ name: Schema playground
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
   # Releases recorded with GITHUB_TOKEN do not emit downstream release events.
   workflow_run:
@@ -34,7 +35,8 @@ jobs:
     needs: refresh
     if: >-
       ${{ !cancelled() && (github.event_name != 'workflow_run' || needs.refresh.outputs.published == 'true') &&
-      github.ref == 'refs/heads/main' && github.event.repository.private == false }}
+      (github.event_name == 'pull_request' || github.ref == 'refs/heads/main') &&
+      github.event.repository.private == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -55,16 +57,21 @@ jobs:
       - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697
         with:
           source: ./dist/guide-source
-          destination: ./dist/pages/guides
+          destination: ./dist/rendered-guides
+      # The Jekyll container owns its output. Edit a copy owned by the runner.
+      - run: cp -R dist/rendered-guides dist/pages/guides
       - run: node scripts/pages-guides.mjs finish
       - run: node scripts/pages-guides.mjs verify
-      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/pages
           retention-days: 1
   deploy:
     needs: build
-    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event.repository.has_pages || github.event_name == 'workflow_dispatch') }}
+    if: >-
+      ${{ !cancelled() && needs.build.result == 'success' && github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' && (github.event.repository.has_pages || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
