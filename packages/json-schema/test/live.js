@@ -309,34 +309,34 @@ async function exercise(server) {
   );
   run(editions);
   const readDoc = validate(editions, "editions");
-  readDoc({ metadata: {} }, false);
-  readDoc({ id: 1, metadata: {} }, false);
-  readDoc({ id: 1, metadata: {}, edition_code: null, extra: true }, false);
+  readDoc({ attributes: {} }, false);
+  readDoc({ id: 1, attributes: {} }, false);
+  readDoc({ id: 1, attributes: {}, edition_code: null, extra: true }, false);
   assert.notEqual(
-    query("INSERT INTO editions(metadata,edition_code) VALUES ('{}','forged');")
+    query("INSERT INTO editions(attributes,edition_code) VALUES ('{}','forged');")
       .status,
     0,
   );
-  for (const metadata of [
-    { path: "A/B", nested: [{ value: 2 }] },
+  for (const attributes of [
+    { format: "Paperback", nested: [{ value: 2 }] },
     {},
     [1, "ok"],
     null,
   ]) {
     // SQL NULL and JSON null are distinct. Persist null as the JSON token.
-    const expr = literal(JSON.stringify(metadata));
-    const statement = "INSERT INTO editions(metadata) VALUES (" + expr + ")";
-    readDoc({ metadata }, false);
+    const expr = literal(JSON.stringify(attributes));
+    const statement = "INSERT INTO editions(attributes) VALUES (" + expr + ")";
+    readDoc({ attributes }, false);
     const row = run(
       statement +
         "; SELECT " +
         (pg
           ? "row_to_json(d)"
-          : "JSON_OBJECT('id',id,'metadata',metadata,'edition_code',edition_code)") +
+          : "JSON_OBJECT('id',id,'attributes',attributes,'edition_code',edition_code)") +
         " FROM editions d ORDER BY id DESC LIMIT 1;",
     );
     const doc = JSON.parse(row);
-    assert.deepEqual(doc.metadata, metadata);
+    assert.deepEqual(doc.attributes, attributes);
     readDoc(doc, true);
   }
 

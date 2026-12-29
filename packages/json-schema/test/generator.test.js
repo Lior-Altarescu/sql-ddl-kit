@@ -62,11 +62,11 @@ test("migrations, enum defaults, arrays, nullable boundaries and complete rows",
 });
 test("editions include generated, identity and key fields", () => {
   const sql =
-    "CREATE TABLE editions (id INT AUTO_INCREMENT PRIMARY KEY, metadata JSON NOT NULL, edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(metadata ->> '$.path'), 256)) VIRTUAL, INDEX idx_edition_code(edition_code))";
+    "CREATE TABLE editions (id INT AUTO_INCREMENT PRIMARY KEY, attributes JSON NOT NULL, edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(attributes ->> '$.format'), 256)) VIRTUAL, INDEX idx_edition_code(edition_code))";
   const row = generate(sql, my).schemas.editions;
   assert.equal(row.properties.edition_code.readOnly, true);
-  assert.ok(compile(row)({ id: 2, metadata: {}, edition_code: null }));
-  assert.ok(!compile(row)({ metadata: {} }));
+  assert.ok(compile(row)({ id: 2, attributes: {}, edition_code: null }));
+  assert.ok(!compile(row)({ attributes: {} }));
   const t = generate("create table t(id int,k int,primary key(id,k))", my)
     .schemas.t;
   assert.deepEqual(t.required, ["id", "k"]);

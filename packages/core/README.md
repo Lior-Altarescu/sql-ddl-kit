@@ -14,7 +14,7 @@ Use Node.js 22+ and ESM. Save any example below as `example.mjs` and run `node e
 
 ## What breaks if a JSON key moves?
 
-An application stores a document path inside JSON. A generated column hashes that path for lookups. The index only names the hash column, so searching index definitions for `metadata` would miss it.
+A bookstore stores the edition format in JSON. A generated column hashes the lowercase format for lookups. The index only names the hash column, so searching index definitions for `attributes` would miss it.
 
 ```js
 import { buildSchema } from "sql-ddl-kit";
@@ -22,23 +22,23 @@ import { buildSchema } from "sql-ddl-kit";
 const schema = buildSchema(`
   CREATE TABLE editions (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    metadata JSON NOT NULL,
+    attributes JSON NOT NULL,
     edition_code CHAR(64) GENERATED ALWAYS AS (
-      SHA2(LOWER(metadata ->> '$.path'), 256)
+      SHA2(LOWER(attributes ->> '$.format'), 256)
     ) VIRTUAL,
     INDEX idx_edition_code (edition_code)
   );
 `, { dialect: "mysql", version: "8.4" });
 
 const graph = schema.dependencyGraph;
-const column = graph.column("editions", "metadata");
-if (!column) throw new Error("Missing editions.metadata");
+const column = graph.column("editions", "attributes");
+if (!column) throw new Error("Missing editions.attributes");
 
 console.log(JSON.stringify(graph.dependentsOf(column.id).map(n => n.name)));
 ```
 
 ```json
-["$.path", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
+["$.format", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
 ```
 
 Use `dependenciesOf(id)` to walk in the other direction. IDs are local to a graph. See [dependency traversal](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/dependency-graph.md) and [dynamic JSON paths](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/json-paths.md).

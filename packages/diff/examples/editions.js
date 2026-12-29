@@ -1,7 +1,7 @@
 import { diffSchemas } from "sql-ddl-kit-diff";
 import { pathToFileURL } from "node:url";
 
-// Existing installations already store book_id and index the SHA-256 of the path.
+// Existing installations already store book_id and index the SHA-256 of the lowercase format.
 // PostgreSQL uses pgcrypto's immutable digest(text, text) function.
 export function editions(target) {
   const mysql = target.dialect === "mysql";
@@ -9,18 +9,18 @@ export function editions(target) {
     ? `CREATE TABLE editions (
   id INT AUTO_INCREMENT PRIMARY KEY,
   book_id INT NOT NULL,
-  metadata JSON NOT NULL,
+  attributes JSON NOT NULL,
   edition_code CHAR(64) GENERATED ALWAYS AS (
-    SHA2(LOWER(metadata ->> '$.path'), 256)
+    SHA2(LOWER(attributes ->> '$.format'), 256)
   ) VIRTUAL,
   INDEX idx_edition_code (edition_code)
 ) ENGINE=InnoDB;`
     : `CREATE TABLE editions (
   id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   book_id INT NOT NULL,
-  metadata JSONB NOT NULL,
+  attributes JSONB NOT NULL,
   edition_code TEXT GENERATED ALWAYS AS (
-    encode(digest(lower(metadata ->> 'path'), 'sha256'), 'hex')
+    encode(digest(lower(attributes ->> 'format'), 'sha256'), 'hex')
   ) STORED
 );
 CREATE INDEX idx_edition_code ON editions(edition_code);`;

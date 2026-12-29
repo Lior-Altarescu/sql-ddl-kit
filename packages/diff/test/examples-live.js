@@ -14,30 +14,30 @@ try {
   const { validate, plan } = editionApi(target);
   const valid = {
     book_id: 7,
-    metadata: { path: "/Docs", nested: { tags: ["schema"] } },
+    attributes: { format: "Paperback", nested: { tags: ["schema"] } },
   };
   const payloads = [
     [valid, true],
-    [{ ...valid, metadata: { path: "a" } }, true],
+    [{ ...valid, attributes: { format: "a" } }, true],
     [{ ...valid, id: 9 }, false],
     [{ ...valid, edition_code: "injected" }, false],
     [{ ...valid, book_id: 2147483648 }, false],
     [{ book_id: 1 }, false],
-    [{ ...valid, metadata: { path: 9 } }, false],
-    [{ ...valid, metadata: { path: "" } }, false],
-    [{ ...valid, metadata: {} }, false],
-    [{ ...valid, metadata: null }, false],
+    [{ ...valid, attributes: { format: 9 } }, false],
+    [{ ...valid, attributes: { format: "" } }, false],
+    [{ ...valid, attributes: {} }, false],
+    [{ ...valid, attributes: null }, false],
   ];
   for (const [input, expected] of payloads)
     assert.equal(validate(input), expected, JSON.stringify(input));
   if (pg) await db.execute("CREATE EXTENSION pgcrypto");
   await db.execute(before);
   await db.execute(
-    `INSERT INTO editions(book_id,metadata) VALUES(7,'{"path":"/Docs","nested":{"tags":["schema"]}}')`,
+    `INSERT INTO editions(book_id,attributes) VALUES(7,'{"format":"Paperback","nested":{"tags":["schema"]}}')`,
   );
   const row = async () => await db.query("SELECT edition_code FROM editions");
   const expected = [
-    { edition_code: createHash("sha256").update("/docs").digest("hex") },
+    { edition_code: createHash("sha256").update("paperback").digest("hex") },
   ];
   assert.deepEqual(await row(), expected);
   const columns = () =>

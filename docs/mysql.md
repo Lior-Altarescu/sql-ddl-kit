@@ -2,9 +2,9 @@
 
 Choose `8.4`, `9.7`, `26.7` or `26.10`. Pin the target's initial session settings when replaying a dump. A mode change can alter how the lexer reads quotes or how the analyzer types arithmetic.
 
-## Add an order status
+## Add a book status
 
-Use the same package commands and APIs as the [PostgreSQL](postgresql.md) walkthrough. The database configuration and SQL follow MySQL conventions. Here the database generates the order ID and the new column allows existing rows to keep a null status.
+Use the same package commands and APIs as the [PostgreSQL](postgresql.md) walkthrough. The database configuration and SQL follow MySQL conventions. Here the database generates the book ID and the new column allows existing rows to keep a null status.
 
 ```sh
 npm install sql-ddl-kit sql-ddl-kit-diff sql-ddl-kit-json-schema

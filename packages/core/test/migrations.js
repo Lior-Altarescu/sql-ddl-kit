@@ -4,15 +4,15 @@ export function migration({ dialect }) {
  CREATE TABLE categories (id INT PRIMARY KEY);
  CREATE TABLE writers (
  id INT PRIMARY KEY,
- dept INT,
+ cat INT,
  royalty DECIMAL(10,2) DEFAULT 0,
  obsolete TEXT,
  CONSTRAINT positive CHECK (royalty >= 0 AND royalty < 100000),
- CONSTRAINT category_fk FOREIGN KEY (dept) REFERENCES categories(id)
+ CONSTRAINT category_fk FOREIGN KEY (cat) REFERENCES categories(id)
  );
- CREATE INDEX by_category ON writers (dept DESC);
+ CREATE INDEX by_category ON writers (cat DESC);
  ALTER TABLE writers ADD COLUMN email VARCHAR(80);
- ALTER TABLE writers RENAME COLUMN dept TO category_id;
+ ALTER TABLE writers RENAME COLUMN cat TO category_id;
  ALTER TABLE writers DROP COLUMN obsolete;
  ALTER TABLE writers ${pg ? "ALTER COLUMN email TYPE" : "MODIFY COLUMN email"} VARCHAR(120);
  ALTER TABLE writers ALTER COLUMN royalty SET DEFAULT 12;

@@ -63,7 +63,7 @@ for (const db of [my, pg]) {
   });
   test(
     db.name +
-      " books column additions and reverses generated/index dependencies",
+      " sequences column additions and reverses generated/index dependencies",
     () => {
       const a = db("create table t(id int)");
       const b = db(

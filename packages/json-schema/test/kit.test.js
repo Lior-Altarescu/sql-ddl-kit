@@ -25,16 +25,16 @@ test("MySQL 8.4 uses the same generated JSON hash model for SQL and prepared inp
   const kit = new DDLKit(config).use(jsonSchema);
   const ddl = `CREATE TABLE editions (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    metadata JSON NOT NULL,
-    edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(metadata ->> '$.path'), 256)) VIRTUAL,
+    attributes JSON NOT NULL,
+    edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(attributes ->> '$.format'), 256)) VIRTUAL,
     INDEX idx_edition_code (edition_code)
   ) ENGINE=InnoDB;`;
   const model = kit.buildSchema(ddl);
   const rows = kit.jsonSchema(model);
   assert.deepEqual(rows, generateJsonSchema(ddl, config));
   const row = rows.schemas.editions;
-  assert.equal(row.properties.metadata, true);
-  assert.deepEqual(row.required, ["id", "metadata", "edition_code"]);
+  assert.equal(row.properties.attributes, true);
+  assert.deepEqual(row.required, ["id", "attributes", "edition_code"]);
   assert.equal(row.properties.edition_code.readOnly, true);
 });
 

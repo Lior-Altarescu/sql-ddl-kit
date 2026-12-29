@@ -13,7 +13,7 @@
       "table": [
         "editions"
       ],
-      "name": "metadata",
+      "name": "attributes",
       "kind": "Column"
     },
     {
@@ -53,18 +53,18 @@
       "table": [
         "editions"
       ],
-      "name": "path",
+      "name": "format",
       "kind": "JsonPath",
       "path": {
         "kind": "JsonPath",
-        "raw": "path",
+        "raw": "format",
         "segments": [
           {
             "kind": "Root"
           },
           {
             "kind": "Property",
-            "name": "path"
+            "name": "format"
           }
         ]
       }

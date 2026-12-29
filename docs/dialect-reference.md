@@ -273,7 +273,7 @@ names, using an empty name array for unnamed PostgreSQL CREATE INDEX.
 ## JSON expressions
 
 Bind parameters are recognized in standalone expressions.
-JSON Schema editions and JSON literals remain SQL literals. The database
+JSON Schema definitions and JSON literals remain SQL literals. The database
 evaluates paths, checks data and computes digests. PostgreSQL 18 and 19
 reject indexes on virtual generated columns. The [PostgreSQL fixture](../packages/core/test/complex/path-postgresql.sql)
 uses a stored digest from pgcrypto. The [MySQL fixture](../packages/core/test/complex/path-mysql.sql) and PostgreSQL fixture agree on the tested

@@ -49,7 +49,7 @@ See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model an
 
 - **Types 0.2.0 and core 0.3.0** expand the AST with `Subquery` and PostgreSQL `SetExpression`. Exhaustive TypeScript switches need new branches. Scoped inference accepts table metadata. MySQL dependency lookup now matches column names case-insensitively.
 - **Diff 0.2.0** ignores redundant expression grouping in more contexts, preserves meaningful precedence and emits PostgreSQL expression changes. MySQL and PostgreSQL report different physical work for virtual columns. MySQL changes preserve inline checks and use ALTER COLUMN for compatible default-only edits.
-- **Core and diff** detect PostgreSQL virtual column index dependencies. Diff adds explicit PostgreSQL text conversions, books MySQL composite foreign key replacements, and refines InnoDB partition, comment and row format risk estimates.
+- **Core and diff** detect PostgreSQL virtual column index dependencies. Diff adds explicit PostgreSQL text conversions, sequences MySQL composite foreign key replacements, and refines InnoDB partition, comment and row format risk estimates.
 - **JSON Schema 0.3.0** adds optional generated-column metadata and handles PostgreSQL symmetric range checks.
 
 See the [upgrade guide](docs/migration-0.3.md) for a runnable example.

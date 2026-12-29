@@ -4,6 +4,32 @@
     "version": "19",
     "valid": true,
     "complete": true,
+    "columns": [
+      {
+        "table": [
+          "editions"
+        ],
+        "name": "id",
+        "type": "integer"
+      },
+      {
+        "table": [
+          "editions"
+        ],
+        "name": "attributes",
+        "type": "jsonb"
+      },
+      {
+        "table": [
+          "editions"
+        ],
+        "name": "edition_code",
+        "type": "character",
+        "charset": "UTF8",
+        "collation": "default",
+        "coercibility": 2
+      }
+    ],
     "expressions": [
       {
         "table": "editions",
@@ -15,15 +41,18 @@
         "tree": {
           "kind": "Call",
           "name": "encode",
+          "charset": "UTF8",
+          "collation": "default",
+          "coercibility": 4,
           "start": {
-            "offset": 204,
+            "offset": 209,
             "line": 6,
             "column": 9
           },
           "end": {
-            "offset": 263,
+            "offset": 272,
             "line": 6,
-            "column": 68
+            "column": 72
           },
           "type": "text",
           "children": [
@@ -31,79 +60,88 @@
               "kind": "Call",
               "name": "digest",
               "start": {
-                "offset": 211,
+                "offset": 216,
                 "line": 6,
                 "column": 16
               },
               "end": {
-                "offset": 255,
+                "offset": 264,
                 "line": 6,
-                "column": 60
+                "column": 64
               },
               "type": "bytea",
               "children": [
                 {
                   "kind": "Call",
                   "name": "lower",
+                  "charset": "UTF8",
+                  "collation": "default",
+                  "coercibility": 4,
                   "start": {
-                    "offset": 218,
+                    "offset": 223,
                     "line": 6,
                     "column": 23
                   },
                   "end": {
-                    "offset": 244,
+                    "offset": 253,
                     "line": 6,
-                    "column": 49
+                    "column": 53
                   },
                   "type": "text",
                   "children": [
                     {
                       "kind": "Binary",
                       "operator": "->>",
+                      "charset": "UTF8",
+                      "collation": "default",
+                      "coercibility": 4,
                       "start": {
-                        "offset": 224,
+                        "offset": 229,
                         "line": 6,
                         "column": 29
                       },
                       "end": {
-                        "offset": 243,
+                        "offset": 252,
                         "line": 6,
-                        "column": 48
+                        "column": 52
                       },
                       "type": "text",
                       "children": [
                         {
                           "kind": "Reference",
-                          "name": "metadata",
+                          "name": "attributes",
+                          "type": "jsonb",
                           "start": {
-                            "offset": 224,
+                            "offset": 229,
                             "line": 6,
                             "column": 29
                           },
                           "end": {
-                            "offset": 232,
+                            "offset": 239,
                             "line": 6,
-                            "column": 37
+                            "column": 39
                           },
-                          "type": "jsonb",
                           "children": []
                         },
                         {
                           "kind": "Literal",
-                          "text": "'path'",
+                          "text": "'format'",
+                          "charset": "UTF8",
+                          "collation": "default",
+                          "coercibility": 4,
                           "start": {
-                            "offset": 237,
+                            "offset": 244,
                             "line": 6,
-                            "column": 42
+                            "column": 44
                           },
                           "end": {
-                            "offset": 243,
+                            "offset": 252,
                             "line": 6,
-                            "column": 48
+                            "column": 52
                           },
                           "type": "unknown",
                           "children": [],
-                          "length": 4,
+                          "length": 6,
                           "convertedTo": "text"
                         }
                       ]
@@ -113,15 +151,18 @@
                 {
                   "kind": "Literal",
                   "text": "'sha256'",
+                  "charset": "UTF8",
+                  "collation": "default",
+                  "coercibility": 4,
                   "start": {
-                    "offset": 246,
+                    "offset": 255,
                     "line": 6,
-                    "column": 51
+                    "column": 55
                   },
                   "end": {
-                    "offset": 254,
+                    "offset": 263,
                     "line": 6,
-                    "column": 59
+                    "column": 63
                   },
                   "type": "unknown",
                   "children": [],
@@ -134,15 +175,18 @@
             {
               "kind": "Literal",
               "text": "'hex'",
+              "charset": "UTF8",
+              "collation": "default",
+              "coercibility": 4,
               "start": {
-                "offset": 257,
+                "offset": 266,
                 "line": 6,
-                "column": 62
+                "column": 66
               },
               "end": {
-                "offset": 262,
+                "offset": 271,
                 "line": 6,
-                "column": 67
+                "column": 71
               },
               "type": "unknown",
               "children": [],
@@ -155,6 +199,12 @@
         "risks": [],
         "destinationSize": {
           "length": 64
+        },
+        "destinationAttributes": {
+          "type": "character",
+          "charset": "UTF8",
+          "collation": "default",
+          "coercibility": 2
         }
       }
     ],

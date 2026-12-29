@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { generateJsonSchema as generate } from "../dist/index.js";
 import Ajv from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
-import { jsonTable, editions, validateRows } from "./json-cases.js";
+import { jsonTable, jsonSamples, validateRows } from "./json-cases.js";
 
 for (const dialect of ["mysql", "postgresql"])
   test(
@@ -13,7 +13,7 @@ for (const dialect of ["mysql", "postgresql"])
       validateRows(
         jsonTable(dialect === "postgresql"),
         { dialect },
-        editions.map((doc, id) => ({ id, doc, v0: null, v1: null, v2: null })),
+        jsonSamples.map((doc, id) => ({ id, doc, v0: null, v1: null, v2: null })),
       );
     },
   );

@@ -28,8 +28,8 @@ test("MySQL SHA2 / LOWER / JSON path expression is preserved as a tree", () => {
     assert.deepEqual(lower.name, ["LOWER"]);
     const [extract] = lower.args;
     assert.equal(extract.operator, "->>");
-    assert.deepEqual(extract.left.name, ["metadata"]);
-    assert.equal(extract.right.text, "'$.path'");
+    assert.deepEqual(extract.left.name, ["attributes"]);
+    assert.equal(extract.right.text, "'$.format'");
     assert.equal(
       input.slice(extract.start.offset, extract.end.offset),
       gen.expression.match(/LOWER\((.*?)\)/)[1],

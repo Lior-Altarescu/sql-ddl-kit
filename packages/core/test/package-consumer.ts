@@ -11,9 +11,9 @@ const cases: [Target, string][] = [
     { dialect: "mysql", version: "26.10" },
     `CREATE TABLE editions (
       id INT AUTO_INCREMENT PRIMARY KEY,
-      metadata JSON NOT NULL,
+      attributes JSON NOT NULL,
       edition_code CHAR(64) GENERATED ALWAYS AS (
-        SHA2(LOWER(metadata ->> '$.path'), 256)
+        SHA2(LOWER(attributes ->> '$.format'), 256)
       ) VIRTUAL,
       INDEX idx_edition_code (edition_code)
     )`,

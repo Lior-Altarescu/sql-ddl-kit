@@ -132,7 +132,7 @@ for (const [draft, Validator] of [
   );
 }
 
-test("large cycles fall back to bounded flat editions without affecting small cycles", () => {
+test("large cycles fall back to bounded flat schemas without affecting small cycles", () => {
   const ring = (n) =>
     Array.from(
       { length: n },

@@ -12,9 +12,9 @@ import { JSONSchemaGenerator } from "sql-ddl-kit-json-schema";
 const sql = `
   CREATE TABLE editions (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    metadata JSON NOT NULL,
+    attributes JSON NOT NULL,
     edition_code CHAR(64) GENERATED ALWAYS AS (
-      SHA2(LOWER(metadata ->> '$.path'), 256)
+      SHA2(LOWER(attributes ->> '$.format'), 256)
     ) VIRTUAL,
     INDEX idx_edition_code (edition_code)
   );
@@ -37,7 +37,7 @@ console.log(JSON.stringify(result.schemas.editions));
       "minimum": -2147483648,
       "maximum": 2147483647
     },
-    "metadata": true,
+    "attributes": true,
     "edition_code": {
       "type": [
         "string",
@@ -50,13 +50,13 @@ console.log(JSON.stringify(result.schemas.editions));
   "additionalProperties": false,
   "required": [
     "id",
-    "metadata",
+    "attributes",
     "edition_code"
   ]
 }
 ```
 
-The boolean schema `true` accepts every JSON value, including JSON null. The key must exist. Map JSON null to the JSON literal in the database driver if the SQL column forbids SQL NULL. Accessing `$.path` does not require the stored document to contain that property.
+The boolean schema `true` accepts every JSON value, including JSON null. The key must exist. Map JSON null to the JSON literal in the database driver if the SQL column forbids SQL NULL. Accessing `$.format` does not require the stored document to contain that property.
 
 If you already use `sql-ddl-kit`, register the `jsonSchema` plugin on your kit and reuse prepared models with `kit.jsonSchema(model)`. See the [review example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) for a shared workflow. The `generateJsonSchema(sql, options)` function also remains available.
 
@@ -79,7 +79,7 @@ const db = buildSchema(`
     title VARCHAR(120) NOT NULL,
     state status NOT NULL DEFAULT 'draft',
     tags TEXT[] NOT NULL,
-    metadata JSONB
+    attributes JSONB
   );
   ALTER TABLE posts ADD COLUMN rating INT CHECK (rating BETWEEN 1 AND 5);
 `, config);
@@ -117,7 +117,7 @@ console.log(JSON.stringify(result.schemas.posts));
         ]
       }
     },
-    "metadata": true,
+    "attributes": true,
     "rating": {
       "type": [
         "integer",
@@ -133,7 +133,7 @@ console.log(JSON.stringify(result.schemas.posts));
     "title",
     "state",
     "tags",
-    "metadata",
+    "attributes",
     "rating"
   ]
 }
@@ -162,7 +162,7 @@ console.log(JSON.stringify(Object.keys(kit.jsonSchema(model).schemas)));
 ]
 ```
 
-With the diff plugin also registered, the same model can contain routines, grants and policies. The generator produces editions for table rows. It includes inherited columns in supported PostgreSQL child tables. Authorization rules and stored procedures are outside JSON Schema validation.
+With the diff plugin also registered, the same model can contain routines, grants and policies. The generator produces JSON schemas for table rows. It includes inherited columns in supported PostgreSQL child tables. Authorization rules and stored procedures are outside JSON Schema validation.
 
 </details>
 

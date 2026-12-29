@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import Ajv from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 
-export const editions = [
+export const jsonSamples = [
   {
     "a.b": { 嵌套: { "space key": "café" } },
     items: [{ sku: "ABC" }],
@@ -69,7 +69,7 @@ export function liveJson(target, run) {
   const pg = target.dialect === "postgresql";
   const ddl = jsonTable(pg);
   run(ddl + ";");
-  const values = editions
+  const values = jsonSamples
     .map(
       (doc, id) =>
         "(" + id + ",'" + JSON.stringify(doc).replaceAll("'", "''") + "')",
@@ -85,7 +85,7 @@ export function liveJson(target, run) {
     .map((s) => JSON.parse(s));
   assert.deepEqual(
     rows.map((r) => r.doc),
-    editions,
+    jsonSamples,
   );
   assert.deepEqual(
     [rows[0].v0, rows[0].v1, rows[0].v2],

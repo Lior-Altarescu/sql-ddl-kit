@@ -51,11 +51,11 @@ for (const dialect of ["mysql", "postgresql"]) {
     () => {
       const sql =
         dialect === "mysql"
-          ? "CREATE TABLE editions(id INT AUTO_INCREMENT PRIMARY KEY,metadata JSON NOT NULL, edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(metadata ->> '$.path'), 256)) VIRTUAL, INDEX idx_edition_code(edition_code));"
-          : "CREATE TABLE editions(id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,metadata JSONB NOT NULL, edition_code TEXT GENERATED ALWAYS AS (md5(lower(metadata ->> 'path'))) STORED); CREATE INDEX idx_edition_code ON editions(edition_code);";
+          ? "CREATE TABLE editions(id INT AUTO_INCREMENT PRIMARY KEY,attributes JSON NOT NULL, edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(attributes ->> '$.format'), 256)) VIRTUAL, INDEX idx_edition_code(edition_code));"
+          : "CREATE TABLE editions(id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,attributes JSONB NOT NULL, edition_code TEXT GENERATED ALWAYS AS (md5(lower(attributes ->> 'format'))) STORED); CREATE INDEX idx_edition_code ON editions(edition_code);";
       const generated = previewDDL("", sql, target);
       assert.deepEqual(compareSchemas(generated, sql, target), []);
-      const plan = planMigration(sql, sql.replace("path'", "folder'"), target);
+      const plan = planMigration(sql, sql.replace("format'", "binding'"), target);
       assert.ok(plan.changes.length > 0);
       assert.deepEqual(
         plan.changes.map((c) => c.name),

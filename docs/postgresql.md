@@ -2,9 +2,9 @@
 
 Choose PostgreSQL `18` or `19`. Use qualified identifier arrays for objects outside the default schema. With an exported catalog, match the role, search path and server major version used by the application.
 
-## Add an order status
+## Add a book status
 
-Use the same package commands and APIs as the [MySQL](mysql.md) walkthrough. The database configuration and SQL follow PostgreSQL conventions. Here the database generates the order ID and the new column allows existing rows to keep a null status.
+Use the same package commands and APIs as the [MySQL](mysql.md) walkthrough. The database configuration and SQL follow PostgreSQL conventions. Here the database generates the book ID and the new column allows existing rows to keep a null status.
 
 ```sh
 npm install sql-ddl-kit sql-ddl-kit-diff sql-ddl-kit-json-schema

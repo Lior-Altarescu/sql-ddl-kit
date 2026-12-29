@@ -22,7 +22,7 @@
 
 ## Inspect a schema
 
-Save a JavaScript example as `books.mjs` and run `node books.mjs`. Each block runs independently. Start with a table and a migration that adds an order status.
+Save a JavaScript example as `books.mjs` and run `node books.mjs`. Each block runs independently. Start with a table and a migration that adds a book status.
 
 ```sh
 npm install sql-ddl-kit
@@ -72,13 +72,13 @@ The same functions accept both targets. Match the SQL and version to your server
 
 ## Validate DDL
 
-A constraint refers to `total`, but the table only declares `id`. Check diagnostics before building a migration. Invalid syntax can also throw a parsing error.
+A constraint refers to `price`, but the table only declares `id`. Check diagnostics before building a migration. Invalid syntax can also throw a parsing error.
 
 ```js
 import { validateSchema } from "sql-ddl-kit";
 
 const report = validateSchema(
-  "CREATE TABLE books (id INT PRIMARY KEY, CHECK (total >= 0));",
+  "CREATE TABLE books (id INT PRIMARY KEY, CHECK (price >= 0));",
   { dialect: "mysql", version: "8.4" }
 );
 console.log(report.diagnostics.map(d => d.code).join(", "));
@@ -144,8 +144,8 @@ MySQL can show a Boolean default as a quoted number. Compare the stored definiti
 ```js
 import { diffSchemas } from "sql-ddl-kit-diff";
 
-const stored = "CREATE TABLE books (id INT PRIMARY KEY, paid TINYINT(1) NOT NULL DEFAULT '0');";
-const desired = "CREATE TABLE books (id INT PRIMARY KEY, paid BOOLEAN NOT NULL DEFAULT FALSE);";
+const stored = "CREATE TABLE books (id INT PRIMARY KEY, illustrated TINYINT(1) NOT NULL DEFAULT '0');";
+const desired = "CREATE TABLE books (id INT PRIMARY KEY, illustrated BOOLEAN NOT NULL DEFAULT FALSE);";
 const plan = diffSchemas(stored, desired, { dialect: "mysql", version: "8.4" });
 console.log(plan.identical ? "No changes" : plan.sql);
 ```
@@ -156,7 +156,7 @@ No changes
 
 ## Generate JSON Schema
 
-Derive the validation rules for an order's status from its SQL type.
+Derive the validation rules for a book's status from its SQL type.
 
 ```sh
 npm install sql-ddl-kit-json-schema

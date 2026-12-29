@@ -14,7 +14,7 @@ Use Node.js 22+ and ESM. Save each example as `example.mjs` and run `node exampl
 
 ## Turn a table into a row contract
 
-A customer export must include both fields, and its email column holds up to 120 characters. Read those rules from the DDL instead of maintaining a second list of fields.
+An author export must include both fields, and its email column holds up to 120 characters. Read those rules from the DDL instead of maintaining a second list of fields.
 
 ```js
 import { generateJsonSchema } from "sql-ddl-kit-json-schema";

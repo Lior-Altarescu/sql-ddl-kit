@@ -178,20 +178,20 @@ assert.match(cleanup, /DROP TABLE .child.;\nDROP TABLE .parent.;/);
 query(cleanup);
 console.log(dialect, version, "foreign key creation and removal order passed");
 const editions = pg
-  ? "CREATE TABLE editions(id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,metadata JSONB NOT NULL, edition_code TEXT GENERATED ALWAYS AS (md5(lower(metadata ->> 'path'))) STORED); CREATE INDEX idx_edition_code ON editions(edition_code);"
-  : "CREATE TABLE editions(id INT AUTO_INCREMENT PRIMARY KEY,metadata JSON NOT NULL, edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(metadata ->> '$.path'), 256)) VIRTUAL, INDEX idx_edition_code(edition_code));";
+  ? "CREATE TABLE editions(id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,attributes JSONB NOT NULL, edition_code TEXT GENERATED ALWAYS AS (md5(lower(attributes ->> 'format'))) STORED); CREATE INDEX idx_edition_code ON editions(edition_code);"
+  : "CREATE TABLE editions(id INT AUTO_INCREMENT PRIMARY KEY,attributes JSON NOT NULL, edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(attributes ->> '$.format'), 256)) VIRTUAL, INDEX idx_edition_code(edition_code));";
 const ddl = previewDDL("", editions, target);
-query(ddl + `INSERT INTO editions(metadata) VALUES ('{"path":"/Docs/A"}');`);
+query(ddl + `INSERT INTO editions(attributes) VALUES ('{"format":"Paperback"}');`);
 const hash = query("SELECT edition_code FROM editions;");
 assert.equal(
   hash,
   createHash(pg ? "md5" : "sha256")
-    .update("/docs/a")
+    .update("paperback")
     .digest("hex"),
 );
 assert.equal(previewDDL(ddl, editions, target), "");
 assert.equal(
-  planMigration(editions, editions.replace("path'", "folder'"), target)
+  planMigration(editions, editions.replace("format'", "binding'"), target)
     .changes.length > 0,
   true,
 );

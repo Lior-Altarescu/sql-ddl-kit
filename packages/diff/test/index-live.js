@@ -28,18 +28,18 @@ q(before);
 const values = Array.from(
   { length: 500 },
   (_, i) =>
-    "(" + (i + 1) + ",'" + JSON.stringify({ path: "/Reports/Q1" }) + "')",
+    "(" + (i + 1) + ",'" + JSON.stringify({ format: "Paperback" }) + "')",
 );
-values.push("(42,'{}')", '(42,\'{"path":"/Reports/Q2"}\')');
-q("INSERT INTO editions(book_id,metadata) VALUES " + values.join(",") + ";");
-const hash = createHash("sha256").update("/reports/q1").digest("hex");
+values.push("(42,'{}')", '(42,\'{"format":"Hardcover"}\')');
+q("INSERT INTO editions(book_id,attributes) VALUES " + values.join(",") + ";");
+const hash = createHash("sha256").update("paperback").digest("hex");
 const where = "edition_code='" + hash + "'";
 const lookup =
   "SELECT id FROM editions WHERE book_id=42 AND " +
   where +
-  " AND lower(metadata ->> '" +
-  (pg ? "path" : "$.path") +
-  "')='/reports/q1';";
+  " AND lower(attributes ->> '" +
+  (pg ? "format" : "$.format") +
+  "')='paperback';";
 const rows = () =>
   q("SELECT id,book_id,edition_code FROM editions ORDER BY id;");
 const original = rows();
@@ -179,7 +179,7 @@ q("DROP TABLE editions;");
 console.log(
   dialect,
   version,
-  "editions: 502 rows, 500 hash matches, 1 shelf match, composite index selected, rollback preserved rows",
+  "editions: 502 rows, 500 hash matches, 1 book match, composite index selected, rollback preserved rows",
 );
 if (!pg) {
   const base =

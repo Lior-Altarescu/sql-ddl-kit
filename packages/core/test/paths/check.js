@@ -24,18 +24,18 @@ function sql(input) {
 }
 const ddl = readFileSync("complex/path-" + dialect + ".sql", "utf8");
 const g = buildSchema(ddl, target).dependencyGraph;
-const chain = g.dependentsOf(g.column("editions", "metadata").id);
+const chain = g.dependentsOf(g.column("editions", "attributes").id);
 assert.deepEqual(
   chain.map((n) => n.name),
   [
     ...(pg
-      ? ["path", "lower", "digest", "encode"]
-      : ["$.path", "LOWER", "SHA2"]),
+      ? ["format", "lower", "digest", "encode"]
+      : ["$.format", "LOWER", "SHA2"]),
     "edition_code",
     "idx_edition_code",
   ],
 );
-assert.equal(chain[0].path.segments[1].name, "path");
+assert.equal(chain[0].path.segments[1].name, "format");
 sql(ddl);
 const index = sql(
   pg
@@ -53,10 +53,10 @@ if (!pg) {
   const graph = buildSchema(dump, target).dependencyGraph;
   assert.deepEqual(
     graph
-      .dependentsOf(graph.column("editions", "metadata").id)
+      .dependentsOf(graph.column("editions", "attributes").id)
       .map((n) => n.name.toLowerCase()),
     [
-      "$.path",
+      "$.format",
       "json_extract",
       "json_unquote",
       "lower",
@@ -67,28 +67,28 @@ if (!pg) {
   );
   table.name = ["editions_replay"];
   sql(generate([table], target));
-  sql('INSERT INTO editions_replay(metadata) VALUES (\'{"path":"A/B"}\')');
+  sql('INSERT INTO editions_replay(attributes) VALUES (\'{"format":"A/B"}\')');
   assert.equal(
     sql("SELECT edition_code FROM editions_replay"),
     createHash("sha256").update("a/b").digest("hex"),
   );
   sql("DROP TABLE editions_replay");
 }
-const doc = { path: "A/B", files: [{ "a.b": "first" }, { "a.b": "second" }] };
-sql(`INSERT INTO editions(metadata) VALUES ('${JSON.stringify(doc)}');`);
+const doc = { format: "A/B", files: [{ "a.b": "first" }, { "a.b": "second" }] };
+sql(`INSERT INTO editions(attributes) VALUES ('${JSON.stringify(doc)}');`);
 const cases = pg
   ? [
-      ["metadata -> 'files' -> 0 ->> 'a.b'", "first"],
-      ["metadata #>> '{files,0,a.b}'", "first"],
-      ["metadata #>> ARRAY['files','1','a.b']::text[]", "second"],
-      ["jsonb_extract_path_text(metadata,'files','0','a.b')", "first"],
-      ["jsonb_path_query_first(metadata, '$.files[last].\"a.b\"')", '"second"'],
-      ["metadata['files'][0]['a.b']", '"first"'],
+      ["attributes -> 'files' -> 0 ->> 'a.b'", "first"],
+      ["attributes #>> '{files,0,a.b}'", "first"],
+      ["attributes #>> ARRAY['files','1','a.b']::text[]", "second"],
+      ["jsonb_extract_path_text(attributes,'files','0','a.b')", "first"],
+      ["jsonb_path_query_first(attributes, '$.files[last].\"a.b\"')", '"second"'],
+      ["attributes['files'][0]['a.b']", '"first"'],
     ]
   : [
-      ["metadata ->> '$.files[0].\"a.b\"'", "first"],
-      ["JSON_EXTRACT(metadata,'$.files[last].\"a.b\"')", '"second"'],
-      ["JSON_EXTRACT(metadata,'$.files[*].\"a.b\"')", '["first", "second"]'],
+      ["attributes ->> '$.files[0].\"a.b\"'", "first"],
+      ["JSON_EXTRACT(attributes,'$.files[last].\"a.b\"')", '"second"'],
+      ["JSON_EXTRACT(attributes,'$.files[*].\"a.b\"')", '["first", "second"]'],
     ];
 // Interpret just the fixture steps independently, using the parser's actual segments.
 function readSteps(tree) {
@@ -142,22 +142,22 @@ function check(value) {
     .digest("hex");
   assert.equal(sql("SELECT edition_code FROM editions;"), expected);
 }
-check(doc.path);
+check(doc.format);
 for (const [field, value] of [
   ["other", "unchanged"],
-  ["path", "NEW"],
+  ["format", "NEW"],
 ]) {
   sql(
-    "UPDATE editions SET metadata=" +
+    "UPDATE editions SET attributes=" +
       (pg
-        ? `jsonb_set(metadata,'{${field}}','"${value}"')`
-        : `JSON_SET(metadata,'$.${field}','${value}')`) +
+        ? `jsonb_set(attributes,'{${field}}','"${value}"')`
+        : `JSON_SET(attributes,'$.${field}','${value}')`) +
       ";",
   );
-  check(field === "path" ? value : doc.path);
+  check(field === "format" ? value : doc.format);
 }
 assert.throws(
-  () => sql("ALTER TABLE editions DROP COLUMN metadata;"),
+  () => sql("ALTER TABLE editions DROP COLUMN attributes;"),
   (err) => /edition_code|generated column/i.test(err.stderr),
 );
 sql("ALTER TABLE editions DROP COLUMN edition_code;");

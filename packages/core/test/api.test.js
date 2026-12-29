@@ -55,9 +55,9 @@ test("published declarations typecheck for a strict TypeScript consumer", () => 
 test("generated JSON hash and index survive the public parse/generate/schema pipeline", () => {
   const sql = `CREATE TABLE editions (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    metadata JSON NOT NULL,
+    attributes JSON NOT NULL,
     edition_code CHAR(64) GENERATED ALWAYS AS (
-      SHA2(LOWER(metadata ->> '$.path'), 256)
+      SHA2(LOWER(attributes ->> '$.format'), 256)
     ) VIRTUAL,
     INDEX idx_edition_code (edition_code)
   );`;
@@ -65,10 +65,10 @@ test("generated JSON hash and index survive the public parse/generate/schema pip
   const schema = api.buildSchema(ddl, mysql);
   assert.equal(schema.getTable("editions").columns[2].name, "edition_code");
   const graph = schema.dependencyGraph;
-  const source = graph.column("editions", "metadata");
+  const source = graph.column("editions", "attributes");
   assert.deepEqual(
     graph.dependentsOf(source.id).map((n) => n.name),
-    ["$.path", "LOWER", "SHA2", "edition_code", "idx_edition_code"],
+    ["$.format", "LOWER", "SHA2", "edition_code", "idx_edition_code"],
   );
   const validation = api.validateSchema(ddl, mysql);
   assert.equal(validation.valid, true);

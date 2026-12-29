@@ -4,7 +4,7 @@ import { buildSchema } from "sql-ddl-kit";
 import { fromSchema } from "sql-ddl-kit-json-schema";
 import { editions } from "./editions.js";
 
-// SQL JSON alone allows arbitrary JSON. This endpoint requires a nonempty path.
+// SQL JSON alone allows arbitrary JSON. This endpoint requires a nonempty format.
 export function editionApi(target) {
   const { before, plan } = editions(target);
   const db = buildSchema(before, target);
@@ -12,19 +12,19 @@ export function editionApi(target) {
     ...target,
     jsonColumns: "explicit",
     overrides: {
-      "editions.metadata": {
+      "editions.attributes": {
         type: "object",
-        required: ["path"],
-        properties: { path: { type: "string", minLength: 1 } },
+        required: ["format"],
+        properties: { format: { type: "string", minLength: 1 } },
       },
     },
   });
   // The endpoint explicitly accepts only these two fields.
-  const { book_id, metadata } = schemas.editions.properties;
+  const { book_id, attributes } = schemas.editions.properties;
   const schema = {
     type: "object",
-    properties: { book_id, metadata },
-    required: ["book_id", "metadata"],
+    properties: { book_id, attributes },
+    required: ["book_id", "attributes"],
     additionalProperties: false,
   };
   const validate = new Ajv({ allErrors: true, ownProperties: true }).compile(
@@ -39,7 +39,7 @@ if (
   const [
     dialect = "mysql",
     version = dialect === "mysql" ? "9.7" : "18",
-    payload = '{"book_id":7,"metadata":{"path":"/docs"}}',
+    payload = '{"book_id":7,"attributes":{"format":"paperback"}}',
   ] = process.argv.slice(2);
   const { validate, plan } = editionApi({ dialect, version });
   const valid = validate(JSON.parse(payload));

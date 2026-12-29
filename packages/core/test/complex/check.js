@@ -56,10 +56,10 @@ function pathCheck(ns, sql) {
     model.indexes.map((i) => i.name),
     [["idx_edition_code"]],
   );
-  const value = "Folder/Photo.JPG",
+  const value = "Paperback",
     hash = digest(value.toLowerCase());
   run(
-    `INSERT INTO editions(metadata) VALUES ('{"path":"${value}"}'),('{"path":"folder/photo.jpg"}'),('{"missing":true}');`,
+    `INSERT INTO editions(attributes) VALUES ('{"format":"${value}"}'),('{"format":"paperback"}'),('{"missing":true}');`,
     ns,
   );
   assert.equal(
@@ -73,7 +73,7 @@ function pathCheck(ns, sql) {
   const first = run("SELECT min(id) FROM editions;", ns);
   assert.equal(first, model.tables[0].options.AUTO_INCREMENT ?? "1");
   run(
-    `UPDATE editions SET metadata='{"path":"Other"}' WHERE id=${first};`,
+    `UPDATE editions SET attributes='{"format":"Other"}' WHERE id=${first};`,
     ns,
   );
   assert.equal(
@@ -142,7 +142,7 @@ if (!pg) {
   function deepCheck(ns, sql) {
     run(sql, ns);
     const row = run(
-      `INSERT INTO edition_labels VALUES (1,'{"profile":{"qty":4,"tags":[{"path":"A/B"},{"path":"ignored"}]}}',DEFAULT,DEFAULT); SELECT label_code,qty FROM edition_labels;`,
+      `INSERT INTO edition_labels VALUES (1,'{"printing":{"qty":4,"labels":[{"name":"A/B"},{"name":"ignored"}]}}',DEFAULT,DEFAULT); SELECT label_code,qty FROM edition_labels;`,
       ns,
     );
     assert.equal(row, digest("a/b") + "\t4");

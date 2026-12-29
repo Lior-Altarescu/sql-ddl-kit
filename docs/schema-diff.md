@@ -439,8 +439,8 @@ Building an index on a busy books table deserves a different review from the sam
 ```js
 import { assessImpact } from "sql-ddl-kit-diff";
 
-const before = "CREATE TABLE books(id INT PRIMARY KEY, book_id INT);";
-const after = before + "CREATE INDEX by_shelf ON books(book_id);";
+const before = "CREATE TABLE books(id INT PRIMARY KEY, author_id INT);";
+const after = before + "CREATE INDEX by_author ON books(author_id);";
 
 export async function reviewBooks(pgClient) {
   const report = await assessImpact(before, after,
@@ -483,7 +483,7 @@ Import from the package root. The local tarball test installs both packages offl
 
 `diffSchemas` compares definitions, so repairing data leaves its output unchanged. Run `runPreflight` separately when row compatibility matters. A count can scan a whole table and requires data privileges. A server may reject incompatible rows, round decimals or silently truncate values. Preflight can report violations before the DDL runs.
 
-A change from `VARCHAR(255)` to `VARCHAR(50)` can lose customer names. Use `planPreflight` offline to inspect the queries. Use `runPreflight` to execute only the count queries through your own read-only connection. Both accept DDL or catalog snapshots.
+A change from `VARCHAR(255)` to `VARCHAR(50)` can lose author names. Use `planPreflight` offline to inspect the queries. Use `runPreflight` to execute only the count queries through your own read-only connection. Both accept DDL or catalog snapshots.
 
 ```js
 import { planPreflight, runPreflight } from "sql-ddl-kit-diff";
@@ -546,13 +546,13 @@ Supply the same rename options used for the original SQL. A result of `{ status:
 </details>
 
 <details>
-<summary>Example · Index a shelf and a JSON document path</summary>
+<summary>Example · Index a book and its edition format</summary>
 
-## Deploy a shelf-aware document lookup
+## Find an edition by book and format
 
-Suppose 500 authors upload a file named `/Reports/Q1`. Your existing generated column hashes the lowercase JSON path. An index on the hash alone can match all 500 authors. The application already filters by shelf and verifies the normalized path. Add an index that can narrow the lookup using both keys.
+A bookstore has 500 books in paperback. Looking up the hash of the lowercase format matches all 500 editions. A composite index on the book ID and edition code narrows the search to one row. The query still verifies the original format.
 
-Run `npm run example:editions -w sql-ddl-kit-diff` from the repository root. The [complete example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/diff/examples/editions.js) uses MySQL JSON and SHA2 or PostgreSQL JSONB and pgcrypto. Both baseline tables already have a shelf ID.
+Run `npm run example:editions -w sql-ddl-kit-diff` from the repository root. The [complete example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/diff/examples/editions.js) uses MySQL JSON and SHA2 or PostgreSQL JSONB and pgcrypto. Both baseline tables already have a book ID.
 
 ```js
 import { diffSchemas } from "sql-ddl-kit-diff";
@@ -572,7 +572,7 @@ CREATE INDEX `idx_book_edition` ON `editions` (`book_id`, `edition_code`);
 CREATE INDEX "idx_book_edition" ON "editions" ("book_id", "edition_code");
 ```
 
-The [Docker test](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/diff/test/index-live.js) seeds 502 rows. The hash matches 500 rows and the shelf plus hash matches one. EXPLAIN selected the composite index on the tested versions. The lookup returned the same document before and after deployment and rollback. The test measures plan selection, not latency.
+The [Docker test](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/diff/test/index-live.js) seeds 502 rows. The hash matches 500 rows and the book ID plus hash matches one. EXPLAIN selected the composite index on the tested versions. The lookup returned the same edition before and after deployment and rollback. The test measures plan selection, not latency.
 
 **Lock checks.** The Docker test holds a conflicting lock and verifies a timeout. On PostgreSQL, a second session checks the granted lock in `pg_locks`, reads the table and attempts a write. On MySQL, the test checks InnoDB index build stages and storage identity. Neither timing nor successful completion is guaranteed on a busy production system.
 
@@ -767,7 +767,7 @@ export async function remainingChanges(query, config, schema, desired) {
 
 ## Qualified names and dependent objects
 
-Use fully qualified table and foreign key references when comparing multiple namespaces offline. Schema-local names can be reused across namespaces. The planner books removal before reuse for PostgreSQL relations and named keys, and for MySQL foreign keys and checks. Ambiguous switches between qualified and unqualified table names require manual review. The package does not infer an arbitrary server search path. Catalog capture and impact assessment each operate on one namespace.
+Use fully qualified table and foreign key references when comparing multiple namespaces offline. Schema-local names can be reused across namespaces. The planner schedules removal before reuse for PostgreSQL relations and named keys, and for MySQL foreign keys and checks. Ambiguous switches between qualified and unqualified table names require manual review. The package does not infer an arbitrary server search path. Catalog capture and impact assessment each operate on one namespace.
 
 Simple views can retain explicit columns through unrelated base-table additions. Compatible appended view outputs are supported when dependent projections stay valid. Review wildcard expansions and predicate dependencies. PostgreSQL sequence option normalization preserves equivalent declarations. Changing sequence settings still needs manual review.
 
@@ -807,7 +807,7 @@ From the repository root, install the workspace dependencies with `npm ci`. Run 
 | Program | What it demonstrates |
 |---|---|
 | `packages/diff/examples/review.mjs` | Compare two SQL files. Write JSON to stdout. Identical schemas produce an empty `sql` field. |
-| `packages/diff/examples/edition-api.mjs` | Use an application-defined field list with Ajv, reject supplied generated columns, and preview a shelf index on a SHA-256 path hash. The application requires a nonempty JSON path explicitly. |
+| `packages/diff/examples/edition-api.mjs` | Use an application-defined field list with Ajv, reject supplied generated columns, and preview a composite index on book ID and edition code. The application requires a nonempty format. |
 | `packages/diff/examples/preflight.mjs` | Read session settings and check existing rows. The database test runs this function before and after repairing incompatible rows. |
 
 ```sh

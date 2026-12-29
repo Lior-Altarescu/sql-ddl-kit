@@ -4,6 +4,33 @@
     "version": "26.10",
     "valid": true,
     "complete": true,
+    "columns": [
+      {
+        "table": [
+          "editions"
+        ],
+        "name": "id",
+        "type": "int",
+        "unsigned": false
+      },
+      {
+        "table": [
+          "editions"
+        ],
+        "name": "attributes",
+        "type": "json"
+      },
+      {
+        "table": [
+          "editions"
+        ],
+        "name": "edition_code",
+        "type": "char",
+        "charset": "utf8mb4",
+        "collation": "utf8mb4_0900_ai_ci",
+        "coercibility": 2
+      }
+    ],
     "expressions": [
       {
         "table": "editions",
@@ -15,80 +42,92 @@
         "tree": {
           "kind": "Call",
           "name": "SHA2",
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_0900_ai_ci",
+          "coercibility": 4,
           "start": {
-            "offset": 144,
+            "offset": 149,
             "line": 5,
             "column": 9
           },
           "end": {
-            "offset": 183,
+            "offset": 192,
             "line": 5,
-            "column": 48
+            "column": 52
           },
           "type": "varchar",
           "children": [
             {
               "kind": "Call",
               "name": "LOWER",
+              "charset": "utf8mb4",
+              "collation": "utf8mb4_bin",
+              "coercibility": 4,
               "start": {
-                "offset": 149,
+                "offset": 154,
                 "line": 5,
                 "column": 14
               },
               "end": {
-                "offset": 177,
+                "offset": 186,
                 "line": 5,
-                "column": 42
+                "column": 46
               },
               "type": "longtext",
               "children": [
                 {
                   "kind": "Binary",
                   "operator": "->>",
+                  "charset": "utf8mb4",
+                  "collation": "utf8mb4_bin",
+                  "coercibility": 4,
                   "start": {
-                    "offset": 155,
+                    "offset": 160,
                     "line": 5,
                     "column": 20
                   },
                   "end": {
-                    "offset": 176,
+                    "offset": 185,
                     "line": 5,
-                    "column": 41
+                    "column": 45
                   },
                   "type": "longtext",
                   "children": [
                     {
                       "kind": "Reference",
-                      "name": "metadata",
+                      "name": "attributes",
+                      "type": "json",
                       "start": {
-                        "offset": 155,
+                        "offset": 160,
                         "line": 5,
                         "column": 20
                       },
                       "end": {
-                        "offset": 163,
+                        "offset": 170,
                         "line": 5,
-                        "column": 28
+                        "column": 30
                       },
-                      "type": "json",
                       "children": []
                     },
                     {
                       "kind": "Literal",
-                      "text": "'$.path'",
+                      "text": "'$.format'",
+                      "charset": "utf8mb4",
+                      "collation": "utf8mb4_0900_ai_ci",
+                      "coercibility": 4,
                       "start": {
-                        "offset": 168,
+                        "offset": 175,
                         "line": 5,
-                        "column": 33
+                        "column": 35
                       },
                       "end": {
-                        "offset": 176,
+                        "offset": 185,
                         "line": 5,
-                        "column": 41
+                        "column": 45
                       },
                       "type": "varchar",
                       "children": [],
-                      "length": 6
+                      "length": 8
                     }
                   ]
                 }
@@ -97,15 +136,16 @@
             {
               "kind": "Literal",
               "text": "256",
+              "unsigned": false,
               "start": {
-                "offset": 179,
+                "offset": 188,
                 "line": 5,
-                "column": 44
+                "column": 48
               },
               "end": {
-                "offset": 182,
+                "offset": 191,
                 "line": 5,
-                "column": 47
+                "column": 51
               },
               "type": "int",
               "children": [],
@@ -118,6 +158,12 @@
         "risks": [],
         "destinationSize": {
           "length": 64
+        },
+        "destinationAttributes": {
+          "type": "char",
+          "charset": "utf8mb4",
+          "collation": "utf8mb4_0900_ai_ci",
+          "coercibility": 2
         }
       }
     ],

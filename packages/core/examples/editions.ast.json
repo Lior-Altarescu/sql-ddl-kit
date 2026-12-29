@@ -16,12 +16,12 @@
           "modifiers": [],
           "dimensions": [],
           "start": {
-            "offset": 32,
+            "offset": 31,
             "line": 2,
             "column": 8
           },
           "end": {
-            "offset": 35,
+            "offset": 34,
             "line": 2,
             "column": 11
           }
@@ -30,12 +30,12 @@
           {
             "kind": "AutoIncrement",
             "start": {
-              "offset": 36,
+              "offset": 35,
               "line": 2,
               "column": 12
             },
             "end": {
-              "offset": 50,
+              "offset": 49,
               "line": 2,
               "column": 26
             }
@@ -46,31 +46,31 @@
               "id"
             ],
             "start": {
-              "offset": 51,
+              "offset": 50,
               "line": 2,
               "column": 27
             },
             "end": {
-              "offset": 62,
+              "offset": 61,
               "line": 2,
               "column": 38
             }
           }
         ],
         "start": {
-          "offset": 29,
+          "offset": 28,
           "line": 2,
           "column": 5
         },
         "end": {
-          "offset": 62,
+          "offset": 61,
           "line": 2,
           "column": 38
         }
       },
       {
         "kind": "Column",
-        "name": "metadata",
+        "name": "attributes",
         "dataType": {
           "kind": "DataType",
           "name": "JSON",
@@ -79,40 +79,40 @@
           "modifiers": [],
           "dimensions": [],
           "start": {
-            "offset": 77,
+            "offset": 78,
             "line": 3,
-            "column": 14
+            "column": 16
           },
           "end": {
-            "offset": 81,
+            "offset": 82,
             "line": 3,
-            "column": 18
+            "column": 20
           }
         },
         "constraints": [
           {
             "kind": "NotNull",
             "start": {
-              "offset": 82,
+              "offset": 83,
               "line": 3,
-              "column": 19
+              "column": 21
             },
             "end": {
-              "offset": 90,
+              "offset": 91,
               "line": 3,
-              "column": 27
+              "column": 29
             }
           }
         ],
         "start": {
-          "offset": 68,
+          "offset": 67,
           "line": 3,
           "column": 5
         },
         "end": {
-          "offset": 90,
+          "offset": 91,
           "line": 3,
-          "column": 27
+          "column": 29
         }
       },
       {
@@ -128,20 +128,20 @@
           "modifiers": [],
           "dimensions": [],
           "start": {
-            "offset": 105,
+            "offset": 110,
             "line": 4,
-            "column": 14
+            "column": 18
           },
           "end": {
-            "offset": 113,
+            "offset": 118,
             "line": 4,
-            "column": 22
+            "column": 26
           }
         },
         "constraints": [
           {
             "kind": "Generated",
-            "expression": "SHA2(LOWER(metadata ->> '$.path'), 256)",
+            "expression": "SHA2(LOWER(attributes ->> '$.format'), 256)",
             "tree": {
               "kind": "Call",
               "name": [
@@ -160,55 +160,55 @@
                       "left": {
                         "kind": "Reference",
                         "name": [
-                          "metadata"
+                          "attributes"
                         ],
                         "quoted": false,
                         "start": {
-                          "offset": 155,
+                          "offset": 160,
                           "line": 5,
                           "column": 20
                         },
                         "end": {
-                          "offset": 163,
+                          "offset": 170,
                           "line": 5,
-                          "column": 28
+                          "column": 30
                         }
                       },
                       "right": {
                         "kind": "Literal",
-                        "text": "'$.path'",
+                        "text": "'$.format'",
                         "start": {
-                          "offset": 168,
+                          "offset": 175,
                           "line": 5,
-                          "column": 33
+                          "column": 35
                         },
                         "end": {
-                          "offset": 176,
+                          "offset": 185,
                           "line": 5,
-                          "column": 41
+                          "column": 45
                         }
                       },
                       "start": {
-                        "offset": 155,
+                        "offset": 160,
                         "line": 5,
                         "column": 20
                       },
                       "end": {
-                        "offset": 176,
+                        "offset": 185,
                         "line": 5,
-                        "column": 41
+                        "column": 45
                       },
                       "jsonPaths": [
                         {
                           "kind": "JsonPath",
-                          "raw": "$.path",
+                          "raw": "$.format",
                           "segments": [
                             {
                               "kind": "Root"
                             },
                             {
                               "kind": "Property",
-                              "name": "path"
+                              "name": "format"
                             }
                           ]
                         }
@@ -216,62 +216,62 @@
                     }
                   ],
                   "start": {
-                    "offset": 149,
+                    "offset": 154,
                     "line": 5,
                     "column": 14
                   },
                   "end": {
-                    "offset": 177,
+                    "offset": 186,
                     "line": 5,
-                    "column": 42
+                    "column": 46
                   }
                 },
                 {
                   "kind": "Literal",
                   "text": "256",
                   "start": {
-                    "offset": 179,
+                    "offset": 188,
                     "line": 5,
-                    "column": 44
+                    "column": 48
                   },
                   "end": {
-                    "offset": 182,
+                    "offset": 191,
                     "line": 5,
-                    "column": 47
+                    "column": 51
                   }
                 }
               ],
               "start": {
-                "offset": 144,
+                "offset": 149,
                 "line": 5,
                 "column": 9
               },
               "end": {
-                "offset": 183,
+                "offset": 192,
                 "line": 5,
-                "column": 48
+                "column": 52
               }
             },
             "storage": "virtual",
             "start": {
-              "offset": 114,
+              "offset": 119,
               "line": 4,
-              "column": 23
+              "column": 27
             },
             "end": {
-              "offset": 197,
+              "offset": 206,
               "line": 6,
               "column": 14
             }
           }
         ],
         "start": {
-          "offset": 96,
+          "offset": 97,
           "line": 4,
           "column": 5
         },
         "end": {
-          "offset": 197,
+          "offset": 206,
           "line": 6,
           "column": 14
         }
@@ -286,14 +286,14 @@
           "edition_code"
         ],
         "start": {
-          "offset": 203,
+          "offset": 212,
           "line": 7,
           "column": 5
         },
         "end": {
-          "offset": 232,
+          "offset": 249,
           "line": 7,
-          "column": 34
+          "column": 42
         }
       }
     ],
@@ -306,7 +306,7 @@
       "column": 1
     },
     "end": {
-      "offset": 234,
+      "offset": 251,
       "line": 8,
       "column": 2
     }

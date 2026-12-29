@@ -39,9 +39,9 @@ import { buildSchema, validateSchema } from "sql-ddl-kit";
 const mysql = { dialect: "mysql", version: "26.10" };
 const sql = `CREATE TABLE editions (
   id INT AUTO_INCREMENT PRIMARY KEY,
-  metadata JSON NOT NULL,
+  attributes JSON NOT NULL,
   edition_code CHAR(64) GENERATED ALWAYS AS (
-    SHA2(LOWER(metadata ->> '$.path'), 256)
+    SHA2(LOWER(attributes ->> '$.format'), 256)
   ) VIRTUAL,
   INDEX idx_edition_code (edition_code)
 )`;
@@ -49,9 +49,9 @@ const sql = `CREATE TABLE editions (
 const result = validateSchema(sql, mysql);
 if (result.valid === true) {
   const graph = buildSchema(sql, mysql).dependencyGraph;
-  const source = graph.column("editions", "metadata");
+  const source = graph.column("editions", "attributes");
   if (source) console.log(graph.dependentsOf(source.id).map(node => node.name));
-  // ["$.path", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
+  // ["$.format", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
 } else {
   console.error(result.diagnostics);
 }

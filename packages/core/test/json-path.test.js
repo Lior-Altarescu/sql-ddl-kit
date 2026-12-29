@@ -78,9 +78,9 @@ for (const target of [mysql, pg])
         "utf8",
       );
       const g = buildSchema(sql, target).dependencyGraph;
-      const source = g.column("editions", "metadata"),
+      const source = g.column("editions", "attributes"),
         chain = g.dependentsOf(source.id);
-      assert.equal(chain[0].path.segments[1].name, "path");
+      assert.equal(chain[0].path.segments[1].name, "format");
       assert.deepEqual(
         chain.slice(-2).map((n) => n.name),
         ["edition_code", "idx_edition_code"],
