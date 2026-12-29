@@ -23,13 +23,27 @@ function isPredicate(e: PathExpression): boolean {
     return e.operator === "starts with" || powers.get(e.operator)! <= 3;
   return e.kind === "Exists";
 }
-export function readPath(raw: string, pg: boolean): JsonPath {
+// Return the exclusive end of a double-quoted token, skipping escaped
+// delimiters once. The caller decodes JSON or PostgreSQL escapes.
+export function quotedEnd(raw: string, start: number) {
+  for (let i = start + 1; i < raw.length; i++) {
+    if (raw[i] === '"') return i + 1;
+    if (raw[i] === "\\") i++;
+  }
+  return -1;
+}
+export function readPath(
+  raw: string,
+  pg: boolean,
+  maxTokens: number,
+): JsonPath {
   const token =
-    /"(?:[^"\\]|\\.)*"|[\p{ID_Start}_][\p{ID_Continue}$]*|\d+(?:\.\d+)?(?:e[+-]?\d+)?|\*\*|&&|\|\||==|!=|<>|<=|>=|[.@$?()[\],+*/%<>!-]/iuy;
+    /[\p{ID_Start}_][\p{ID_Continue}$]*|\d+(?:\.\d+)?(?:e[+-]?\d+)?|\*\*|&&|\|\||==|!=|<>|<=|>=|[.@$?()[\],+*/%<>!-]/iuy;
   // These scopes are independent. A filter may contain an array subscript
   // and a subscript may itself contain a filter.
   let filters = 0,
     subscripts = 0;
+  let count = 0;
   let offset = 0,
     t = "";
   function fail(): never {
@@ -38,8 +52,14 @@ export function readPath(raw: string, pg: boolean): JsonPath {
   function next() {
     const old = t;
     while (/\s/u.test(raw[offset] ?? "")) offset++;
-    token.lastIndex = offset;
-    t = token.exec(raw)?.[0] ?? "";
+    if (raw[offset] === '"') {
+      const end = quotedEnd(raw, offset);
+      if (end < 0) fail();
+      t = raw.slice(offset, end);
+    } else {
+      token.lastIndex = offset;
+      t = token.exec(raw)?.[0] ?? "";
+    }
     if (!t && offset < raw.length) fail();
     if (
       pg &&
@@ -47,6 +67,8 @@ export function readPath(raw: string, pg: boolean): JsonPath {
       (/^0\d/.test(t) || /[a-z_]/i.test(raw[offset + t.length] ?? ""))
     )
       fail();
+    if (t && ++count > maxTokens)
+      throw new SyntaxError("JSON path token limit exceeded");
     offset += t.length;
     return old;
   }

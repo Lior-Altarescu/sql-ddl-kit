@@ -231,3 +231,59 @@ test("parameterized paths resolve at runtime without guessing SQL values", () =>
   assert.equal(e.dynamicPaths[0].argument, 3);
   assert.equal(e.jsonPaths.length, 1);
 });
+
+for (const target of [mysql, pg]) {
+  test(
+    target.dialect + " standalone JSON paths enforce length and token limits",
+    () => {
+      const limits = { ...target, maxInputLength: 3, maxTokens: 3 };
+      assert.equal(parseJsonPath("$.a", limits).segments.length, 2);
+      assert.throws(() => parseJsonPath("$.ab", limits), /length limit/);
+      assert.throws(
+        () => parseJsonPath("$.a", { ...target, maxTokens: 2 }),
+        /token limit/,
+      );
+      assert.throws(
+        () => parseJsonPath("$", { ...target, maxTokens: -1 }),
+        RangeError,
+      );
+      assert.throws(
+        () => parseJsonPath(" ".repeat(1_048_576) + "$", target),
+        /length limit/,
+      );
+      const keys = { kind: "DynamicJsonPath", format: "keys", argument: 1 };
+      assert.throws(
+        () => resolveJsonPath(keys, ["aa", "bb"], limits),
+        /length limit/,
+      );
+      assert.throws(
+        () => resolveJsonPath(keys, ["a", "b", "c", "d"], limits),
+        /token limit/,
+      );
+      assert.throws(
+        () => resolveJsonPath(keys, "{a,b}", { ...target, maxTokens: 1 }),
+        /token limit/,
+      );
+      assert.throws(() => resolveJsonPath(keys, [null], limits), TypeError);
+      assert.equal(
+        resolveJsonPath(keys, ["aa", "b"], limits).segments.length,
+        3,
+      );
+    },
+  );
+}
+
+test("quoted path tokens and text array keys preserve escaped delimiters", () => {
+  const keys = { kind: "DynamicJsonPath", format: "keys", argument: 1 };
+  const parsed = resolveJsonPath(keys, '{"a\\"b",c\\,d,""}', pg);
+  assert.deepEqual(
+    parsed.segments.slice(1).map((s) => s.name),
+    ['a"b', "c,d", ""],
+  );
+  assert.equal(parseJsonPath('$."a\\"b"', mysql).segments[1].name, 'a"b');
+  assert.throws(() => resolveJsonPath(keys, '{"unfinished}', pg), TypeError);
+  assert.throws(() => resolveJsonPath(keys, '{"a"x}', pg), TypeError);
+  assert.throws(() => parseJsonPath("$.#", pg), SyntaxError);
+  assert.throws(() => parseJsonPath("$[01]", pg), SyntaxError);
+  assert.throws(() => parseJsonPath('$."unfinished', pg), SyntaxError);
+});

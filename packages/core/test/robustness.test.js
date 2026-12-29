@@ -174,3 +174,11 @@ test("MySQL dynamic JSON paths preserve their positions in wide calls", () => {
   assert.equal(wide.dynamicPaths.length, 10000);
   assert.equal(wide.dynamicPaths.at(-1).argument, 10000);
 });
+
+test("SQL default input budget can be raised for trusted batch files", () => {
+  const sql = " ".repeat(16_777_216) + "DROP TABLE t";
+  for (const dialect of ["mysql", "postgresql"]) {
+    assert.throws(() => parse(sql, { dialect }), /input length limit/);
+    assert.equal(parse(sql, { dialect, maxInputLength: sql.length }).length, 1);
+  }
+});

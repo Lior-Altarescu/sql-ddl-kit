@@ -74,3 +74,10 @@ Limit standalone path length separately from the SQL lexer limits. Path expressi
 MySQL accepts array offsets through `4294967295` and rejects descending ranges such as `$[2 to 1]`. PostgreSQL accepts that range. In a PostgreSQL path, use `@` inside filters and `last` inside array subscripts. For instance, `$.items ? (@.prices[last] > 0)` has a comparison predicate. A bare value such as `$.items ? (@.price)` is invalid.
 
 [All guides](README.md) · [Dependency graph](dependency-graph.md) · [Live path checks](../packages/core/test/paths/check.js)
+
+## Input limits
+
+`parseJsonPath` and `resolveJsonPath` accept `maxInputLength` and `maxTokens`
+in the database configuration. Paths exceeding a limit throw a `SyntaxError`.
+Use smaller limits for external requests and apply a separate request size cap.
+See the [security policy](../SECURITY.md) for defaults.

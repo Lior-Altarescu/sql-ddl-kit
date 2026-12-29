@@ -21,6 +21,13 @@ export type Dialect = (typeof dialects)[keyof typeof dialects] &
     extensions: Map<string, string | undefined>;
   };
 export type Target = import("sql-ddl-kit-types").DatabaseConfig;
+export function validateLimits(target: SqlLimits) {
+  for (const key of ["maxInputLength", "maxTokens"] as const) {
+    const limit = target[key];
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0))
+      throw new RangeError(`${key} must be a non-negative safe integer`);
+  }
+}
 export function resolveDialect(target: Target): Dialect {
   const dialect = Object.hasOwn(dialects, target.dialect)
     ? dialects[target.dialect]
@@ -31,11 +38,7 @@ export function resolveDialect(target: Target): Dialect {
       !dialect.versions.some((v) => v === target.version))
   )
     throw new RangeError("Unsupported dialect or version");
-  for (const key of ["maxInputLength", "maxTokens"] as const) {
-    const limit = target[key];
-    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0))
-      throw new RangeError(`${key} must be a non-negative safe integer`);
-  }
+  validateLimits(target);
   const pg = target.dialect === "postgresql";
   if (
     pg &&
@@ -57,8 +60,8 @@ export function resolveDialect(target: Target): Dialect {
   const plugins = pg ? (target.plugins ?? []) : [];
   return {
     ...dialect,
-    maxInputLength: target.maxInputLength,
-    maxTokens: target.maxTokens,
+    maxInputLength: target.maxInputLength ?? 16_777_216,
+    maxTokens: target.maxTokens ?? 1_000_000,
     modes,
     catalogTypes: pg ? (target.catalogTypes ?? []) : [],
     discovered: pg && !!target.catalogCollations,
