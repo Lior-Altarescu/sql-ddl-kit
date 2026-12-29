@@ -54,7 +54,7 @@ When only partition names differ, the corresponding entry in `risk.changes` has 
 
 ## MySQL migration review
 
-Use Diff 1.x with Core 1.x. When comparing MySQL `SHOW CREATE TABLE` output with a source definition, supply verified database defaults and review unresolved conversions.
+When comparing MySQL `SHOW CREATE TABLE` output with a source definition, supply verified database defaults and review unresolved conversions.
 
 Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. These options default to false.
 

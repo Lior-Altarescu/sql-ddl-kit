@@ -8,12 +8,12 @@ For an application using both plugins and importing the shared types directly, r
 these commands in the application directory.
 
 ```sh
-npm install sql-ddl-kit@1 sql-ddl-kit-diff@1 sql-ddl-kit-json-schema@1
-npm install --save-dev sql-ddl-kit-types@1
+npm install sql-ddl-kit sql-ddl-kit-diff sql-ddl-kit-json-schema
+npm install --save-dev sql-ddl-kit-types
 npm ls sql-ddl-kit sql-ddl-kit-types
 ```
 
-For a parser-only application, install just `sql-ddl-kit@1`. Core brings in the
+For a parser-only application, install just `sql-ddl-kit`. Core brings in the
 shared declarations. Import symbols from `sql-ddl-kit-types` using `import type`.
 If npm lists multiple copies of Core, run `npm explain sql-ddl-kit` to see which dependencies use them. Build and consume each model with the same DDLKit instance.
 
@@ -34,7 +34,7 @@ If npm lists multiple copies of Core, run `npm explain sql-ddl-kit` to see which
 
 ## Compatibility and support
 
-Within 1.x, compatible releases preserve documented package entry points,
+Within a major version, compatible releases preserve documented package entry points,
 existing call signatures and documented options. Breaking API changes require a
 new major version and migration notes. Minor releases may add syntax, diagnostics
 and result variants. Correctness and security fixes can change what SQL is
@@ -42,4 +42,4 @@ accepted, migration plans, formatting and validation results. Compare structured
 results instead of matching diagnostic prose. Internal file paths are outside
 the public API.
 
-Security fixes target the latest 1.x versions. See [supported targets](compatibility.md) for database versions and dialect-specific limits.
+Use the latest release of each package for security fixes. See [supported targets](compatibility.md) for database versions and dialect-specific limits.

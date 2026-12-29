@@ -146,7 +146,7 @@ console.log(JSON.stringify(result.schemas.book_reviews));
 
 ## Reuse a configured parser
 
-Version 0.4.x uses core 0.3.x. Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
+Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
 
 ```js
 import { DDLKit } from "sql-ddl-kit";

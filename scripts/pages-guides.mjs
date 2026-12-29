@@ -20,8 +20,15 @@ const pages = [
   ...readdirSync("docs").filter((name) => name.endsWith(".md")),
   ...references.keys(),
 ];
+// Keep existing GitHub links and bookmarks while giving Pages stable topic URLs.
+const topics = new Map([
+  ["migration-0.2.md", "combine-plugins.html"],
+  ["migration-0.3.md", "generated-prices.html"],
+  ["migration-1.md", "installation.html"],
+]);
 const html = (name) =>
-  name === "README.md" ? "index.html" : name.slice(0, -3) + ".html";
+  topics.get(name) ??
+  (name === "README.md" ? "index.html" : name.slice(0, -3) + ".html");
 
 function prepare() {
   cpSync("docs", stage, { recursive: true });
@@ -76,11 +83,11 @@ const descriptions = {
     "Parse MySQL JSON paths, distinguish static paths from dynamic expressions and inspect path segments.",
   "kit-plan":
     "Configure a reusable DDLKit instance with database settings, shared TypeScript contracts and plugins.",
-  "migration-0.2":
+  "combine-plugins":
     "Combine the diff and JSON Schema plugins to validate a bookstore table, describe rows and preview SQL with one DDLKit instance.",
-  "migration-0.3":
+  "generated-prices":
     "Review a generated price formula and compare the work MySQL and PostgreSQL perform when tax handling changes.",
-  "migration-1":
+  installation:
     "Choose SQL DDL Kit packages for your project, install them with npm and verify the shared schema model before deployment.",
   migrations:
     "Replay a sequence of DDL statements offline to inspect the resulting tables and diagnose migration errors.",
@@ -107,6 +114,14 @@ const descriptions = {
     "Reproduce the core parser benchmarks and interpret timing and memory measurements across synthetic schema sizes.",
 };
 function finish() {
+  for (const [source, destination] of topics) {
+    const old = output + "/" + source.replace(/\.md$/, ".html");
+    writeFileSync(output + "/" + destination, readFileSync(old));
+    writeFileSync(
+      old,
+      `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0;url=./${destination}"><title>SQL DDL Kit</title><a href="./${destination}">Open guide</a></html>`,
+    );
+  }
   const index = JSON.parse(readFileSync("dist/pages/search.json", "utf8"));
   for (const { title, href } of index) {
     const file = output + "/" + href;
