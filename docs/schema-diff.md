@@ -55,7 +55,7 @@ When only partition names differ, the corresponding entry in `risk.changes` has 
 
 ## MySQL migration review
 
-Version 0.3.0 adds structured plans, review-only encoding conversions and optional ALTER grouping. Version 0.3.1 improves comparisons against MySQL `SHOW CREATE TABLE`. Use core 0.3.2 or later in the 0.3 series.
+Use Diff 1.x with Core 1.x. When comparing MySQL `SHOW CREATE TABLE` output with a source definition, supply verified database defaults and review unresolved conversions.
 
 Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. These options default to false.
 

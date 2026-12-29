@@ -74,3 +74,5 @@ Check `identical` before treating empty SQL as a match. A change needing manual 
 MySQL 8.4, 9.7, 26.7 and 26.10 · PostgreSQL 18 and 19. Compare schemas for the same target. Offline analysis cannot predict actual lock duration or validate existing data. Unsupported changes may require manual review.
 
 [Full migration guide](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md) · [Core parser](https://www.npmjs.com/package/sql-ddl-kit) · [JSON Schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) · [TypeScript contracts](https://www.npmjs.com/package/sql-ddl-kit-types)
+
+[Upgrade to 1.0 and review compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-1.md)

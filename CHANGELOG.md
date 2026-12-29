@@ -1,6 +1,16 @@
 # Changelog
 
-During the 0.x series, breaking API changes will be called out here and targeted at minor releases.
+## 1.0.0 · Core, Types, Diff and JSON Schema
+
+- The four packages now share the 1.x compatibility policy. Core depends on Types 1.x and both plugins depend on Core 1.x.
+- Configurable SQL and JSON path budgets bound parser work. Users moving from older 0.x releases should check batch sizes.
+- Schema comparison normalizes numeric defaults and foreign key actions with bounded processing.
+- Bookstore examples include verified outputs. The guides cover both MySQL and PostgreSQL.
+- Releases verify npm signatures, archive integrity and source provenance. GitHub Actions records a CycloneDX inventory for each verified consumer install.
+
+See [upgrading to 1.0](docs/migration-1.md) for installation, compatibility and rollout checks.
+
+## Earlier releases
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 

@@ -1,6 +1,6 @@
 # Security policy
 
-During preview, security fixes target the latest 0.x release and the current main branch.
+Security fixes target the latest 1.x release of each package and the current main branch. Applications on 0.x should [upgrade to 1.x](docs/migration-1.md).
 
 Use [GitHub private vulnerability reporting](https://github.com/Lior-Altarescu/sql-ddl-kit/security/advisories/new) to report a suspected vulnerability. Keep exploit details out of public issues and pull requests.
 
