@@ -3,12 +3,13 @@ const get = (id) => document.getElementById(id);
 const db = get("db"),
   version = get("version"),
   sql = get("sql"),
+  before = get("before"),
   output = get("output"),
   status = get("status"),
   copy = get("copy");
-let side = "desired",
-  view = "Schema",
-  docs = {},
+let view = "Schema",
+  previous = "Schema",
+  hasBaseline = false,
   worker,
   timeout,
   result = "",
@@ -19,34 +20,52 @@ const add = (parent, tag, text) => {
   parent.append(el);
   return el;
 };
-function paint() {
-  const pre = get("paint");
-  pre.replaceChildren();
-  const pattern =
-    /'(?:''|[^'])*'|--[^\n]*|\b(?:INT|BIGINT|VARCHAR|DECIMAL|TIMESTAMP|TEXT|BOOLEAN|JSONB?|CREATE|TABLE|PRIMARY|KEY|NOT|NULL|REFERENCES|DEFAULT|UNIQUE|CHECK|ALTER|ADD|COLUMN|GENERATED|ALWAYS|AS|IDENTITY|AUTO_INCREMENT|STORED|FOREIGN)\b/gi;
-  let offset = 0;
-  for (const m of sql.value.matchAll(pattern)) {
-    pre.append(sql.value.slice(offset, m.index));
-    add(
-      pre,
-      /^('|--)/.test(m[0])
-        ? "em"
-        : /^(INT|BIGINT|VARCHAR|DECIMAL|TIMESTAMP|TEXT|BOOLEAN|JSONB?)$/i.test(
-              m[0],
-            )
-          ? "i"
-          : "b",
-      m[0],
-    );
-    offset = m.index + m[0].length;
+function editor(input, pre, position) {
+  function paint() {
+    pre.replaceChildren();
+    const pattern =
+      /'(?:''|[^'])*'|--[^\n]*|\b(?:INT|BIGINT|VARCHAR|DECIMAL|TIMESTAMP|TEXT|BOOLEAN|JSONB?|CREATE|TABLE|PRIMARY|KEY|NOT|NULL|REFERENCES|DEFAULT|UNIQUE|CHECK|ALTER|ADD|COLUMN|GENERATED|ALWAYS|AS|IDENTITY|AUTO_INCREMENT|STORED|FOREIGN)\b/gi;
+    let offset = 0;
+    for (const m of input.value.matchAll(pattern)) {
+      pre.append(input.value.slice(offset, m.index));
+      add(
+        pre,
+        /^('|--)/.test(m[0])
+          ? "em"
+          : /^(INT|BIGINT|VARCHAR|DECIMAL|TIMESTAMP|TEXT|BOOLEAN|JSONB?)$/i.test(
+                m[0],
+              )
+            ? "i"
+            : "b",
+        m[0],
+      );
+      offset = m.index + m[0].length;
+    }
+    pre.append(input.value.slice(offset) + "\n");
+    input.onscroll();
+    position.textContent = input.value.split("\n").length + " lines";
   }
-  pre.append(sql.value.slice(offset) + "\n");
-  sql.onscroll();
-  get("position").textContent = sql.value.split("\n").length + " lines";
+  input.onscroll = () => pre.scrollTo(input.scrollLeft, input.scrollTop);
+  input.oninput = () => {
+    dirty = true;
+    paint();
+    cancel();
+    status.textContent = "Edited · Run to refresh";
+  };
+  input.onkeydown = (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      run();
+    }
+  };
+  return paint;
 }
-sql.onscroll = () => {
-  get("paint").scrollTo(sql.scrollLeft, sql.scrollTop);
-};
+const paintDesired = editor(sql, get("paint"), get("position"));
+const paintCurrent = editor(
+  before,
+  get("before-paint"),
+  get("before-position"),
+);
 function cancel(stop = true) {
   clearTimeout(timeout);
   if (stop || copy.disabled) {
@@ -106,7 +125,8 @@ function run() {
     render({ error: "Analysis timed out. Try a smaller definition." });
   }, 15000);
   w.postMessage({
-    ...docs,
+    desired: sql.value,
+    current: before.value,
     view,
     target: {
       dialect: db.value,
@@ -116,60 +136,61 @@ function run() {
     },
   });
 }
-function selectSide(next) {
-  side = next;
-  for (const key of ["desired", "current"])
-    get(key).setAttribute("aria-pressed", key === side);
-  sql.value = docs[side];
-  sql.setAttribute("aria-label", get(side).textContent);
-  paint();
-}
 function selectView(name) {
   view = name;
+  const comparing = view === "Diff";
+  get("compare").setAttribute("aria-pressed", comparing);
+  get("compare").textContent = comparing
+    ? "Back to single schema"
+    : "Compare schemas";
+  get("workspace").classList.toggle("comparing", comparing);
+  for (const id of ["baseline", "direction", "migration"])
+    get(id).hidden = !comparing;
+  get("tabs").hidden = comparing;
+  get("input-label").textContent = comparing
+    ? "Desired SQL · after"
+    : "SQL input";
   for (const b of get("tabs").children)
-    b.setAttribute("aria-pressed", b.textContent === view);
-  if (view !== "Diff" && side === "current") selectSide("desired");
+    b.setAttribute("aria-pressed", b.textContent.trim() === view);
   run();
 }
 function load() {
-  docs = examples(db.value)[get("example").selectedIndex];
+  const sample = examples(db.value)[0];
+  sql.value = sample.desired;
+  before.value = sample.current;
+  paintDesired();
+  paintCurrent();
   dirty = false;
-  selectSide("desired");
-  selectView("Schema");
+  hasBaseline = view === "Diff";
+  run();
 }
 function changeDb() {
   version.replaceChildren(...versions[db.value].map((v) => new Option(v, v)));
   if (!dirty) load();
   else run();
 }
-sql.oninput = () => {
-  dirty = true;
-  docs[side] = sql.value;
-  paint();
-  cancel();
-  status.textContent = "Edited · Run to refresh";
-};
 get("run").onclick = run;
 get("reset").onclick = load;
-get("example").onchange = load;
+get("compare").onclick = () => {
+  if (view === "Diff") selectView(previous);
+  else {
+    // Start custom comparisons from the user's SQL, never an unrelated sample.
+    if (dirty && !hasBaseline) {
+      before.value = sql.value;
+      paintCurrent();
+    }
+    hasBaseline = true;
+    previous = view;
+    selectView("Diff");
+  }
+};
 db.onchange = changeDb;
 version.onchange = run;
-get("current").onclick = () => {
-  selectSide("current");
-  selectView("Diff");
-};
-get("desired").onclick = () => selectSide("desired");
 for (const b of get("tabs").children)
-  b.onclick = () => selectView(b.textContent);
+  b.onclick = () => selectView(b.textContent.trim());
 document.querySelector("kbd").textContent = /Mac/.test(navigator.platform)
   ? "⌘ ↵"
   : "Ctrl ↵";
-sql.onkeydown = (e) => {
-  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-    e.preventDefault();
-    run();
-  }
-};
 copy.onclick = async () => {
   try {
     await navigator.clipboard.writeText(result);
@@ -179,3 +200,21 @@ copy.onclick = async () => {
   }
 };
 changeDb();
+
+let copied;
+get("install").onclick = async () => {
+  const command = get("install").querySelector("code");
+  const state = get("copy-state");
+  try {
+    await navigator.clipboard.writeText(command.textContent);
+    state.textContent = "Copied";
+  } catch {
+    const selection = window.getSelection();
+    selection.selectAllChildren(command);
+    state.textContent = "Select and copy the command";
+  }
+  clearTimeout(copied);
+  copied = setTimeout(() => {
+    state.textContent = "";
+  }, 2200);
+};

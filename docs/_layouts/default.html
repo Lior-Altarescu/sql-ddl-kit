@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>{{ page.title | default: site.title | escape }} · Guides</title>
+    <link rel="icon" href="../icon.svg" />
+    <link rel="stylesheet" href="../style.css" />
+    <link rel="stylesheet" href="../guides.css" />
+    <script defer src="../guides.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#article">Skip to guide</a>
+    <header class="mast">
+      <nav class="wrap">
+        <a class="brand" href="../"
+          ><img src="../icon.svg" width="33" height="33" alt="" />SQL DDL Kit</a
+        >
+        <a href="../#playground">Playground</a
+        ><a href="../#packages">Packages</a>
+        <a href="./" aria-current="page">Guides</a>
+        <a class="github" href="https://github.com/Lior-Altarescu/sql-ddl-kit"
+          >GitHub</a
+        >
+      </nav>
+    </header>
+    <div class="wrap reader">
+      <nav aria-label="Guides">
+        <details open>
+          <summary>Browse guides</summary>
+          <h2>Start here</h2>
+          <a href="./index.html">Overview</a>
+          <a href="./getting-started.html">First table</a>
+          <a href="./compatibility.html">Supported versions</a>
+          <a href="./kit-plan.html">Configure DDLKit</a>
+          <h2>Work with schemas</h2>
+          <a href="./parsing.html">Parse SQL</a>
+          <a href="./schema-builder.html">Inspect tables</a>
+          <a href="./validation.html">Validate SQL</a>
+          <a href="./dependency-graph.html">Trace dependencies</a>
+          <a href="./schema-diff.html">Compare schemas</a>
+          <a href="./migrations.html">Replay migrations</a>
+          <a href="./row-schemas.html">JSON Schema</a>
+          <h2>SQL reference</h2>
+          <a href="./mysql.html">MySQL</a>
+          <a href="./postgresql.html">PostgreSQL</a>
+          <a href="./dialect-reference.html">Dialect reference</a>
+          <a href="./extensions.html">Extension types</a>
+          <a href="./expressions.html">Expressions</a>
+          <a href="./json-paths.html">JSON paths</a>
+          <a href="./type-inference.html">Type inference</a>
+          <a href="./performance.html">Performance</a>
+          <h2>Upgrades</h2>
+          <a href="./migration-1.html">Version 1.0</a>
+          <a href="./migration-0.3.html">Version 0.3</a>
+          <a href="./migration-0.2.html">Version 0.2</a>
+        </details>
+      </nav>
+      <main id="article">{{ content }}</main>
+    </div>
+    <footer class="wrap">
+      <span>SQL DDL Kit · MIT license</span><a href="./">All guides</a
+      ><a href="../#playground">Try the playground</a>
+    </footer>
+  </body>
+</html>
