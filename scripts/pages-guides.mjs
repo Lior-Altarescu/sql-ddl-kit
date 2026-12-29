@@ -32,12 +32,15 @@ function verify() {
       readFileSync(output + "/" + html(name), "utf8"),
     ]),
   );
+  for (const [file, body] of files) {
+    assert(body.includes('id="article"'), file + " missing guide layout");
+  }
+  files.set("/sql-ddl-kit/", readFileSync("dist/pages/index.html", "utf8"));
   let count = 0;
   for (const [file, body] of files) {
     for (const [, href] of body.matchAll(/<a\s[^>]*?href=["']([^"']+)["']/gi)) {
       const link = new URL(href, new URL(file, site));
       if (link.origin !== site.origin) continue;
-      if (link.pathname === "/sql-ddl-kit/") continue;
       const target = files.get(
         link.pathname === site.pathname
           ? site.pathname + "index.html"
@@ -55,7 +58,7 @@ function verify() {
     }
   }
   assert(count >= pages.length, "Missing guide navigation");
-  console.log(files.size, "rendered guides and", count, "links checked");
+  console.log(pages.length, "rendered guides and", count, "links checked");
 }
 
 if (process.argv[2] === "verify") verify();
