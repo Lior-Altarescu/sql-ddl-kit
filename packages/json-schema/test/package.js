@@ -1,3 +1,4 @@
+import { inlineOutput } from "../../../scripts/inline-output.mjs";
 import { tsc } from "../../../scripts/tsc.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -67,12 +68,16 @@ try {
     join(cwd, "node_modules/ajv"),
     "junction",
   );
-  const samples = [
-    ...readme.matchAll(/```js\n((?:(?!```)[^])*?)```\s*```json\n([^]*?)```/g),
-  ];
+  const samples = [...readme.matchAll(/^```js\n([\s\S]*?)^```$/gm)];
   assert.equal(samples.length, 4);
-  assert.equal(samples.length, [...readme.matchAll(/^```js$/gm)].length);
-  for (const [, js, out] of samples)
+  for (const sample of samples) {
+    const js = sample[1];
+    const out =
+      inlineOutput(js)?.value ??
+      readme
+        .slice(sample.index + sample[0].length)
+        .match(/^\s*```json\n([\s\S]*?)\n```/)?.[1];
+    assert.ok(out, "Missing JSON output");
     assert.deepEqual(
       JSON.parse(
         execFileSync(process.execPath, ["--input-type=module", "-e", js], {
@@ -81,6 +86,7 @@ try {
       ),
       JSON.parse(out),
     );
+  }
   writeFileSync(
     join(cwd, "consumer.mts"),
     `import {generateJsonSchema,type Options,type Result} from 'sql-ddl-kit-json-schema'

@@ -77,26 +77,26 @@ if (pg) {
   );
 
   const src =
-    "CREATE TABLE bound_events(k INT) PARTITION BY RANGE(k);CREATE TABLE early_events PARTITION OF bound_events FOR VALUES FROM (1) TO (10);CREATE TABLE late_events PARTITION OF bound_events FOR VALUES FROM (10) TO (20);";
+    "CREATE TABLE bound_ranges(k INT) PARTITION BY RANGE(k);CREATE TABLE early_ranges PARTITION OF bound_ranges FOR VALUES FROM (1) TO (10);CREATE TABLE late_ranges PARTITION OF bound_ranges FOR VALUES FROM (10) TO (20);";
   const dst = src.replaceAll("(10)", "(14)");
-  run(src + "INSERT INTO bound_events VALUES (3),(17);");
+  run(src + "INSERT INTO bound_ranges VALUES (3),(17);");
   run("BEGIN;" + render(src, dst) + "COMMIT;");
-  run("INSERT INTO bound_events VALUES (11);");
+  run("INSERT INTO bound_ranges VALUES (11);");
   assert.equal(
-    run("SELECT tableoid::regclass FROM bound_events WHERE k=11;"),
-    "early_events",
+    run("SELECT tableoid::regclass FROM bound_ranges WHERE k=11;"),
+    "early_ranges",
   );
   assert.throws(
     () => run("BEGIN;" + render(dst, src) + "COMMIT;"),
     /partition constraint/,
   );
   assert.equal(
-    run("SELECT string_agg(k::text,',' ORDER BY k) FROM bound_events;"),
+    run("SELECT string_agg(k::text,',' ORDER BY k) FROM bound_ranges;"),
     "3,11,17",
   );
   assert.equal(
     run(
-      "SELECT count(*) FROM pg_inherits WHERE inhparent='bound_events'::regclass;",
+      "SELECT count(*) FROM pg_inherits WHERE inhparent='bound_ranges'::regclass;",
     ),
     "2",
   );
@@ -121,24 +121,24 @@ if (pg) {
   );
   assert.equal(run("SELECT X, h FROM visible_only;"), "17\t5");
   const src =
-    "CREATE TABLE labels(id INT PRIMARY KEY,name VARCHAR(60) NOT NULL UNIQUE,msg TEXT) CHARSET=latin1 COLLATE=latin1_bin;";
+    "CREATE TABLE markers(id INT PRIMARY KEY,name VARCHAR(60) NOT NULL UNIQUE,msg TEXT) CHARSET=latin1 COLLATE=latin1_bin;";
   const dst = src.replaceAll("latin1", "utf8mb4");
   run(
     src +
-      "INSERT INTO labels VALUES (1,'Málaga','café'), (2,'malaga','text');" +
+      "INSERT INTO markers VALUES (1,'Málaga','café'), (2,'malaga','text');" +
       render(src, dst),
   );
   assert.equal(
-    run("SELECT CONCAT(name,' ',msg) FROM labels WHERE id=1;"),
+    run("SELECT CONCAT(name,' ',msg) FROM markers WHERE id=1;"),
     "Málaga café",
   );
-  run("INSERT INTO labels VALUES(3,'😄','🌊');");
-  assert.equal(run("SELECT msg FROM labels WHERE id=3;"), "🌊");
+  run("INSERT INTO markers VALUES(3,'😄','🌊');");
+  assert.equal(run("SELECT msg FROM markers WHERE id=3;"), "🌊");
   assert.throws(
     () => run(render(dst, dst.replace("utf8mb4_bin", "utf8mb4_0900_ai_ci"))),
     /Duplicate entry/,
   );
-  assert.equal(run("SELECT count(*) FROM labels;"), "3");
+  assert.equal(run("SELECT count(*) FROM markers;"), "3");
   const narrow =
     "CREATE TABLE tiny_labels(v TINYTEXT) CHARSET=latin1 COLLATE=latin1_bin;";
   run(narrow + "INSERT INTO tiny_labels VALUES(REPEAT('é',200));");
@@ -153,8 +153,8 @@ if (pg) {
         name +
         "' ORDER BY ordinal_position;",
     );
-  run(dst.replace("labels", "labels_expected"));
-  assert.equal(catalog("labels"), catalog("labels_expected"));
+  run(dst.replace("markers", "markers_expected"));
+  assert.equal(catalog("markers"), catalog("markers_expected"));
 }
 console.log(
   dialect,

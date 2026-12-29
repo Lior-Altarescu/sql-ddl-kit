@@ -16,15 +16,15 @@ function compile(schema) {
 }
 test("migrations, enum defaults, arrays, nullable boundaries and complete rows", () => {
   const sql =
-    "CREATE TYPE status AS ENUM ('draft','live'); CREATE TABLE posts (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title varchar(120) NOT NULL, state status NOT NULL DEFAULT 'draft', tags text[] NOT NULL, metadata jsonb); ALTER TABLE posts ADD COLUMN rating int CHECK (rating BETWEEN 1 AND 5);";
+    "CREATE TYPE status AS ENUM ('draft','live'); CREATE TABLE texts (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, title varchar(120) NOT NULL, state status NOT NULL DEFAULT 'draft', tags text[] NOT NULL, metadata jsonb); ALTER TABLE texts ADD COLUMN rating int CHECK (rating BETWEEN 1 AND 5);";
   const db = buildSchema(sql, pg);
   for (const draft of ["7", "2020-12"]) {
     const {
-      schemas: { posts },
+      schemas: { texts },
       diagnostics,
     } = fromSchema(db, { ...pg, draft });
     assert.deepEqual(diagnostics, []);
-    assert.deepEqual(posts.required, [
+    assert.deepEqual(texts.required, [
       "id",
       "title",
       "state",
@@ -32,8 +32,8 @@ test("migrations, enum defaults, arrays, nullable boundaries and complete rows",
       "metadata",
       "rating",
     ]);
-    assert.equal(posts.properties.state.default, "draft");
-    const validate = compile(posts);
+    assert.equal(texts.properties.state.default, "draft");
+    const validate = compile(texts);
     const row = {
       id: "9",
       title: "Hello",
@@ -44,7 +44,7 @@ test("migrations, enum defaults, arrays, nullable boundaries and complete rows",
     };
     assert.ok(validate(row));
     assert.ok(validate({ ...row, rating: null }));
-    for (const key of posts.required) {
+    for (const key of texts.required) {
       const partial = { ...row };
       delete partial[key];
       assert.ok(!validate(partial), key);
@@ -60,10 +60,10 @@ test("migrations, enum defaults, arrays, nullable boundaries and complete rows",
       assert.ok(!validate({ ...row, ...bad }));
   }
 });
-test("editions include generated, identity and key fields", () => {
+test("samples include generated, identity and key fields", () => {
   const sql =
-    "CREATE TABLE editions (id INT AUTO_INCREMENT PRIMARY KEY, attributes JSON NOT NULL, edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(attributes ->> '$.format'), 256)) VIRTUAL, INDEX idx_edition_code(edition_code))";
-  const row = generate(sql, my).schemas.editions;
+    "CREATE TABLE samples (id INT AUTO_INCREMENT PRIMARY KEY, attributes JSON NOT NULL, edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(attributes ->> '$.format'), 256)) VIRTUAL, INDEX idx_edition_code(edition_code))";
+  const row = generate(sql, my).schemas.samples;
   assert.equal(row.properties.edition_code.readOnly, true);
   assert.ok(compile(row)({ id: 2, attributes: {}, edition_code: null }));
   assert.ok(!compile(row)({ attributes: {} }));

@@ -14,9 +14,9 @@ function replay(...records) {
   );
 }
 const current =
-  "CREATE TABLE sample_shelf(id INT NOT NULL AUTO_INCREMENT, `user` INT DEFAULT NULL,n INT GENERATED ALWAYS AS ((`user` + 1)) STORED, PRIMARY KEY(id)) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;";
+  "CREATE TABLE sample_value(id INT NOT NULL AUTO_INCREMENT, `user` INT DEFAULT NULL,n INT GENERATED ALWAYS AS ((`user` + 1)) STORED, PRIMARY KEY(id)) ENGINE=InnoDB AUTO_INCREMENT=100 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;";
 const desired =
-  "CREATE TABLE sample_shelf(id INT AUTO_INCREMENT PRIMARY KEY,user INT,n INT AS (user + 1) STORED);";
+  "CREATE TABLE sample_value(id INT AUTO_INCREMENT PRIMARY KEY,user INT,n INT AS (user + 1) STORED);";
 const options = {
   mysqlTableDefaults: {
     engine: "InnoDB",
@@ -51,9 +51,9 @@ test("fail closed and keep SQL out of replay logs", () => {
     replay(),
     replay({ current }),
     replay({ current, desired, version: "8.4", options, expected: "change" }),
-    replay({ current, desired: "bad sample_shelf SQL" }),
+    replay({ current, desired: "bad sample_value SQL" }),
   ]) {
     assert.equal(run.status, 1);
-    assert.doesNotMatch(run.stdout + run.stderr, /sample_shelf/);
+    assert.doesNotMatch(run.stdout + run.stderr, /sample_value/);
   }
 });

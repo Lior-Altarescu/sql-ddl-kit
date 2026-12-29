@@ -4,7 +4,7 @@ import { diffSchemas, MigrationReviewError } from "../dist/index.js";
 
 const mysql = { dialect: "mysql", version: "8.4" };
 const table = (cols, tail = "") =>
-  "CREATE TABLE audit(" + cols + ") ENGINE=InnoDB " + tail + ";";
+  "CREATE TABLE trace(" + cols + ") ENGINE=InnoDB " + tail + ";";
 const details = { structuredStatements: true };
 const combine = { ...details, combineCompatibleAlters: true };
 test("operational cost and possible data loss are independent", () => {
@@ -14,7 +14,7 @@ test("operational cost and possible data loss are independent", () => {
   assert.deepEqual(plan.statements, [
     {
       sql: plan.sql,
-      table: "audit",
+      table: "trace",
       command: "ALTER",
       reviewOnly: false,
       changes: [{ kind: "add", object: "column", name: "new_column" }],
@@ -98,7 +98,7 @@ test("combine only eligible adjacent MySQL actions", () => {
   );
   const rename = diffSchemas(start, table("j INT,b INT"), mysql, {
     ...combine,
-    renames: [{ object: "column", table: ["audit"], from: "i", to: "j" }],
+    renames: [{ object: "column", table: ["trace"], from: "i", to: "j" }],
   });
   assert.equal(rename.statements[0].changes[0].kind, "rename");
   assert.equal(rename.statements[1].changes[0].kind, "add");
@@ -111,7 +111,7 @@ test("typed review blockers and propagated review status", () => {
     (e) =>
       e instanceof MigrationReviewError &&
       e.code === "MYSQL_CHARSET_DOWNGRADE" &&
-      e.table === "audit" &&
+      e.table === "trace" &&
       e.reviewAvailable,
   );
   assert.throws(
@@ -139,7 +139,7 @@ test("corrective nullability statements retain their identity after dropping a k
     details,
   );
   const modify = result.statements[1];
-  assert.equal(modify.table, "audit");
+  assert.equal(modify.table, "trace");
   assert.equal(modify.changes[0].name, "i");
   assert.equal(modify.risk.requiresManualReview, true);
   assert.equal(result.risk.requiresManualReview, true);

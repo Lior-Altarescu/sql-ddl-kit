@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parse, generate, validateSchema } from "../dist/index.js";
 test("standalone spatial indexes retain their method only in MySQL", () => {
   const mysql = { dialect: "mysql" };
-  const sql = "CREATE SPATIAL INDEX geo ON places(location);";
+  const sql = "CREATE SPATIAL INDEX geo ON points(location);";
   const tree = parse(sql, mysql);
   assert.equal(tree[0].spatial, true);
   assert.match(generate(tree, mysql), /CREATE SPATIAL INDEX/);
@@ -20,9 +20,9 @@ test("standalone spatial indexes retain their method only in MySQL", () => {
 test("MySQL spatial indexes require one non-null geometry column", () => {
   const check = (cols, key = "a") =>
     validateSchema(
-      "CREATE TABLE places(" +
+      "CREATE TABLE points(" +
         cols +
-        "); CREATE SPATIAL INDEX geo ON places(" +
+        "); CREATE SPATIAL INDEX geo ON points(" +
         key +
         ");",
       { dialect: "mysql" },

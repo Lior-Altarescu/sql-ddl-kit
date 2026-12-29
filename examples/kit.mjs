@@ -5,9 +5,9 @@ import { diff } from "sql-ddl-kit-diff";
 
 const config = { dialect: "postgresql", version: "18" };
 const kit = new DDLKit(config).use(jsonSchema).use(diff);
-const source = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
+const source = kit.buildSchema("CREATE TABLE books(id INT PRIMARY KEY);");
 const desired = kit.buildSchema(
-  "CREATE TABLE docs(id INT PRIMARY KEY, title TEXT);",
+  "CREATE TABLE books(id INT PRIMARY KEY, title TEXT);",
 );
 
 const validation = kit.validate(desired);
@@ -17,7 +17,7 @@ console.log(
   JSON.stringify(
     {
       valid: validation.valid,
-      schema: rows.schemas.docs,
+      schema: rows.schemas.books,
       result,
     },
     null,

@@ -7,14 +7,14 @@ import { buildSchema, parse } from "sql-ddl-kit";
 
 const target = { dialect: "postgresql", version: "19" };
 const sql = `
-  CREATE TABLE products (id int PRIMARY KEY, price numeric(9,2));
-  CREATE INDEX by_price ON products(price);
-  ALTER TABLE products RENAME COLUMN price TO amount;
+  CREATE TABLE books (id int PRIMARY KEY, price numeric(9,2));
+  CREATE INDEX by_price ON books(price);
+  ALTER TABLE books RENAME COLUMN price TO amount;
 `;
 const schema = buildSchema(sql, target);
 console.log(JSON.stringify({
   steps: parse(sql, target).map(s => s.kind),
-  columns: schema.getTable("products").columns.map(c => c.name),
+  columns: schema.getTable("books").columns.map(c => c.name),
   indexedColumn: schema.indexes[0].columns[0].name
 }));
 ```

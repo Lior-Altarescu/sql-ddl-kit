@@ -49,11 +49,11 @@ test("Repartitioning requires explicit names, an empty-table guard and one trans
   assert.match(
     diffSchemas(
       part + child,
-      (part + child).replaceAll("records", "logs"),
+      (part + child).replaceAll("records", "ranges"),
       pg,
       named,
     ).sql,
-    /CREATE TABLE "logs"/,
+    /CREATE TABLE "ranges"/,
   );
   const odd = diffSchemas(
     plain.replace("records", '"a$empty$"'),

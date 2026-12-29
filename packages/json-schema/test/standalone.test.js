@@ -20,17 +20,17 @@ for (const [dialect, versions] of [
         const generator = new JSONSchemaGenerator(config);
         config.dialect = "invalid";
         const sql =
-          "CREATE TABLE authors(id INT PRIMARY KEY, email VARCHAR(80) NOT NULL); ALTER TABLE authors ADD COLUMN score INT DEFAULT 1;";
+          "CREATE TABLE sources(id INT PRIMARY KEY, email VARCHAR(80) NOT NULL); ALTER TABLE sources ADD COLUMN score INT DEFAULT 1;";
         for (const options of [{ draft: "7" }, undefined]) {
           const result = generator.generate(sql, options);
           assert.deepEqual(
             result,
             generateJsonSchema(sql, { dialect, version, ...options }),
           );
-          assert.ok(result.schemas.authors.properties.score);
+          assert.ok(result.schemas.sources.properties.score);
         }
         assert.throws(() => generator.generate("CREATE TABLE invalid("));
-        assert.ok(generator.generate(sql).schemas.authors);
+        assert.ok(generator.generate(sql).schemas.sources);
       },
     );
   }

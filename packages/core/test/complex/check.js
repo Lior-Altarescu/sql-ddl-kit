@@ -63,13 +63,19 @@ function pathCheck(ns, sql) {
     ns,
   );
   assert.equal(
-    run("SELECT coalesce(edition_code,'missing') FROM editions ORDER BY id;", ns),
+    run(
+      "SELECT coalesce(edition_code,'missing') FROM editions ORDER BY id;",
+      ns,
+    ),
     [hash, hash, "missing"].join("\n"),
   );
   const explain = pg
     ? "SET enable_seqscan=off; EXPLAIN SELECT id FROM editions WHERE"
     : "EXPLAIN SELECT id FROM editions FORCE INDEX (idx_edition_code) WHERE";
-  assert.match(run(explain + " edition_code='" + hash + "';", ns), /idx_edition_code/);
+  assert.match(
+    run(explain + " edition_code='" + hash + "';", ns),
+    /idx_edition_code/,
+  );
   const first = run("SELECT min(id) FROM editions;", ns);
   assert.equal(first, model.tables[0].options.AUTO_INCREMENT ?? "1");
   run(
@@ -161,7 +167,7 @@ if (!pg) {
   assert.equal(nestedCheck("json_dump", emit(show("json_src"))), expected);
   deepCheck("json_dump", deepDump);
 }
-console.log(image, "path SHA-256 and nested JSON behavior matched");
+console.log(image, "edition code SHA-256 and nested JSON behavior matched");
 const temporal =
   "https://raw.githubusercontent.com/temporalio/temporal/6ceffa187201bf8deb31bd19c4d3ab9ac6b40425/schema/" +
   (pg ? "postgresql/v12" : "mysql/v8") +

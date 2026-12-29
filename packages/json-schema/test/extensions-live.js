@@ -15,7 +15,7 @@ export function extensionComparisons({ run, compare, validate, literal }) {
   `);
   const target = postgresTarget(JSON.parse(run(postgresCatalogSQL)));
   const ddl = `SET search_path = literary,public;
-    CREATE TABLE public.reviews (
+    CREATE TABLE public.samples (
       status mood NOT NULL,
       points score,
       rank literary.rank,
@@ -24,7 +24,7 @@ export function extensionComparisons({ run, compare, validate, literal }) {
       compact public.halfvec(1)
     );`;
   run(ddl);
-  const check = validate(ddl, "public.reviews", target);
+  const check = validate(ddl, "public.samples", target);
   const base = {
     status: "private",
     points: 5,
@@ -59,9 +59,9 @@ export function extensionComparisons({ run, compare, validate, literal }) {
     compare(
       check,
       row,
-      "INSERT INTO public.reviews VALUES (" + values.join(",") + ")",
+      "INSERT INTO public.samples VALUES (" + values.join(",") + ")",
       expected,
     );
   }
-  assert.equal(run("SELECT count(*) FROM public.reviews;"), "0");
+  assert.equal(run("SELECT count(*) FROM public.samples;"), "0");
 }

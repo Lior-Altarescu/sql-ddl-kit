@@ -28,13 +28,12 @@ jobs:
       - run: npm run build:kit
       - run: node scripts/build-pages.mjs
       - run: node scripts/test-pages.mjs
-      - name: Link files outside the guides to GitHub
-        run: sed -i 's#](\.\./#](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/#g' docs/*.md
+      - run: node scripts/pages-guides.mjs
       - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697
         with:
-          source: ./docs
+          source: ./dist/guide-source
           destination: ./dist/pages/guides
-      - run: test -s dist/pages/guides/index.html && test -s dist/pages/guides/getting-started.html
+      - run: node scripts/pages-guides.mjs verify
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: dist/pages

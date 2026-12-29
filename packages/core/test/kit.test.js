@@ -8,7 +8,7 @@ test("DDLKit copies config, preserves source and protects models", () => {
     version: "9.7",
     sqlMode: ["STRICT_TRANS_TABLES"],
   };
-  const sql = "CREATE TABLE docs(id INT PRIMARY KEY);";
+  const sql = "CREATE TABLE recs(id INT PRIMARY KEY);";
   const kit = new DDLKit(config);
   config.sqlMode.length = 0;
   assert.deepEqual(kit.config.sqlMode, ["STRICT_TRANS_TABLES"]);
@@ -22,7 +22,7 @@ test("DDLKit copies config, preserves source and protects models", () => {
   assert.deepEqual(kit.validate(sql), kit.validate(model));
   assert.equal(
     kit.buildSchema(kit.generate(kit.parse(sql))).tables[0].name[0],
-    "docs",
+    "recs",
   );
   const enhanced = kit.use({
     name: "info",

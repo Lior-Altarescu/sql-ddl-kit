@@ -1,3 +1,4 @@
+import { inlineOutput } from "./inline-output.mjs";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -121,10 +122,14 @@ function execute(block, next) {
   );
   if (result.error) throw result.error;
   assert.equal(result.status, 0, result.stderr);
-  if (next?.type !== "code" || !["json", "text"].includes(next.lang)) return;
+  next = inlineOutput(block.value) ?? next;
+  if (next?.type !== "code" || !["json", "text", "sql"].includes(next.lang))
+    return;
   const actual = result.stdout.trimEnd();
   if (next.lang === "json")
     assert.deepEqual(JSON.parse(actual), JSON.parse(next.value));
+  else if (next.lang === "sql")
+    assert.ok(actual.endsWith(next.value.trimEnd()), actual);
   else assert.equal(actual, next.value.trimEnd());
   outputs++;
 }

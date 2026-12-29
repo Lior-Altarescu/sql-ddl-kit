@@ -25,10 +25,7 @@ const target = {
 } satisfies DatabaseConfig;
 
 console.log(target.dialect, target.version);
-```
-
-```text
-postgresql 18
+// => postgresql 18
 ```
 
 ## Build a plugin that lists tables
@@ -53,10 +50,7 @@ const inventory = {
 const kit = new DDLKit({ dialect: "mysql", version: "8.4" }).use(inventory);
 const sql = "CREATE TABLE authors(id INT); CREATE TABLE books(id INT);";
 console.log(kit.tableNames(sql).join(", "));
-```
-
-```text
-authors, books
+// => authors, books
 ```
 
 Run either example with Node.js 22+ and TypeScript installed. Save it as `example.mts`, compile with `npx tsc --strict --module NodeNext --target ES2022 example.mts`, then run `node example.mjs`.

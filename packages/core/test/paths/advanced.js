@@ -48,13 +48,13 @@ export function advanced(sql, target, image) {
       "8",
     ],
   ];
-  const ddl = `CREATE TABLE metrics(j ${pg ? "JSONB" : "JSON"}, k VARCHAR(20), n INT, ${funcs.map(([col, type, expr]) => col + " " + type + " GENERATED ALWAYS AS (" + expr + ") STORED").join(", ")}); CREATE INDEX by_label ON metrics(label);`;
+  const ddl = `CREATE TABLE shelves(j ${pg ? "JSONB" : "JSON"}, k VARCHAR(20), n INT, ${funcs.map(([col, type, expr]) => col + " " + type + " GENERATED ALWAYS AS (" + expr + ") STORED").join(", ")}); CREATE INDEX by_label ON shelves(label);`;
   const db = buildSchema(ddl, target),
     g = db.dependencyGraph;
-  const query = (expr) => "SELECT " + expr + " FROM metrics;";
+  const query = (expr) => "SELECT " + expr + " FROM shelves;";
   const actual = sql(
     generate(parse(ddl, target), target) +
-      ` INSERT INTO metrics(j,k,n) VALUES ('${data}','name',-4);` +
+      ` INSERT INTO shelves(j,k,n) VALUES ('${data}','name',-4);` +
       query(funcs.map((f) => f[0]).join(",")),
   );
   assert.deepEqual(
@@ -106,8 +106,8 @@ export function advanced(sql, target, image) {
     assert.equal(sql(query(conditional)), "8");
   }
   const prepared = pg
-    ? `PREPARE dyn(jsonpath) AS SELECT jsonb_path_query_first(j,$1) FROM metrics; EXECUTE dyn('$.nums[2]');`
-    : `PREPARE dyn FROM 'SELECT JSON_EXTRACT(j, ?) FROM metrics'; SET @p='$.nums[2]'; EXECUTE dyn USING @p;`;
+    ? `PREPARE dyn(jsonpath) AS SELECT jsonb_path_query_first(j,$1) FROM shelves; EXECUTE dyn('$.nums[2]');`
+    : `PREPARE dyn FROM 'SELECT JSON_EXTRACT(j, ?) FROM shelves'; SET @p='$.nums[2]'; EXECUTE dyn USING @p;`;
   assert.equal(sql(prepared), "8");
   assert.throws(
     () =>
@@ -119,18 +119,18 @@ export function advanced(sql, target, image) {
     (e) => /immutable|disallowed function|not allowed/i.test(e.stderr),
   );
   assert.equal(
-    sql("UPDATE metrics SET k='missing', n=-3;" + query("label,value_at")),
+    sql("UPDATE shelves SET k='missing', n=-3;" + query("label,value_at")),
     pg ? "NONE|4" : "NONE\t4",
   );
   {
     for (const col of ["label", "checksum", "value_at"]) {
-      const deps = g.dependenciesOf(g.column("metrics", col).id);
+      const deps = g.dependenciesOf(g.column("shelves", col).id);
       assert.ok(deps.some((n) => n.kind === "DynamicJsonPath"));
       assert.ok(deps.some((n) => n.name === (col === "value_at" ? "n" : "k")));
     }
     assert.ok(
       g
-        .dependentsOf(g.column("metrics", "k").id)
+        .dependentsOf(g.column("shelves", "k").id)
         .some((n) => n.name === "by_label"),
     );
   }

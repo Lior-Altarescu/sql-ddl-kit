@@ -139,7 +139,7 @@ test("PostgreSQL index methods, operator classes, filters and options", () => {
     );
   }
   const sql =
-    "create table docs(title text, n int);create index idx on docs(lower(title),n desc) where n > 1";
+    "create table recs(title text, n int);create index idx on recs(lower(title),n desc) where n > 1";
   for (const to of [
     sql.replace("lower", "upper"),
     sql.replace("desc", "asc"),
@@ -234,7 +234,7 @@ test("Self references use inline unique indexes in the same CREATE TABLE", () =>
     ["index", "constraint"],
   );
   const external = pg(
-    "create table books(id int, owner_id int references accounts)",
+    "create table nodes(id int, owner_id int references entities)",
   );
   assert.equal(ordered(pg(""), external)[0].object, "table");
 });

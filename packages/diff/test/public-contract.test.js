@@ -18,7 +18,7 @@ for (const [dialect, versions] of [
         const kit = new DDLKit(config).use(diff);
         const client = new SchemaDiff(config);
         const source =
-          "CREATE TABLE items(id INT PRIMARY KEY, label VARCHAR(32));";
+          "CREATE TABLE nodes(id INT PRIMARY KEY, label VARCHAR(32));";
         const desired = source.replace("32", "128");
         const model = kit.buildSchema(source);
         for (const invalid of [

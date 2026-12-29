@@ -3,13 +3,13 @@ import type { Schema } from "sql-ddl-kit-types";
 
 const config: Target = { dialect: "mysql", version: "8.4" };
 const kit = new DDLKit(config);
-const sql = "CREATE TABLE docs(id INT PRIMARY KEY)";
+const sql = "CREATE TABLE recs(id INT PRIMARY KEY)";
 const standalone: Schema = buildSchema(sql, config);
 const model: Schema = kit.buildSchema(kit.generate(kit.parse(sql)));
 if (
   !kit.validate(model).valid ||
-  standalone.tables[0]?.name[0] !== "docs" ||
-  model.tables[0]?.name[0] !== "docs"
+  standalone.tables[0]?.name[0] !== "recs" ||
+  model.tables[0]?.name[0] !== "recs"
 )
   throw Error("Core round trip failed");
 if ("diff" in kit || "jsonSchema" in kit) throw Error("Unexpected plugin");

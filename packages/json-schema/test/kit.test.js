@@ -23,7 +23,7 @@ for (const dialect of ["mysql", "postgresql"])
 test("MySQL 8.4 uses the same generated JSON hash model for SQL and prepared inputs", () => {
   const config = { dialect: "mysql", version: "8.4" };
   const kit = new DDLKit(config).use(jsonSchema);
-  const ddl = `CREATE TABLE editions (
+  const ddl = `CREATE TABLE samples (
     id INT AUTO_INCREMENT PRIMARY KEY,
     attributes JSON NOT NULL,
     edition_code CHAR(64) GENERATED ALWAYS AS (SHA2(LOWER(attributes ->> '$.format'), 256)) VIRTUAL,
@@ -32,7 +32,7 @@ test("MySQL 8.4 uses the same generated JSON hash model for SQL and prepared inp
   const model = kit.buildSchema(ddl);
   const rows = kit.jsonSchema(model);
   assert.deepEqual(rows, generateJsonSchema(ddl, config));
-  const row = rows.schemas.editions;
+  const row = rows.schemas.samples;
   assert.equal(row.properties.attributes, true);
   assert.deepEqual(row.required, ["id", "attributes", "edition_code"]);
   assert.equal(row.properties.edition_code.readOnly, true);

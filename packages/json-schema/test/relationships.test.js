@@ -66,8 +66,8 @@ for (const [draft, Validator] of [
         const { schemas, diagnostics, relationships } = generate(`
         CREATE TABLE p(id INT PRIMARY KEY);
         CREATE TABLE q(id INT PRIMARY KEY);
-        CREATE TABLE "sales.users"(id INT PRIMARY KEY);
-        CREATE TABLE overlay(owner_id INT, user_id INT REFERENCES sales.users(id),
+        CREATE TABLE "scope.nodes"(id INT PRIMARY KEY);
+        CREATE TABLE overlay(owner_id INT, user_id INT REFERENCES scope.nodes(id),
           FOREIGN KEY (owner_id) REFERENCES ${tables[0]}(id),
           FOREIGN KEY (owner_id) REFERENCES ${tables[1]}(id));
         CREATE TABLE other(_id INT REFERENCES p(id));

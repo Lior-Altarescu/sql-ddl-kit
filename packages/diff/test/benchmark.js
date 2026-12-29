@@ -24,11 +24,11 @@ if (!size) {
   const before = Array.from(
     { length: Number(size) },
     (_, i) =>
-      "CREATE TABLE account_" +
+      "CREATE TABLE fixture_" +
       i +
       " (id INT PRIMARY KEY, email VARCHAR(255) NOT NULL, shelf INT);",
   ).join("\n");
-  const after = before + "\nALTER TABLE account_0 ADD COLUMN active INT;";
+  const after = before + "\nALTER TABLE fixture_0 ADD COLUMN active INT;";
   function measure(fn) {
     const start = performance.now();
     const result = fn();

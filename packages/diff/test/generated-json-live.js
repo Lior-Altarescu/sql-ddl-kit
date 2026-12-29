@@ -10,7 +10,7 @@ const table = (storage, field) => {
     ? "meta->'items'->0->>'" + field + "'"
     : "meta->>'$.items[0]." + field + "'";
   return (
-    "CREATE TABLE expr_docs(id INT PRIMARY KEY, meta " +
+    "CREATE TABLE expr_rows(id INT PRIMARY KEY, meta " +
     (pg ? "JSONB" : "JSON") +
     ", label VARCHAR(60) GENERATED ALWAYS AS (lower(coalesce(" +
     path +
@@ -19,7 +19,7 @@ const table = (storage, field) => {
     ");" +
     (pg && storage === "virtual"
       ? ""
-      : "CREATE INDEX expr_by_label ON expr_docs(label);")
+      : "CREATE INDEX expr_by_label ON expr_rows(label);")
   );
 };
 try {
@@ -33,7 +33,7 @@ try {
         "((lower(label)))",
         "(id) WHERE label IS NOT NULL",
       ]) {
-        const index = "CREATE INDEX invalid_ix ON expr_docs" + suffix + ";";
+        const index = "CREATE INDEX invalid_ix ON expr_rows" + suffix + ";";
         assert.throws(
           () => diffSchemas(source, source + index, target),
           /cannot index virtual/,
@@ -45,7 +45,7 @@ try {
       }
     }
     await db.execute(
-      `INSERT INTO expr_docs(id,meta) VALUES(1,'{"items":[{"name":"OLD","title":"NEW"}]}'),(2,'{}'),(3,NULL);`,
+      `INSERT INTO expr_rows(id,meta) VALUES(1,'{"items":[{"name":"OLD","title":"NEW"}]}'),(2,'{}'),(3,NULL);`,
     );
     for (const [a, b, first] of [
       [source, desired, "new"],
@@ -56,19 +56,19 @@ try {
       assert.equal(diffSchemas(a + plan.sql, b, target).identical, true);
       await db.execute(plan.sql);
       const labels = async () =>
-        (await db.query("SELECT label FROM expr_docs ORDER BY id")).map(
+        (await db.query("SELECT label FROM expr_rows ORDER BY id")).map(
           (r) => r.label,
         );
       assert.deepEqual(await labels(), [first, "missing", "missing"]);
       const rows = await db.query(
-        `SELECT id FROM expr_docs WHERE label='${first}'`,
+        `SELECT id FROM expr_rows WHERE label='${first}'`,
       );
       assert.deepEqual(
         rows.map((r) => Number(r.id)),
         [1],
       );
     }
-    await db.execute("DROP TABLE expr_docs");
+    await db.execute("DROP TABLE expr_rows");
   }
   if (pg) {
     const hasVector =
@@ -80,7 +80,7 @@ try {
     const prefix = hasVector ? "CREATE EXTENSION IF NOT EXISTS vector;" : "";
     const source =
       prefix +
-      "CREATE TYPE expr_state AS ENUM ('open','closed');CREATE DOMAIN expr_tag AS TEXT CHECK (VALUE <> '');CREATE TABLE expr_tasks(id INT PRIMARY KEY, state expr_state DEFAULT 'open', tag expr_tag);";
+      "CREATE TYPE expr_state AS ENUM ('open','closed');CREATE DOMAIN expr_tag AS TEXT CHECK (VALUE <> '');CREATE TABLE expr_states(id INT PRIMARY KEY, state expr_state DEFAULT 'open', tag expr_tag);";
     const desired = source
       .replace("'open','closed'", "'draft','open','can''t','closed','done'")
       .replace("DEFAULT 'open'", "DEFAULT 'done'")
@@ -90,12 +90,12 @@ try {
           (hasVector ? ", embedding vector(3)" : ", revision INT DEFAULT 1"),
       );
     await db.execute(diffSchemas("", source, target).sql);
-    await db.execute("INSERT INTO expr_tasks(id,tag) VALUES(1,'first')");
+    await db.execute("INSERT INTO expr_states(id,tag) VALUES(1,'first')");
     const plan = diffSchemas(source, desired, target);
     await db.execute(plan.sql);
-    await db.execute("INSERT INTO expr_tasks(id,tag) VALUES(2,'second')");
+    await db.execute("INSERT INTO expr_states(id,tag) VALUES(2,'second')");
     assert.deepEqual(
-      (await db.query("SELECT state FROM expr_tasks ORDER BY id")).map(
+      (await db.query("SELECT state FROM expr_states ORDER BY id")).map(
         (r) => r.state,
       ),
       ["open", "done"],
@@ -109,21 +109,21 @@ try {
       ["draft", "open", "can't", "closed", "done"],
     );
     await assert.rejects(
-      db.execute("INSERT INTO expr_tasks(id,tag) VALUES(3,'')"),
+      db.execute("INSERT INTO expr_states(id,tag) VALUES(3,'')"),
       /violates check constraint/,
     );
     if (hasVector) {
-      await db.execute("UPDATE expr_tasks SET embedding='[1,2,3]' WHERE id=1");
+      await db.execute("UPDATE expr_states SET embedding='[1,2,3]' WHERE id=1");
       assert.equal(
         (
           await db.query(
-            "SELECT vector_dims(embedding) AS n FROM expr_tasks WHERE id=1",
+            "SELECT vector_dims(embedding) AS n FROM expr_states WHERE id=1",
           )
         )[0].n,
         3,
       );
       await assert.rejects(
-        db.execute("UPDATE expr_tasks SET embedding='[1,2]' WHERE id=1"),
+        db.execute("UPDATE expr_states SET embedding='[1,2]' WHERE id=1"),
         /expected 3 dimensions/,
       );
     }

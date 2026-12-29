@@ -27,6 +27,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Check example identifiers
+        run: bash scripts/check-identifiers.sh
       - name: Scan Git history with the pinned scanner
         run: |
           bash scripts/install-gitleaks.sh

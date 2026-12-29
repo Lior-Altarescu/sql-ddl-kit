@@ -12,14 +12,14 @@ function replay(sql, target = pg) {
 test("MySQL CHANGE, MODIFY, ADD, DROP, index operations preserve order and composite index survivors", () => {
   const m = replay(mysqlMigration, my);
   assert.deepEqual(
-    m.getTable("ledger").columns.map((c) => c.name),
+    m.getTable("changes").columns.map((c) => c.name),
     ["cents", "iso", "id"],
   );
   assert.deepEqual(
     m.indexes.map((i) => [i.name[0], i.columns.map((c) => c.name)]),
     [
       ["by_code", ["iso"]],
-      ["ledger_amount", ["cents"]],
+      ["changes_amount", ["cents"]],
     ],
   );
   assert.equal(m.relationships.length, 0);
@@ -34,23 +34,30 @@ test("PostgreSQL schema moves, validated keys, inherited column changes, generat
   const m = replay(postgresMigration);
   assert.deepEqual(
     m.relationships.map((r) => [r.name, r.table, r.references, r.notValid]),
-    [["child_ref", ["migration_dst", "balances"], ["ledger_key"], undefined]],
+    [
+      [
+        "child_ref",
+        ["migration_dst", "moved_nodes"],
+        ["changes_key"],
+        undefined,
+      ],
+    ],
   );
-  assert.deepEqual(m.getTable("active_books").partitionOf.parent, [
+  assert.deepEqual(m.getTable("active_nodes").partitionOf.parent, [
     "migration_src",
-    "catalog_books",
+    "renamed_nodes",
   ]);
   assert.deepEqual(
-    m.getTable("active_books").columns.map((c) => c.name),
+    m.getTable("active_nodes").columns.map((c) => c.name),
     ["id", "units", "comment"],
   );
   assert.equal(m.views.length, 0);
   assert.deepEqual(
     m.indexes.map((i) => i.table),
-    [["migration_dst", "balances"]],
+    [["migration_dst", "moved_nodes"]],
   );
   const g = m.dependencyGraph;
-  const parent = g.column(["migration_src", "catalog_books"], "id");
+  const parent = g.column(["migration_src", "renamed_nodes"], "id");
   assert.deepEqual(
     g
       .dependentsOf(parent.id)
@@ -406,13 +413,17 @@ test("dropping a self-referenced unique key requires cascade", () => {
 });
 test("PostgreSQL extension update keeps explicit and server-default versions distinct", () => {
   const create = "CREATE EXTENSION pg_trgm VERSION '1.3';";
-  const updates = "ALTER EXTENSION pg_trgm UPDATE TO '1.4';ALTER EXTENSION pg_trgm UPDATE;";
+  const updates =
+    "ALTER EXTENSION pg_trgm UPDATE TO '1.4';ALTER EXTENSION pg_trgm UPDATE;";
   const statements = parse(updates, pg);
   assert.equal(statements[0].kind, "AlterExtension");
   assert.equal(statements[0].version, "'1.4'");
   assert.equal(statements[1].version, undefined);
   assert.deepEqual(replay(create + updates).extensions, ["pg_trgm"]);
   assert.throws(() => buildSchema(updates, pg), /Unknown extension/);
-  assert.throws(() => parse("ALTER EXTENSION pg_trgm UPDATE TO 1.4", pg), /version string/);
+  assert.throws(
+    () => parse("ALTER EXTENSION pg_trgm UPDATE TO 1.4", pg),
+    /version string/,
+  );
   assert.throws(() => parse(updates, my));
 });

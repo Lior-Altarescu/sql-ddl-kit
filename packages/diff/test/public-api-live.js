@@ -27,10 +27,10 @@ try {
       schema,
   );
   await db.execute(
-    "CREATE TABLE authors(id INT PRIMARY KEY,email VARCHAR(80) NOT NULL); INSERT INTO authors VALUES(1,'a@example.test')",
+    "CREATE TABLE sources(id INT PRIMARY KEY,email VARCHAR(80) NOT NULL); INSERT INTO sources VALUES(1,'a@example.test')",
   );
   const source = await snapshot();
-  await db.execute("CREATE INDEX by_email ON authors(email)");
+  await db.execute("CREATE INDEX by_email ON sources(email)");
   const desired = await snapshot();
   const currentSQL = readSnapshot(source, config),
     desiredSQL = readSnapshot(desired, config);
@@ -51,7 +51,7 @@ try {
   ]) {
     assert.deepEqual(other, plan);
   }
-  const rows = await db.query("SELECT * FROM authors");
+  const rows = await db.query("SELECT * FROM sources");
   assert.equal(rows.length, 1);
   for (const [sql, expected] of [
     [plan.rollbackSQL, source],
@@ -60,7 +60,7 @@ try {
     await db.execute(sql);
     const actual = await snapshot();
     assert.deepEqual(actual, expected);
-    assert.deepEqual(await db.query("SELECT * FROM authors"), rows);
+    assert.deepEqual(await db.query("SELECT * FROM sources"), rows);
     assert.deepEqual(kit.diff(actual, expected), {
       identical: true,
       sql: "",

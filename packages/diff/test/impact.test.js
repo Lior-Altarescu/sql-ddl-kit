@@ -4,11 +4,11 @@ import { assessImpact } from "../dist/index.js";
 
 const pg = { dialect: "postgresql", version: "18" },
   my = { dialect: "mysql", version: "9.7" };
-const before = "CREATE TABLE purchases(id INT);",
-  after = before + "CREATE INDEX ix ON purchases(id);";
+const before = "CREATE TABLE parent_rows(id INT);",
+  after = before + "CREATE INDEX ix ON parent_rows(id);";
 const record = {
   version: "18",
-  name: "purchases",
+  name: "parent_rows",
   estimated_rows: "23",
   total_bytes: "1000",
 };
@@ -106,7 +106,7 @@ test("new tables and non-table objects need no source footprint query", async ()
   for (const [b, a] of [
     ["", after],
     [before, before],
-    [before, before + "create view v as select id from purchases;"],
+    [before, before + "create view v as select id from parent_rows;"],
   ]) {
     assert.deepEqual((await assessImpact(b, a, pg, options)).tables, []);
   }
@@ -157,18 +157,18 @@ test("server errors and inconsistent metadata are surfaced", async () => {
 });
 
 test("a new empty child can still require locking an existing parent", async () => {
-  const source = "CREATE TABLE purchases(id INT PRIMARY KEY);";
+  const source = "CREATE TABLE parent_rows(id INT PRIMARY KEY);";
   const result = await assessImpact(
     source,
     source +
-      "CREATE TABLE line_items(purchase_id INT REFERENCES purchases(id));",
+      "CREATE TABLE child_rows(purchase_id INT REFERENCES parent_rows(id));",
     pg,
     { ...opts, largeRows: 10 },
   );
   assert.equal(result.status, "elevated");
   assert.deepEqual(
     result.tables.map((t) => t.table),
-    ["purchases"],
+    ["parent_rows"],
   );
   assert.ok(!("warnings" in result.tables[0]));
 });

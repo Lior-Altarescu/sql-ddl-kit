@@ -2,8 +2,8 @@ import { DDLKit } from "sql-ddl-kit";
 import { diff, diffSchemas, SchemaDiff } from "sql-ddl-kit-diff";
 
 const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(diff);
-const sql = "CREATE TABLE docs(id INT PRIMARY KEY)";
-const desired = "CREATE TABLE docs(id INT PRIMARY KEY, title TEXT)";
+const sql = "CREATE TABLE recs(id INT PRIMARY KEY)";
+const desired = "CREATE TABLE recs(id INT PRIMARY KEY, title TEXT)";
 const model = kit.buildSchema(sql);
 const result: SchemaDiff = kit.diff(model, desired);
 const expected: SchemaDiff = diffSchemas(sql, desired, kit.config);

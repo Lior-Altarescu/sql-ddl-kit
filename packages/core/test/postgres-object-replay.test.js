@@ -62,16 +62,16 @@ test("enum additions preserve order, quoting and schema identity", () => {
 
 test("partition override constraints extend inherited columns without mutating siblings", () => {
   const parent =
-    "CREATE TABLE events(k int, v int DEFAULT 0) PARTITION BY LIST(k);";
+    "CREATE TABLE ranges(k int, v int DEFAULT 0) PARTITION BY LIST(k);";
   const model = roundTrip(
     parent +
-      "CREATE TABLE east PARTITION OF events(v WITH OPTIONS DEFAULT 1 NOT NULL CHECK(v>0), CHECK(k=1)) FOR VALUES IN (1); CREATE TABLE west PARTITION OF events FOR VALUES IN (2);",
+      "CREATE TABLE east PARTITION OF ranges(v WITH OPTIONS DEFAULT 1 NOT NULL CHECK(v>0), CHECK(k=1)) FOR VALUES IN (1); CREATE TABLE west PARTITION OF ranges FOR VALUES IN (2);",
   );
   assert.match(
     generate(
       parse(
         parent +
-          "CREATE TABLE east PARTITION OF events(v DEFAULT 1 NOT NULL) DEFAULT;",
+          "CREATE TABLE east PARTITION OF ranges(v DEFAULT 1 NOT NULL) DEFAULT;",
         pg,
       ),
       pg,
@@ -85,13 +85,13 @@ test("partition override constraints extend inherited columns without mutating s
   );
   assert.equal(attrs("east")[0].expression, "1");
   assert.equal(model.getTable("east").constraints[0].kind, "Check");
-  assert.equal(attrs("events")[0].expression, "0");
-  assert.deepEqual(attrs("west"), attrs("events"));
+  assert.equal(attrs("ranges")[0].expression, "0");
+  assert.deepEqual(attrs("west"), attrs("ranges"));
   assert.throws(
     () =>
       buildSchema(
         parent +
-          "CREATE TABLE bad PARTITION OF events(unknown NOT NULL) DEFAULT;",
+          "CREATE TABLE bad PARTITION OF ranges(unknown NOT NULL) DEFAULT;",
         pg,
       ),
     /Unknown partition column/,

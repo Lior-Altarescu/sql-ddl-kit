@@ -37,18 +37,18 @@ test("explicit search path rebinds catalog names without rebinding stored domain
     `
  CREATE TABLE base (m mood NOT NULL);
  SET search_path=literary,public;
- CREATE TABLE public.reviews(m mood not null,n score,rank literary.rank,p literary.pinned);
+ CREATE TABLE public.samples(m mood not null,n score,rank literary.rank,p literary.pinned);
  SET search_path=public,literary;
  CREATE TABLE common(m mood NOT NULL);
  SET search_path=DEFAULT;
- CREATE TABLE reset_path(m mood NOT NULL);`,
+ CREATE TABLE reset_sample(m mood NOT NULL);`,
     options,
   );
   assert.deepEqual(diagnostics, []);
   assert.deepEqual(schemas.base.properties.m.enum, ["common"]);
   assert.deepEqual(schemas["public.common"].properties.m.enum, ["common"]);
-  assert.deepEqual(schemas.reset_path.properties.m.enum, ["common"]);
-  const check = new Ajv({ strict: true }).compile(schemas["public.reviews"]);
+  assert.deepEqual(schemas.reset_sample.properties.m.enum, ["common"]);
+  const check = new Ajv({ strict: true }).compile(schemas["public.samples"]);
   const row = { m: "private", n: 5, rank: 8, p: "common" };
   assert.ok(check(row));
   for (const x of [
@@ -136,11 +136,11 @@ test("shadowing a same-named base type does not create a domain cycle", () => {
    CREATE DOMAIN public.quantity AS integer NOT NULL CHECK (VALUE>0);
    CREATE DOMAIN literary.quantity AS quantity CHECK (VALUE<3);
    SET search_path=literary,public;
-   CREATE TABLE public.preferences(item choice,n quantity);`,
+   CREATE TABLE public.options_a(item choice,n quantity);`,
     pg,
   );
   assert.deepEqual(result.diagnostics, []);
-  const doc = result.schemas["public.preferences"];
+  const doc = result.schemas["public.options_a"];
   assert.deepEqual(doc.required, ["item", "n"]);
   const check = new Ajv({ strict: true }).compile(doc);
   assert.ok(check({ item: "allowed", n: 1 }));

@@ -54,9 +54,9 @@ Pass `{ dialect: "mysql", version: "8.4" }` to use the 8.4 catalog. For example,
 import { DDLKit } from "sql-ddl-kit";
 
 const kit = new DDLKit({ dialect: "mysql", version: "8.4" });
-const parent = "CREATE TABLE parent(id INT PRIMARY KEY);";
-const inline = "CREATE TABLE child(pid INT REFERENCES parent(id));";
-const explicit = "CREATE TABLE child(pid INT, FOREIGN KEY(pid) REFERENCES parent(id));";
+const parent = "CREATE TABLE authors(id INT PRIMARY KEY);";
+const inline = "CREATE TABLE books(author_id INT REFERENCES authors(id));";
+const explicit = "CREATE TABLE books(author_id INT, FOREIGN KEY(author_id) REFERENCES authors(id));";
 console.log(kit.buildSchema(parent + inline).relationships.length);
 console.log(kit.buildSchema(parent + explicit).relationships.length);
 ```
@@ -75,7 +75,7 @@ import { validateSchema } from "sql-ddl-kit";
 
 const result = validateSchema(`
   SET SESSION sql_mode = 'ANSI_QUOTES,NO_UNSIGNED_SUBTRACTION';
-  CREATE TABLE "ledger" (
+  CREATE TABLE "book_stock" (
     amount INT UNSIGNED,
     delta BIGINT AS (amount - 1),
     title VARCHAR(20) COLLATE utf8mb4_bin

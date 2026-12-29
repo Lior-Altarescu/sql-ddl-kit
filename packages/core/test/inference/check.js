@@ -116,8 +116,8 @@ try {
           "dt-dt",
           "ts-ts",
           "ts + interval '1 day'",
-          "j -> 'path'",
-          "j ->> 'path'",
+          "j -> 'code'",
+          "j ->> 'code'",
           "j #>> '{a,0}'",
           "j @> '{}'::jsonb",
           "j ? 'a'",
@@ -137,8 +137,8 @@ try {
           "array_fill(3.5,ARRAY[2])",
           "array_position(a,2.25)",
           "jsonb_path_query_first(j,'$.a')",
-          "lower(j ->> 'path')",
-          "encode(digest(lower(j ->> 'path'),'sha256'),'hex')",
+          "lower(j ->> 'code')",
+          "encode(digest(lower(j ->> 'code'),'sha256'),'hex')",
           "to_tsvector('english'::regconfig,s)",
           "v <-> v",
           "vector_dims(v)",
@@ -157,16 +157,16 @@ try {
           "n+2.0::numeric",
         ]
       : [
-          "j -> '$.path'",
-          "j ->> '$.path'",
-          "LOWER(j ->> '$.path')",
-          "SHA2(LOWER(j ->> '$.path'),256)",
+          "j -> '$.code'",
+          "j ->> '$.code'",
+          "LOWER(j ->> '$.code')",
+          "SHA2(LOWER(j ->> '$.code'),256)",
           "JSON_EXTRACT(j,'$.x')",
           "JSON_UNQUOTE(JSON_EXTRACT(j,'$.x'))",
           "JSON_LENGTH(j)",
           "JSON_VALID(j)",
           "CONCAT(s,'x')",
-          "CONCAT(j->>'$.path','x')",
+          "CONCAT(j->>'$.code','x')",
           "s+1",
           "n/2.0",
           "n&2",
@@ -237,12 +237,12 @@ try {
   const errors = [];
   const hashes = [224, 256, 384, 512].map((bits) =>
     pg
-      ? `encode(digest(lower(j ->> 'path'), 'sha${bits}'), 'hex')`
-      : `SHA2(LOWER(j ->> '$.path'),${bits})`,
+      ? `encode(digest(lower(j ->> 'code'), 'sha${bits}'), 'hex')`
+      : `SHA2(LOWER(j ->> '$.code'),${bits})`,
   );
   const lengths = (
     await sql(
-      `INSERT INTO inputs(j) VALUES ('{"path":"Docs/A"}');SELECT ${hashes.map((h) => "LENGTH(" + h + ")").join(",")} FROM inputs;`,
+      `INSERT INTO inputs(j) VALUES ('{"code":"A123"}');SELECT ${hashes.map((h) => "LENGTH(" + h + ")").join(",")} FROM inputs;`,
     )
   )
     .split(pg ? "|" : "\t")
@@ -346,7 +346,7 @@ try {
         ...(target.version === "8.4" ? [] : [["n", "vector(3)"]]),
         ["j->>'$.a'", "int"],
         ["d/2", "int"],
-        ["SHA2(LOWER(j->>'$.path'),256)", "char(64)"],
+        ["SHA2(LOWER(j->>'$.code'),256)", "char(64)"],
         ["s+1", "double"],
         ["n", "decimal(5,2)"],
         ["coalesce(s,n)", "varchar(32)"],

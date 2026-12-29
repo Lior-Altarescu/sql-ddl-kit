@@ -47,10 +47,10 @@ for (const target of [
     for (const source of [sql, output]) {
       const db = buildSchema(source, target);
       assert.deepEqual(
-        db.getTable("contributors").columns.map((c) => c.name),
+        db.getTable("renamed_entities").columns.map((c) => c.name),
         ["id", "category_id", "royalty", "email"],
       );
-      assert.equal(db.getTable("writers"), undefined);
+      assert.equal(db.getTable("entities"), undefined);
       assert.equal(db.indexes[0].columns[0].name, "category_id");
       assert.equal(db.relationships[0].columns[0], "category_id");
       assert.equal(
@@ -195,7 +195,7 @@ test("schema tracks domains, sequences, enum types and views", () => {
   for (const target of [pg, my]) {
     const sql = objects(target);
     const model = buildSchema(sql.split("DROP VIEW")[0], target);
-    assert.deepEqual(model.views[0].from, ["inventory"]);
+    assert.deepEqual(model.views[0].from, ["state_a"]);
     if (target === pg) {
       assert.equal(model.types.length, 1);
       assert.equal(model.domains[0].constraints[1].kind, "Check");
@@ -213,7 +213,7 @@ test("quoted user column stays distinct from the SQL user keyword", () => {
 });
 test("expression indexes retain their method and follow column renames", () => {
   const sql =
-    "CREATE TABLE docs (content text); CREATE INDEX search ON docs USING gin(to_tsvector('english'::regconfig, content)); ALTER TABLE docs RENAME COLUMN content TO body;";
+    "CREATE TABLE recs (content text); CREATE INDEX search ON recs USING gin(to_tsvector('english'::regconfig, content)); ALTER TABLE recs RENAME COLUMN content TO body;";
   const model = buildSchema(sql, pg);
   const [index] = model.indexes;
   assert.equal(index.method, "gin");
@@ -225,7 +225,7 @@ test("expression indexes retain their method and follow column renames", () => {
 });
 test("MySQL full-text and unnamed inline indexes survive replay", () => {
   const sql =
-    "CREATE TABLE docs (title VARCHAR(20), content VARCHAR(80), KEY (title), KEY (title, content)); CREATE FULLTEXT INDEX search ON docs (content);";
+    "CREATE TABLE recs (title VARCHAR(20), content VARCHAR(80), KEY (title), KEY (title, content)); CREATE FULLTEXT INDEX search ON recs (content);";
   const model = buildSchema(sql, my);
   assert.deepEqual(
     model.tables[0].constraints.map((c) => c.indexName),
@@ -234,17 +234,17 @@ test("MySQL full-text and unnamed inline indexes survive replay", () => {
   assert.equal(model.indexes[0].fulltext, true);
   assert.equal(parse(generate(model.indexes, my), my)[0].fulltext, true);
   assert.throws(
-    () => parse("CREATE FULLTEXT INDEX search ON docs (content)", pg),
+    () => parse("CREATE FULLTEXT INDEX search ON recs (content)", pg),
     SqlSyntaxError,
   );
 });
 
 test("dropping a PostgreSQL column removes dependent expression and partial indexes", () => {
-  const sql = `CREATE TABLE docs (id int, title text);
- CREATE INDEX search ON docs USING gin(to_tsvector('english', title));
- CREATE INDEX live ON docs (id) WHERE title IS NOT NULL;
- CREATE INDEX kept ON docs (id);
- ALTER TABLE docs DROP COLUMN title;`;
+  const sql = `CREATE TABLE recs (id int, title text);
+ CREATE INDEX search ON recs USING gin(to_tsvector('english', title));
+ CREATE INDEX live ON recs (id) WHERE title IS NOT NULL;
+ CREATE INDEX kept ON recs (id);
+ ALTER TABLE recs DROP COLUMN title;`;
   assert.deepEqual(
     buildSchema(sql, pg).indexes.map((i) => i.name),
     [["kept"]],

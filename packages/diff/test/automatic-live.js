@@ -19,12 +19,12 @@ const forms = Array.from({ length: 64 }, (_, i) => {
   const age = "age " + (i & 16 ? "BIGINT" : "INT");
   const columns = pg || i & 16 ? [age, email] : [email, age];
   const ddl =
-    "CREATE TABLE authors(id INT PRIMARY KEY," +
+    "CREATE TABLE sources(id INT PRIMARY KEY," +
     columns.join(",") +
     ")" +
     (pg ? "" : " ENGINE=InnoDB DEFAULT CHARSET=utf8mb4") +
     ";" +
-    (i & 32 ? "CREATE INDEX by_email ON authors(" + name + ");" : "");
+    (i & 32 ? "CREATE INDEX by_email ON sources(" + name + ");" : "");
   return {
     name,
     ddl,
@@ -34,19 +34,19 @@ const forms = Array.from({ length: 64 }, (_, i) => {
 const catalog = pg
   ? `SELECT attname,format_type(atttypid,atttypmod) AS dtype,attnotnull,
 pg_get_expr(adbin,adrelid) AS def,
-(SELECT string_agg(indexdef,',' ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename='authors') AS indexes,
-(SELECT jsonb_agg(c ORDER BY id) FROM authors c) AS records
-FROM pg_attribute LEFT JOIN pg_attrdef ON attrelid=adrelid AND attnum=adnum WHERE attrelid='authors'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum`
+(SELECT string_agg(indexdef,',' ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename='sources') AS indexes,
+(SELECT jsonb_agg(c ORDER BY id) FROM sources c) AS records
+FROM pg_attribute LEFT JOIN pg_attrdef ON attrelid=adrelid AND attnum=adnum WHERE attrelid='sources'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum`
   : `SELECT column_name,column_type,is_nullable,column_default,
- (SELECT group_concat(concat(index_name,seq_in_index,column_name,non_unique) ORDER BY index_name,seq_in_index) FROM information_schema.statistics WHERE table_schema=database() AND table_name='authors') AS indexes,
- (SELECT group_concat(concat(id,':',age,':',CONTACT) ORDER BY id) FROM authors) AS records
- FROM information_schema.columns WHERE table_schema=database() AND table_name='authors' ORDER BY ordinal_position`;
+ (SELECT group_concat(concat(index_name,seq_in_index,column_name,non_unique) ORDER BY index_name,seq_in_index) FROM information_schema.statistics WHERE table_schema=database() AND table_name='sources') AS indexes,
+ (SELECT group_concat(concat(id,':',age,':',CONTACT) ORDER BY id) FROM sources) AS records
+ FROM information_schema.columns WHERE table_schema=database() AND table_name='sources' ORDER BY ordinal_position`;
 const snapshot = ({ name }) => db.query(catalog.replace("CONTACT", name));
 async function reset({ ddl, name }) {
   await db.execute(
-    "DROP TABLE IF EXISTS authors;" +
+    "DROP TABLE IF EXISTS sources;" +
       ddl +
-      " INSERT INTO authors(id,age," +
+      " INSERT INTO sources(id,age," +
       name +
       ") VALUES(1,41,'alpha'),(2,54,'beta');",
   );
@@ -90,12 +90,12 @@ try {
       if (src.name !== dest.name) {
         assert.deepEqual(
           await db.query(
-            "SELECT " + dest.name + " AS v FROM authors ORDER BY id",
+            "SELECT " + dest.name + " AS v FROM sources ORDER BY id",
           ),
           [{ v: dest.value }, { v: dest.value }],
         );
         await db.execute(
-          "UPDATE authors SET " +
+          "UPDATE sources SET " +
             dest.name +
             "=CASE id WHEN 1 THEN 'alpha' ELSE 'beta' END;",
         );

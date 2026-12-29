@@ -193,9 +193,9 @@ function audit(compiler) {
         ? "data json, label varchar(80) generated always as (lower(data ->> '$.name')) virtual"
         : "data jsonb, label text generated always as (lower(data ->> 'name')) stored";
     const sql =
-      "CREATE TABLE docs(id int primary key, " +
+      "CREATE TABLE recs(id int primary key, " +
       fields +
-      ");CREATE INDEX idx ON docs(label);";
+      ");CREATE INDEX idx ON recs(label);";
     const ast = lib.parse(sql, target);
     const replay = lib.generate(ast, target);
     const graph = lib.buildSchema(replay, target).dependencyGraph;
@@ -214,7 +214,7 @@ function audit(compiler) {
       complete,
       position,
       dependents: graph
-        .dependentsOf(graph.column("docs", "data").id)
+        .dependentsOf(graph.column("recs", "data").id)
         .map((n) => [n.kind, n.name]),
       path: lib.parseJsonPath("$.a[0]", target).segments,
     };

@@ -9,7 +9,7 @@ import {
 const cases: [Target, string][] = [
   [
     { dialect: "mysql", version: "26.10" },
-    `CREATE TABLE editions (
+    `CREATE TABLE samples (
       id INT AUTO_INCREMENT PRIMARY KEY,
       attributes JSON NOT NULL,
       edition_code CHAR(64) GENERATED ALWAYS AS (
@@ -20,7 +20,7 @@ const cases: [Target, string][] = [
   ],
   [
     { dialect: "postgresql", extensions: ["vector"] },
-    "CREATE TABLE docs (id bigint PRIMARY KEY, embedding vector(3))",
+    "CREATE TABLE recs (id bigint PRIMARY KEY, embedding vector(3))",
   ],
 ];
 

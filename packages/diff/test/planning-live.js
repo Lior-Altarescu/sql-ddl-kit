@@ -52,29 +52,29 @@ const sql =
  CREATE TYPE plan_demo.color AS ENUM ('red','blue');
  CREATE DOMAIN plan_demo.positive AS INT CHECK(VALUE>0);
  CREATE SEQUENCE plan_demo.seq START WITH 5;
- CREATE TABLE plan_demo.docs(id plan_demo.positive, color plan_demo.color${vector ? ", embedding vector(3)" : ""});`
-    : "CREATE DATABASE plan_demo;CREATE TABLE plan_demo.docs(id INT, color ENUM('red','blue'));") +
+ CREATE TABLE plan_demo.recs(id plan_demo.positive, color plan_demo.color${vector ? ", embedding vector(3)" : ""});`
+    : "CREATE DATABASE plan_demo;CREATE TABLE plan_demo.recs(id INT, color ENUM('red','blue'));") +
   `
- CREATE VIEW plan_demo.red AS SELECT id FROM plan_demo.docs WHERE color='red';
+ CREATE VIEW plan_demo.red AS SELECT id FROM plan_demo.recs WHERE color='red';
  CREATE VIEW plan_demo.source AS SELECT id FROM plan_demo.red;`;
 const ddl = previewDDL("", sql, target);
 assert.equal(previewDDL(ddl, sql, target), "");
 query(ddl);
-query("INSERT INTO plan_demo.docs(id,color) VALUES(1,'red'),(2,'blue');");
+query("INSERT INTO plan_demo.recs(id,color) VALUES(1,'red'),(2,'blue');");
 assert.equal(query("SELECT id FROM plan_demo.source;"), "1");
 if (pg) {
   assert.equal(query("SELECT nextval('plan_demo.seq');"), "5");
   assert.throws(
-    () => query("INSERT INTO plan_demo.docs(id,color) VALUES(-2,'red');"),
+    () => query("INSERT INTO plan_demo.recs(id,color) VALUES(-2,'red');"),
     /violates check/,
   );
 }
 if (vector) {
   query(
-    "INSERT INTO plan_demo.docs(id,color,embedding) VALUES(3,'red','[1,2,3]');",
+    "INSERT INTO plan_demo.recs(id,color,embedding) VALUES(3,'red','[1,2,3]');",
   );
   assert.equal(
-    query("SELECT embedding FROM plan_demo.docs WHERE id=3;"),
+    query("SELECT embedding FROM plan_demo.recs WHERE id=3;"),
     "[1,2,3]",
   );
 }

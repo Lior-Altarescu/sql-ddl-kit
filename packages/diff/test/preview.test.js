@@ -6,9 +6,9 @@ for (const target of [
   { dialect: "postgresql", version: "19" },
 ]) {
   test(target.dialect + " DDL preview", () => {
-    const a = "CREATE TABLE docs(id INT PRIMARY KEY);";
+    const a = "CREATE TABLE recs(id INT PRIMARY KEY);";
     const b =
-      "CREATE TABLE docs(id INT PRIMARY KEY, flag INT); CREATE INDEX by_flag ON docs(flag);";
+      "CREATE TABLE recs(id INT PRIMARY KEY, flag INT); CREATE INDEX by_flag ON recs(flag);";
     const preview = (x, y) => previewDDL(x, y, target);
     for (const [from, to] of [
       [b, a],
@@ -26,7 +26,7 @@ for (const target of [
     assert.equal(previewDDL(b + preview(b, a), a, target), "");
     for (const to of [
       b.replace("id INT PRIMARY KEY, flag INT", "flag INT, id INT PRIMARY KEY"),
-      b + "CREATE VIEW v AS SELECT id FROM docs;",
+      b + "CREATE VIEW v AS SELECT id FROM recs;",
     ]) {
       if (to.includes("VIEW")) assert.match(preview(b, to), /CREATE VIEW/);
       else if (target.dialect === "mysql")
@@ -48,12 +48,12 @@ for (const target of [
     assert.match(preview(a + "CREATE TABLE other(id INT);", a), /DROP TABLE/);
     const inline = preview(
       a,
-      "CREATE TABLE docs(id INT PRIMARY KEY, UNIQUE(id));",
+      "CREATE TABLE recs(id INT PRIMARY KEY, UNIQUE(id));",
     );
     if (target.dialect === "postgresql") assert.equal(inline, "");
     else assert.match(inline, /ADD UNIQUE/);
     assert.match(
-      preview(a, a + "ALTER TABLE docs ADD UNIQUE (id);"),
+      preview(a, a + "ALTER TABLE recs ADD UNIQUE (id);"),
       /ADD UNIQUE/,
     );
   });

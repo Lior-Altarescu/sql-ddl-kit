@@ -53,7 +53,7 @@ test("generate quoted function names, EXTRACT fields and multi-valued indexes", 
   assert.match(pg, /EXTRACT\(YEAR FROM "created"\)/);
   assert.match(pg, /"ShelfSchema"\."MakeNote"\(\)/);
   const mysql = roundTrip(
-    `CREATE TABLE items(payload JSON, INDEX tags ((CAST(payload->'$.tags' AS UNSIGNED ARRAY))));`,
+    `CREATE TABLE nodes(payload JSON, INDEX tags ((CAST(payload->'$.tags' AS UNSIGNED ARRAY))));`,
     "mysql",
   );
   assert.match(mysql, /UNSIGNED ARRAY/i);

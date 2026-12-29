@@ -24,7 +24,7 @@ try {
  CREATE TYPE catalog_test.span AS RANGE (subtype = int4);
  CREATE DOMAIN catalog_test.positive AS integer CHECK(VALUE>0);
  CREATE EXTENSION hstore WITH SCHEMA catalog_test;
- CREATE TABLE catalog_test.items(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, label text, hue color, score positive);
+ CREATE TABLE catalog_test.nodes(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, label text, hue color, score positive);
  CREATE TABLE catalog_test.legacy(id SERIAL PRIMARY KEY);
  CREATE SEQUENCE catalog_test.extra AS bigint MAXVALUE 9223372036854775806;
  GRANT USAGE ON SEQUENCE extra TO cat_reader, cat_other;
@@ -32,16 +32,16 @@ try {
  CREATE FUNCTION catalog_test.norm(i text) RETURNS text LANGUAGE sql RETURN lower(i);
  CREATE PROCEDURE catalog_test.proc() LANGUAGE plpgsql AS $$ BEGIN NULL; END $$;
  CREATE FUNCTION catalog_test.stamp() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.label:=lower(NEW.label); RETURN NEW; END $$;
- CREATE TRIGGER stamp BEFORE INSERT ON items FOR EACH ROW EXECUTE FUNCTION stamp();
- ALTER TABLE items ENABLE ROW LEVEL SECURITY;
- CREATE POLICY visible ON items FOR SELECT TO cat_reader USING (score>1);
- CREATE INDEX by_label ON items(lower(label)) WHERE label <> '';
- GRANT SELECT(label) ON items TO cat_reader;
+ CREATE TRIGGER stamp BEFORE INSERT ON nodes FOR EACH ROW EXECUTE FUNCTION stamp();
+ ALTER TABLE nodes ENABLE ROW LEVEL SECURITY;
+ CREATE POLICY visible ON nodes FOR SELECT TO cat_reader USING (score>1);
+ CREATE INDEX by_label ON nodes(lower(label)) WHERE label <> '';
+ GRANT SELECT(label) ON nodes TO cat_reader;
  ALTER DEFAULT PRIVILEGES IN SCHEMA catalog_test GRANT SELECT ON TABLES TO cat_reader;
  `);
   async function visible() {
     await execute("SET LOCAL ROLE cat_reader;");
-    const rows = await db.query("SELECT label FROM items");
+    const rows = await db.query("SELECT label FROM nodes");
     await execute("RESET ROLE;");
     return rows;
   }
@@ -71,9 +71,9 @@ try {
     2,
   );
   await execute(
-    "INSERT INTO items(label,score) VALUES ('Hello',2); SELECT nextval('extra');",
+    "INSERT INTO nodes(label,score) VALUES ('Hello',2); SELECT nextval('extra');",
   );
-  assert.deepEqual(await db.query("SELECT label FROM items"), [
+  assert.deepEqual(await db.query("SELECT label FROM nodes"), [
     { label: "hello" },
   ]);
   assert.deepEqual(await visible(), [{ label: "hello" }]);
@@ -89,14 +89,14 @@ try {
   assert.deepEqual(await db.query("SELECT nextval('extra') AS n"), [{ n: 2 }]);
   await execute(`
  ALTER SEQUENCE legacy_id_seq CACHE 5;
- ALTER TABLE items FORCE ROW LEVEL SECURITY;
- ALTER POLICY visible ON items TO PUBLIC USING (score>2);
- ALTER TABLE items DISABLE TRIGGER stamp;
+ ALTER TABLE nodes FORCE ROW LEVEL SECURITY;
+ ALTER POLICY visible ON nodes TO PUBLIC USING (score>2);
+ ALTER TABLE nodes DISABLE TRIGGER stamp;
  ALTER FUNCTION norm(integer) SECURITY DEFINER;
  ALTER FUNCTION norm(integer) SET search_path = pg_catalog;
  ALTER PROCEDURE proc() OWNER TO cat_reader;
- REVOKE SELECT(label) ON items FROM cat_reader;
- GRANT SELECT ON items TO cat_reader;
+ REVOKE SELECT(label) ON nodes FROM cat_reader;
+ GRANT SELECT ON nodes TO cat_reader;
 
  ALTER DOMAIN positive SET NOT NULL;
  ALTER TYPE color ADD VALUE 'yellow';

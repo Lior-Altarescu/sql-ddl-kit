@@ -21,21 +21,21 @@ const execute = (input) =>
     { input },
   );
 const before =
-  "CREATE TABLE scale_books(id INT PRIMARY KEY, shelf INT NOT NULL, slug VARCHAR(128));";
+  "CREATE TABLE scale_rows(id INT PRIMARY KEY, shelf INT NOT NULL, slug VARCHAR(128));";
 const after = before.replace("128)", "32) NOT NULL");
 const seed = pg
   ? "SELECT i FROM generate_series(1,100000) n(i)"
   : "WITH RECURSIVE n AS (SELECT 0 AS x UNION ALL SELECT x+1 FROM n WHERE x<99) SELECT a.x+100*b.x+10000*c.x+1 AS i FROM n a CROSS JOIN n b CROSS JOIN n c WHERE c.x<10";
 execute(
   before +
-    "INSERT INTO scale_books SELECT i,MOD(i,100),CASE WHEN MOD(i,10000)=0 THEN NULL WHEN MOD(i,10000)=1 THEN REPEAT('z',33) ELSE REPEAT('a',32) END FROM (" +
+    "INSERT INTO scale_rows SELECT i,MOD(i,100),CASE WHEN MOD(i,10000)=0 THEN NULL WHEN MOD(i,10000)=1 THEN REPEAT('z',33) ELSE REPEAT('a',32) END FROM (" +
     seed +
     ") seed;" +
-    (pg ? "ANALYZE scale_books;" : "ANALYZE TABLE scale_books;"),
+    (pg ? "ANALYZE scale_rows;" : "ANALYZE TABLE scale_rows;"),
 );
 const footprint = await assessImpact(
   before,
-  before + "CREATE INDEX scale_shelf ON scale_books(shelf);",
+  before + "CREATE INDEX scale_shelf ON scale_rows(shelf);",
   target,
   { query, schema, largeRows: 50000 },
 );
@@ -49,11 +49,11 @@ assert.deepEqual(
   { "not-null": "10", length: "10" },
 );
 execute(
-  "UPDATE scale_books SET slug='repaired' WHERE slug IS NULL OR CHAR_LENGTH(slug)>32;",
+  "UPDATE scale_rows SET slug='repaired' WHERE slug IS NULL OR CHAR_LENGTH(slug)>32;",
 );
 assert.equal((await runPreflight(before, after, target, query)).status, "pass");
 assert.equal(
-  Number((await query("SELECT COUNT(*) AS n FROM scale_books"))[0].n),
+  Number((await query("SELECT COUNT(*) AS n FROM scale_rows"))[0].n),
   100000,
 );
 console.log(

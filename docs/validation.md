@@ -8,12 +8,9 @@
 import { DDLKit } from "sql-ddl-kit";
 
 const kit = new DDLKit({ dialect: "postgresql", version: "18" });
-const result = kit.validate("CREATE TABLE docs(ctid INT);");
+const result = kit.validate("CREATE TABLE books(ctid INT);");
 console.log(result.diagnostics[0].code);
-```
-
-```text
-RESERVED_SYSTEM_COLUMN
+// => RESERVED_SYSTEM_COLUMN
 ```
 
 These checks follow [PostgreSQL attribute validation](https://github.com/postgres/postgres/blob/d51f749a56ca18dde00ba388462d1aadba4ead37/src/backend/catalog/heap.c#L469-L486) and the [InnoDB reserved name check](https://github.com/mysql/mysql-server/blob/14f6f5119f993f74a8514352108d9337182d5be5/storage/innobase/dict/dict0dict.cc#L2029-L2046). They were tested on disposable database servers.

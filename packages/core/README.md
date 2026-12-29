@@ -35,10 +35,7 @@ const column = graph.column("editions", "attributes");
 if (!column) throw new Error("Missing editions.attributes");
 
 console.log(JSON.stringify(graph.dependentsOf(column.id).map(n => n.name)));
-```
-
-```json
-["$.format", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
+// => ["$.format", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
 ```
 
 Use `dependenciesOf(id)` to walk in the other direction. IDs are local to a graph. See [dependency traversal](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/dependency-graph.md) and [dynamic JSON paths](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/json-paths.md).
@@ -53,14 +50,14 @@ Supply the starting DDL and subsequent changes in execution order. Replay starts
 import { buildSchema } from "sql-ddl-kit";
 
 const db = buildSchema(`
-  CREATE TABLE events (id bigint PRIMARY KEY, payload jsonb NOT NULL);
-  ALTER TABLE events ADD COLUMN kind text
+  CREATE TABLE editions (id bigint PRIMARY KEY, payload jsonb NOT NULL);
+  ALTER TABLE editions ADD COLUMN kind text
     GENERATED ALWAYS AS (payload ->> 'kind') STORED;
-  CREATE INDEX events_kind_idx ON events (kind);
+  CREATE INDEX editions_kind_idx ON editions (kind);
 `, { dialect: "postgresql", version: "19" });
 
 console.log(JSON.stringify({
-  columns: db.getTable("events").columns.map(c => c.name),
+  columns: db.getTable("editions").columns.map(c => c.name),
   indexes: db.indexes.map(i => i.name.join("."))
 }));
 ```
@@ -68,7 +65,7 @@ console.log(JSON.stringify({
 ```json
 {
   "columns": ["id", "payload", "kind"],
-  "indexes": ["events_kind_idx"]
+  "indexes": ["editions_kind_idx"]
 }
 ```
 
@@ -78,7 +75,7 @@ console.log(JSON.stringify({
 import { validateSchema } from "sql-ddl-kit";
 
 const report = validateSchema(
-  "CREATE TABLE tasks (id int CHECK (missing > 0))",
+  "CREATE TABLE books (id int CHECK (missing > 0))",
   { dialect: "postgresql", version: "19" }
 );
 
@@ -86,10 +83,7 @@ console.log(JSON.stringify({
   valid: report.valid,
   issues: report.diagnostics.map(d => d.code)
 }));
-```
-
-```json
-{ "valid": false, "issues": ["UNKNOWN_COLUMN"] }
+// => { "valid": false, "issues": ["UNKNOWN_COLUMN"] }
 ```
 
 | `report.valid` | What to do |

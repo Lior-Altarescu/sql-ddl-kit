@@ -8,14 +8,14 @@ const pg = dialect === "postgresql";
 const db = connectSession(id, pg, "ddl_test");
 
 const definition = (expression, limit, predicate, key = expression) =>
-  "CREATE TABLE discounts(id INT PRIMARY KEY, price INT, fee INT, net INT GENERATED ALWAYS AS (" +
+  "CREATE TABLE modifiers(id INT PRIMARY KEY, price INT, fee INT, net INT GENERATED ALWAYS AS (" +
   expression +
   ") STORED, CONSTRAINT ck_net CHECK (" +
   expression +
   " <= " +
   limit +
   "));" +
-  "CREATE INDEX by_net ON discounts ((" +
+  "CREATE INDEX by_net ON modifiers ((" +
   key +
   "))" +
   (pg ? " WHERE " + predicate : "") +
@@ -34,19 +34,19 @@ const changed = definition(
 );
 const reset = async (ddl) => {
   await db.execute(
-    "DROP TABLE IF EXISTS discounts;" +
+    "DROP TABLE IF EXISTS modifiers;" +
       ddl +
-      "INSERT INTO discounts(id,price,fee) VALUES (1,-4,2),(2,3,NULL)",
+      "INSERT INTO modifiers(id,price,fee) VALUES (1,-4,2),(2,3,NULL)",
   );
 };
 const snapshot = async () => {
   const metadata = await db.query(
     pg
       ? "SELECT indexdef,pg_get_constraintdef(c.oid) AS def FROM pg_indexes CROSS JOIN pg_constraint c WHERE indexname='by_net' AND conname='ck_net'"
-      : "SHOW CREATE TABLE discounts",
+      : "SHOW CREATE TABLE modifiers",
   );
   assert.equal(metadata.length, 1);
-  const rows = await db.query("SELECT id,net FROM discounts ORDER BY id");
+  const rows = await db.query("SELECT id,net FROM modifiers ORDER BY id");
   assert.deepEqual(
     rows.map((r) => Number(r.net)),
     [6, 3],
@@ -65,7 +65,7 @@ try {
   await db.execute(plan.sql);
   const actual = await snapshot();
   await assert.rejects(
-    db.execute("INSERT INTO discounts VALUES(3,95,0,DEFAULT)"),
+    db.execute("INSERT INTO modifiers VALUES(3,95,0,DEFAULT)"),
     /ck_net/i,
   );
   await reset(changed);

@@ -118,7 +118,7 @@ test("Only release a SERIAL name when schema and dependencies are unambiguous", 
   const prior = "CREATE SEQUENCE app.t_id_seq;";
   const desired = "CREATE TABLE app.t(id SERIAL PRIMARY KEY);";
   const bound =
-    "CREATE TABLE client(v int DEFAULT nextval('t_id_seq'::regclass));";
+    "CREATE TABLE referrer(v int DEFAULT nextval('t_id_seq'::regclass));";
   assert.throws(
     () => diffSchemas(prior + bound, desired, target),
     /referenced sequence/,

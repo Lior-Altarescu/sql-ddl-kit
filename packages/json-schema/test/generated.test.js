@@ -10,7 +10,7 @@ for (const dialect of ["mysql", "postgresql"]) {
     const kit = new DDLKit({ dialect }).use(jsonSchema);
     const sourceSql = "COALESCE(price, 0) + tax + price";
     const model = kit.buildSchema(
-      "create table products(price int, tax int, total int generated always as (" +
+      "create table specimens(price int, tax int, total int generated always as (" +
         sourceSql +
         ") stored)",
     );
@@ -19,8 +19,9 @@ for (const dialect of ["mysql", "postgresql"]) {
       ["7", Ajv],
       ["2020-12", Ajv2020],
     ]) {
-      const original = kit.jsonSchema(model, { draft }).schemas.products;
-      const doc = kit.jsonSchema(model, { ...options, draft }).schemas.products;
+      const original = kit.jsonSchema(model, { draft }).schemas.specimens;
+      const doc = kit.jsonSchema(model, { ...options, draft }).schemas
+        .specimens;
       const annotation = doc.properties.total["x-sql-generated"];
       assert.deepEqual(annotation, {
         sourceSql,

@@ -9,9 +9,9 @@ const snapshot = (sql) => ({
   schema: "app",
   sql,
 });
-const before = snapshot("CREATE TABLE docs(id INT PRIMARY KEY) ENGINE=InnoDB;");
-const first = "CREATE INDEX `a;one` ON docs(id);";
-const second = "CREATE INDEX z ON docs(id);";
+const before = snapshot("CREATE TABLE recs(id INT PRIMARY KEY) ENGINE=InnoDB;");
+const first = "CREATE INDEX `a;one` ON recs(id);";
+const second = "CREATE INDEX z ON recs(id);";
 const after = before.sql + first + second;
 const approvedSQL = planDeployment(before, after, target).forwardSQL;
 const inspect = (observed) =>
@@ -63,7 +63,7 @@ test("MySQL progress requires exact ordering for destructive SQL", () => {
     /approved deployment/,
   );
   const original = snapshot(
-    "CREATE TABLE docs(id INT PRIMARY KEY, secret INT) ENGINE=InnoDB;",
+    "CREATE TABLE recs(id INT PRIMARY KEY, secret INT) ENGINE=InnoDB;",
   );
   const drop = planDeployment(original, before.sql, target);
   const report = inspectMysqlProgress(original, before.sql, before, target, {

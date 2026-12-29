@@ -70,7 +70,7 @@ for (const path of ["east,west,public", "west,east,public"]) {
     assert.equal(validateSchema(statement, t).valid, valid, statement);
   }
   const badges = validateSchema(
-    "CREATE TABLE people(a badge,b east.badge,c west.badge)",
+    "CREATE TABLE nodes(a badge,b east.badge,c west.badge)",
     t,
   );
   assert.deepEqual(

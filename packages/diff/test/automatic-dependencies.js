@@ -8,11 +8,11 @@ const [id, dialect, version] = process.argv.slice(2);
 const pg = dialect === "postgresql";
 const config = { dialect, version };
 const db = connectSession(id, pg, pg ? "postgres" : "ddl_test");
-const base = "CREATE TABLE authors(id INT PRIMARY KEY,email VARCHAR(100)";
+const base = "CREATE TABLE sources(id INT PRIMARY KEY,email VARCHAR(100)";
 const sources = [
   base + ",phone VARCHAR(30),CONSTRAINT pair_key UNIQUE(email,phone));",
   base +
-    " UNIQUE);CREATE TABLE links(id INT PRIMARY KEY,ref VARCHAR(100),CONSTRAINT fk FOREIGN KEY(ref) REFERENCES authors(email));",
+    " UNIQUE);CREATE TABLE links(id INT PRIMARY KEY,ref VARCHAR(100),CONSTRAINT fk FOREIGN KEY(ref) REFERENCES sources(email));",
   base + ",g VARCHAR(100) GENERATED ALWAYS AS (lower(email)) STORED);",
 ];
 try {
@@ -88,7 +88,7 @@ try {
     if (i === 2 && !pg) continue;
     const renames = (i === 0 ? ["email", "phone"] : ["email"]).map((from) => ({
       object: "column",
-      table: ["authors"],
+      table: ["sources"],
       from,
       to: from === "email" ? "email_address" : "phone_number",
     }));
@@ -96,9 +96,9 @@ try {
     assert.ok(plan.rollbackSQL);
     assert.doesNotMatch(plan.sql, /DROP|ADD COLUMN/);
     await db.execute(
-      "DROP TABLE IF EXISTS links;DROP TABLE IF EXISTS authors;" +
+      "DROP TABLE IF EXISTS links;DROP TABLE IF EXISTS sources;" +
         src +
-        "INSERT INTO authors(id,email" +
+        "INSERT INTO sources(id,email" +
         (i === 0 ? ",phone" : "") +
         ") VALUES(1,'ABC'" +
         (i === 0 ? ",'123'" : "") +
@@ -111,16 +111,16 @@ try {
     ]) {
       await db.execute(sql);
       const expr = i === 0 ? phone : i === 1 ? "links.ref" : "g";
-      const join = i === 1 ? " JOIN links ON links.ref=authors." + col : "";
+      const join = i === 1 ? " JOIN links ON links.ref=sources." + col : "";
       assert.deepEqual(
         await db.query(
-          "SELECT " + col + " AS a," + expr + " AS b FROM authors" + join,
+          "SELECT " + col + " AS a," + expr + " AS b FROM sources" + join,
         ),
         [{ a: "ABC", b: ["123", "ABC", "abc"][i] }],
       );
       if (i === 0)
         await assert.rejects(
-          db.execute("INSERT INTO authors VALUES(2,'ABC','123');"),
+          db.execute("INSERT INTO sources VALUES(2,'ABC','123');"),
           /duplicate|1062/i,
         );
       if (i === 1)

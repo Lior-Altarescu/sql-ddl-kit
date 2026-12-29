@@ -45,9 +45,9 @@ test("MySQL SHA2 / LOWER / JSON path expression is preserved as a tree", () => {
 });
 test("SHOW CREATE TABLE character set introducers and next id", () => {
   const sql =
-    "CREATE TABLE t (id int primary key auto_increment, j json, x char(64) AS (sha2(lower(json_unquote(json_extract(j,_utf8mb4'$.path'))),256)) VIRTUAL) ENGINE=InnoDB AUTO_INCREMENT=4294967297";
+    "CREATE TABLE t (id int primary key auto_increment, j json, x char(64) AS (sha2(lower(json_unquote(json_extract(j,_utf8mb4'$.code'))),256)) VIRTUAL) ENGINE=InnoDB AUTO_INCREMENT=4294967297";
   const output = generate(parse(sql, my), my);
-  assert.match(output, /_utf8mb4'\$\.path'/);
+  assert.match(output, /_utf8mb4'\$\.code'/);
   assert.equal(parse(output, my)[0].options.AUTO_INCREMENT, "4294967297");
 });
 for (const target of [pg, my])

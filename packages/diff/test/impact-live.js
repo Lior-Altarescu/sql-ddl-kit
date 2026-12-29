@@ -9,8 +9,8 @@ const pg = dialect === "postgresql";
 const schema = pg ? "public" : "ddl_test";
 const query = client(id, dialect, schema);
 const before =
-  "CREATE TABLE impact_books(id INT PRIMARY KEY, note VARCHAR(256));";
-const after = before + "CREATE INDEX impact_note ON impact_books(note);";
+  "CREATE TABLE impact_rows(id INT PRIMARY KEY, note VARCHAR(256));";
+const after = before + "CREATE INDEX impact_note ON impact_rows(note);";
 const execute = (input) =>
   execFileSync(
     "docker",
@@ -27,8 +27,8 @@ const execute = (input) =>
 execute(
   before +
     (pg
-      ? "INSERT INTO impact_books SELECT i,repeat('x',200) FROM generate_series(1,4096) i;VACUUM (ANALYZE) impact_books;"
-      : "INSERT INTO impact_books WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i+1 FROM n WHERE i<512) SELECT i+512*j,repeat('x',200) FROM n CROSS JOIN (SELECT 0 AS j UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7) AS batches; ANALYZE TABLE impact_books;"),
+      ? "INSERT INTO impact_rows SELECT i,repeat('x',200) FROM generate_series(1,4096) i;VACUUM (ANALYZE) impact_rows;"
+      : "INSERT INTO impact_rows WITH RECURSIVE n AS (SELECT 1 AS i UNION ALL SELECT i+1 FROM n WHERE i<512) SELECT i+512*j,repeat('x',200) FROM n CROSS JOIN (SELECT 0 AS j UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7) AS batches; ANALYZE TABLE impact_rows;"),
 );
 const report = await assessImpact(before, after, target, {
   schema,
@@ -40,19 +40,19 @@ const [stats] = report.tables;
 assert.ok(BigInt(stats.estimatedRows) > 100n);
 assert.ok(BigInt(stats.totalBytes) > 0n);
 assert.ok(!("warnings" in stats));
-const [data] = await query("SELECT COUNT(*) AS n FROM impact_books");
+const [data] = await query("SELECT COUNT(*) AS n FROM impact_rows");
 assert.equal(Number(data.n), 4096);
 const bytes = await query(
   pg
-    ? "SELECT (pg_table_size('impact_books') + pg_indexes_size('impact_books'))::text AS bytes"
-    : "SELECT CAST(SUM(DATA_LENGTH+INDEX_LENGTH) AS CHAR) AS bytes FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA=database() AND TABLE_NAME='impact_books'",
+    ? "SELECT (pg_table_size('impact_rows') + pg_indexes_size('impact_rows'))::text AS bytes"
+    : "SELECT CAST(SUM(DATA_LENGTH+INDEX_LENGTH) AS CHAR) AS bytes FROM information_schema.PARTITIONS WHERE TABLE_SCHEMA=database() AND TABLE_NAME='impact_rows'",
 );
 assert.equal(stats.totalBytes, bytes[0].bytes);
 const small = await assessImpact(before, after, target, { schema, query });
 assert.equal(small.status, "review");
 const missing = await assessImpact(
-  before.replaceAll("impact_books", "absent_books"),
-  after.replaceAll("impact_books", "absent_books"),
+  before.replaceAll("impact_rows", "absent_rows"),
+  after.replaceAll("impact_rows", "absent_rows"),
   target,
   { schema, query },
 );

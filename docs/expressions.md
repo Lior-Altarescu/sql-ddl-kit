@@ -15,10 +15,7 @@ const delivery = inferExpression(
   { columns: { ordered: "date", days: "int" } }
 );
 console.log(delivery.type);
-```
-
-```text
-date
+// => date
 ```
 
 ## PostgreSQL
@@ -33,10 +30,7 @@ const predicate = parseExpression(
   { dialect: "postgresql", version: "18" }
 );
 console.log(predicate.operator, predicate.left.operator, predicate.right.quantifier);
-```
-
-```text
-AND ILIKE ALL
+// => AND ILIKE ALL
 ```
 
 ## Expression coverage
@@ -102,10 +96,7 @@ const latest = inferExpression(
   }
 );
 console.log(latest.type, latest.valid);
-```
-
-```text
-numeric true
+// => numeric true
 ```
 
 The analyzer resolves projections across parenthesized joins, derived tables, CTEs and set operations. If an inner table might shadow an outer column and its metadata is missing, look for `UNRESOLVED_SUBQUERY`. An isolated named window can produce `UNRESOLVED_WINDOW`. Check diagnostics when `valid` is `null`.

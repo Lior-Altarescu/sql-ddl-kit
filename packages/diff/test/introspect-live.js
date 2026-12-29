@@ -30,12 +30,12 @@ assert.equal(model.relationships.length, 1);
 assert.ok(model.indexes.some((i) => i.name[0] === "by_label"));
 if (pg) assert.match(sql, /START WITH 12/);
 else assert.match(sql, /SPATIAL INDEX/);
-write("INSERT INTO ddl_check.docs(label) VALUES ('Alpha');");
+write("INSERT INTO ddl_check.recs(label) VALUES ('Alpha');");
 assert.deepEqual(await capture(), snapshot);
-write("ALTER TABLE ddl_check.docs ADD COLUMN added INT;");
+write("ALTER TABLE ddl_check.recs ADD COLUMN added INT;");
 assert.notDeepEqual(await capture(), snapshot);
 write(`
- CREATE VIEW ddl_check.zview AS SELECT id, amount FROM ddl_check.docs WHERE amount > 0;
+ CREATE VIEW ddl_check.zview AS SELECT id, amount FROM ddl_check.recs WHERE amount > 0;
  CREATE VIEW ddl_check.aview AS SELECT id FROM ddl_check.zview;
 `);
 const viewed = await capture();
@@ -44,7 +44,7 @@ assert.equal(buildSchema(viewed.sql, target).views.length, 2);
 assert.ok(viewed.sql.indexOf("zview") < viewed.sql.indexOf("aview"));
 assert.doesNotMatch(viewed.sql, /DEFINER|localhost/);
 write(
-  "CREATE OR REPLACE VIEW ddl_check.zview AS SELECT id, amount FROM ddl_check.docs WHERE amount > 5;",
+  "CREATE OR REPLACE VIEW ddl_check.zview AS SELECT id, amount FROM ddl_check.recs WHERE amount > 5;",
 );
 assert.notEqual((await capture()).sql, viewed.sql);
 if (pg) {
@@ -79,17 +79,17 @@ if (pg) {
   await assert.rejects(capture, /Unsupported catalog object/);
   write("DROP TABLE other.hidden;");
   write(
-    "CREATE VIEW ddl_check.unsupported WITH (security_barrier=true) AS SELECT id FROM ddl_check.docs;",
+    "CREATE VIEW ddl_check.unsupported WITH (security_barrier=true) AS SELECT id FROM ddl_check.recs;",
   );
 } else {
   write(
-    "CREATE SQL SECURITY INVOKER VIEW ddl_check.unsupported AS SELECT id FROM ddl_check.docs;",
+    "CREATE SQL SECURITY INVOKER VIEW ddl_check.unsupported AS SELECT id FROM ddl_check.recs;",
   );
 }
 await assert.rejects(capture, /Unsupported catalog object/);
 write("DROP VIEW ddl_check.unsupported;");
 write(
-  "CREATE VIEW ddl_check.unsupported AS SELECT id AS changed FROM ddl_check.docs;",
+  "CREATE VIEW ddl_check.unsupported AS SELECT id AS changed FROM ddl_check.recs;",
 );
 await assert.rejects(capture, /alias|Expected|Unexpected/);
 console.log(

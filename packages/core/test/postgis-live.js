@@ -27,9 +27,9 @@ const sql = (input) =>
   ).trim();
 const target = postgresTarget(JSON.parse(sql(postgresCatalogSQL)));
 assert.ok(target.extensions.includes("postgis"));
-const ddl = `CREATE TABLE places(id bigint PRIMARY KEY,pos geometry(Point,4326) NOT NULL,longitude double precision GENERATED ALWAYS AS (ST_X(pos)) STORED);
-CREATE INDEX places_gist ON places USING gist(pos);
-ALTER TABLE places ADD COLUMN area geography(Polygon,4326);`;
+const ddl = `CREATE TABLE points(id bigint PRIMARY KEY,pos geometry(Point,4326) NOT NULL,longitude double precision GENERATED ALWAYS AS (ST_X(pos)) STORED);
+CREATE INDEX places_gist ON points USING gist(pos);
+ALTER TABLE points ADD COLUMN area geography(Polygon,4326);`;
 const report = validateSchema(ddl, target);
 assert.equal(report.valid, true, JSON.stringify(report.diagnostics));
 for (const statement of [ddl, generate(parse(ddl, target), target)]) {
@@ -37,9 +37,9 @@ for (const statement of [ddl, generate(parse(ddl, target), target)]) {
     "BEGIN;" +
       statement +
       `
- INSERT INTO places(id,pos) VALUES(1,ST_SetSRID(ST_Point(34.8,32.1),4326));
- SELECT longitude,ST_SRID(pos),ST_Intersects(pos,ST_MakeEnvelope(34,32,35,33,4326)),to_regclass('places_gist') IS NOT NULL FROM places;
- SELECT format_type(atttypid,atttypmod) FROM pg_attribute WHERE attrelid='places'::regclass AND attnum>0 ORDER BY attnum;
+ INSERT INTO points(id,pos) VALUES(1,ST_SetSRID(ST_Point(34.8,32.1),4326));
+ SELECT longitude,ST_SRID(pos),ST_Intersects(pos,ST_MakeEnvelope(34,32,35,33,4326)),to_regclass('places_gist') IS NOT NULL FROM points;
+ SELECT format_type(atttypid,atttypmod) FROM pg_attribute WHERE attrelid='points'::regclass AND attnum>0 ORDER BY attnum;
  ROLLBACK;`,
   );
   assert.equal(

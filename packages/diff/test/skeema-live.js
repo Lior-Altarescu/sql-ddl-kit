@@ -108,23 +108,23 @@ try {
   const cli = run("/tmp/skeema --version").trim();
   for (const [name, a, b, left = "", right = left] of cases) {
     const table = (cols, tail) =>
-      "CREATE TABLE audit(" + cols + ") ENGINE=InnoDB " + tail + ";";
+      "CREATE TABLE trace(" + cols + ") ENGINE=InnoDB " + tail + ";";
     await db.execute(table(a, left));
     const show = async () =>
-      (await db.query("SHOW CREATE TABLE audit"))[0]["Create Table"] + ";";
+      (await db.query("SHOW CREATE TABLE trace"))[0]["Create Table"] + ";";
     const source = await show();
     await db.execute(
       table(b, right).replace(
-        "CREATE TABLE audit",
+        "CREATE TABLE trace",
         "CREATE TABLE ddl_test.shadow_desired",
       ),
     );
     const desired =
       (await db.query("SHOW CREATE TABLE ddl_test.shadow_desired"))[0][
         "Create Table"
-      ].replace("`shadow_desired`", "`audit`") + ";";
+      ].replace("`shadow_desired`", "`trace`") + ";";
     await db.execute("DROP TABLE ddl_test.shadow_desired");
-    run("cat > audit.sql", desired);
+    run("cat > trace.sql", desired);
     const result = plan(source, desired),
       baseline = skeema();
     if (["plain adds", "retention"].includes(name))
@@ -161,7 +161,7 @@ try {
       skeemaMedianMs: median(skeemaMs),
       kitMedianMs: median(kitMs),
     });
-    await db.execute("DROP TABLE audit");
+    await db.execute("DROP TABLE trace");
   }
   console.log(JSON.stringify({ server, cli, rounds, rows }, null, 2));
 } finally {

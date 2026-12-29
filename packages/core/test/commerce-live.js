@@ -47,7 +47,7 @@ for (let i = 1; i <= 32; i++) {
     const s = String(n).padStart(scale + 1, "0");
     return scale ? s.slice(0, -scale) + "." + s.slice(-scale) : s;
   }
-  rows.push(`CREATE TABLE item_${i}(id INTEGER PRIMARY KEY,book_id INTEGER NOT NULL,units INTEGER NOT NULL CHECK(units>0),price DECIMAL(${precision},${scale}) NOT NULL, total DECIMAL(${precision + 3},${scale}) GENERATED ALWAYS AS (units*price) STORED,FOREIGN KEY(book_id) REFERENCES books(id));
+  rows.push(`CREATE TABLE item_${i}(id INTEGER PRIMARY KEY,book_id INTEGER NOT NULL,units INTEGER NOT NULL CHECK(units>0),price DECIMAL(${precision},${scale}) NOT NULL, total DECIMAL(${precision + 3},${scale}) GENERATED ALWAYS AS (units*price) STORED,FOREIGN KEY(book_id) REFERENCES nodes(id));
  ALTER TABLE item_${i} ADD COLUMN note VARCHAR(${1 + random(120)});
  CREATE INDEX amount_${i} ON item_${i}(book_id,total);`);
   expected.push({
@@ -59,7 +59,7 @@ for (let i = 1; i <= 32; i++) {
     scale,
   });
 }
-const ddl = "CREATE TABLE books(id INTEGER PRIMARY KEY);" + rows.join("\n");
+const ddl = "CREATE TABLE nodes(id INTEGER PRIMARY KEY);" + rows.join("\n");
 const model = buildSchema(ddl, target);
 assert.equal(model.tables.length, 33);
 assert.equal(model.relationships.length, 32);
@@ -79,7 +79,7 @@ for (const [name, source] of [
   const results = sql(
     setup +
       source +
-      "INSERT INTO books VALUES(1);" +
+      "INSERT INTO nodes VALUES(1);" +
       values +
       `SELECT table_name,numeric_precision,numeric_scale FROM information_schema.columns WHERE table_schema='${name}' AND column_name='total' ORDER BY table_name;`,
   ).split("\n");

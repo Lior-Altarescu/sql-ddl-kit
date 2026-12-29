@@ -9,14 +9,14 @@ probe() (
     dialect=postgresql
     env=(-e POSTGRES_HOST_AUTH_METHOD=trust)
     client=(psql -XqAt -U postgres -v ON_ERROR_STOP=1)
-    index_query="SELECT indexname FROM pg_indexes WHERE tablename='docs' AND indexname='by_flag'"
-    table_query="SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='docs' AND column_name='flag'"
+    index_query="SELECT indexname FROM pg_indexes WHERE tablename='recs' AND indexname='by_flag'"
+    table_query="SELECT column_name FROM information_schema.columns WHERE table_schema='public' AND table_name='recs' AND column_name='flag'"
   else
     dialect=mysql
     env=(--tmpfs /var/lib/mysql:rw,size=1g -e MYSQL_ALLOW_EMPTY_PASSWORD=yes -e MYSQL_DATABASE=ddl_test)
     client=(mysql -NBr -uroot ddl_test)
-    index_query="SELECT index_name FROM information_schema.statistics WHERE table_schema=database() AND table_name='docs' AND index_name='by_flag'"
-    table_query="SELECT column_name FROM information_schema.columns WHERE table_schema=database() AND table_name='docs' AND column_name='flag'"
+    index_query="SELECT index_name FROM information_schema.statistics WHERE table_schema=database() AND table_name='recs' AND index_name='by_flag'"
+    table_query="SELECT column_name FROM information_schema.columns WHERE table_schema=database() AND table_name='recs' AND column_name='flag'"
   fi
   id=$(docker run --rm -d --network none "${env[@]}" "$image")
   trap 'docker rm -f "$id" >/dev/null' EXIT
@@ -55,9 +55,9 @@ probe() (
   if [[ $image != pgvector/* && ${VERIFY_ONLY:-} != 1 ]]; then node test/index-live.js "$id" "$dialect" "$version"; fi
   if [[ $image != pgvector/* ]]; then node test/verify-live.js "$id" "$dialect" "$version"; fi
   if [[ ${VERIFY_ONLY:-} == 1 ]]; then exit 0; fi
-  before='CREATE TABLE docs(id INT PRIMARY KEY);'
-  migration='ALTER TABLE docs ADD COLUMN flag INT; CREATE INDEX by_flag ON docs(flag);'
-  query "$before INSERT INTO docs(id) VALUES(42);"
+  before='CREATE TABLE recs(id INT PRIMARY KEY);'
+  migration='ALTER TABLE recs ADD COLUMN flag INT; CREATE INDEX by_flag ON recs(flag);'
+  query "$before INSERT INTO recs(id) VALUES(42);"
   [[ -z $(query "$table_query; $index_query;") ]]
   preview=$(node --input-type=module - "$before" "$migration" "$dialect" "$version" <<'JS'
 import { diffSchemas } from './dist/index.js'
@@ -77,7 +77,7 @@ for(const change of diffSchemas(before, before + migration, {dialect, version}).
 JS
 )
   [[ "$found" == $'flag\nby_flag' && "$found" == "$expected" ]]
-  [[ $(query 'SELECT id FROM docs WHERE flag IS NULL;') == 42 ]]
+  [[ $(query 'SELECT id FROM recs WHERE flag IS NULL;') == 42 ]]
   # Build the desired state independently and compare catalog metadata.
   query 'CREATE TABLE desired(id INT PRIMARY KEY, flag INT); CREATE INDEX desired_flag ON desired(flag);'
   catalog() {
@@ -91,7 +91,7 @@ JS
       query "SELECT non_unique,seq_in_index,column_name,index_type FROM information_schema.statistics WHERE table_schema=database() AND table_name='$table' ORDER BY non_unique,seq_in_index;"
     fi
   }
-  actual=$(catalog docs)
+  actual=$(catalog recs)
   desired=$(catalog desired)
   [[ -n $actual && "$actual" == "$desired" ]]
   local mode=standard

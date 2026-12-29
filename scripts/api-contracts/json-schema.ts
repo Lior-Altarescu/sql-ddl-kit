@@ -8,7 +8,7 @@ import {
 } from "sql-ddl-kit-json-schema";
 
 const kit = new DDLKit({ dialect: "mysql", version: "8.4" }).use(jsonSchema);
-const sql = "CREATE TABLE docs(id INT PRIMARY KEY, metadata JSON)";
+const sql = "CREATE TABLE recs(id INT PRIMARY KEY, metadata JSON)";
 const model = kit.buildSchema(sql);
 const result: Result = kit.jsonSchema(model);
 const expected: Result = generateJsonSchema(sql, kit.config);
@@ -16,7 +16,7 @@ const generator = new JSONSchemaGenerator(kit.config);
 const standalone: Result = generator.generate(sql);
 if (
   JSON.stringify(standalone) !== JSON.stringify(expected) ||
-  !result.schemas.docs ||
+  !result.schemas.recs ||
   JSON.stringify(result) !== JSON.stringify(expected) ||
   JSON.stringify(result) !== JSON.stringify(fromSchema(model, kit.config)) ||
   "diff" in kit

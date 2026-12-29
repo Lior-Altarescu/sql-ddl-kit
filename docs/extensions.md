@@ -14,10 +14,10 @@ There are three ways to describe the target. Choose the smallest source of metad
 import { buildSchema } from "sql-ddl-kit";
 
 const schema = buildSchema(`
-  CREATE TABLE chunks (embedding vector(1536), attrs jsonb);
-  CREATE INDEX by_distance ON chunks USING hnsw
+  CREATE TABLE book_passages (embedding vector(1536), attrs jsonb);
+  CREATE INDEX by_distance ON book_passages USING hnsw
     (embedding vector_cosine_ops) WITH (m = 16, ef_construction = 64);
-  CREATE INDEX by_metadata ON chunks USING gin (attrs jsonb_path_ops);
+  CREATE INDEX by_metadata ON book_passages USING gin (attrs jsonb_path_ops);
 `, { dialect: "postgresql", version: "19", extensions: ["vector"] });
 
 console.log(JSON.stringify(schema.indexes.map(i => ({
@@ -53,7 +53,7 @@ import { postgresTarget, validateSchema } from "sql-ddl-kit";
 const path = "packages/core/examples/postgres-19.catalog.json";
 const target = postgresTarget(JSON.parse(readFileSync(path, "utf8")));
 const report = validateSchema(`
-  CREATE TABLE docs (
+  CREATE TABLE books (
     embedding vector(1536), title citext, attrs hstore,
     dims integer GENERATED ALWAYS AS (vector_dims(embedding)) STORED
   )
@@ -62,10 +62,7 @@ const report = validateSchema(`
 console.log(JSON.stringify({
   valid: report.valid, types: report.columns.map(column => column.type)
 }));
-```
-
-```json
-{ "valid": true, "types": ["vector", "citext", "hstore", "integer"] }
+// => { "valid": true, "types": ["vector", "citext", "hstore", "integer"] }
 ```
 
 Store manifests privately. Object names, defaults and constraint literals can be sensitive. Refresh after changes to installed extensions, visibility, locales or server version. Core signatures come from the matching major version bundled with the package.
