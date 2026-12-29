@@ -1,8 +1,10 @@
-![SQL DDL Kit schema diff](https://raw.githubusercontent.com/Lior-Altarescu/sql-ddl-kit/main/docs/assets/diff.svg)
+![SQL DDL Kit schema diff](https://lior-altarescu.github.io/sql-ddl-kit/guides/assets/diff.svg)
 
 # sql-ddl-kit-diff
 
 [![sql-ddl-kit-diff on npm](https://img.shields.io/npm/v/sql-ddl-kit-diff?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-diff)
+
+[Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Migration guide](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html)
 
 Compare two MySQL or PostgreSQL schemas before deployment. Preview SQL, flag possible data loss and inspect rollback options. The planner leaves execution to you.
 
@@ -64,15 +66,15 @@ Check `identical` before treating empty SQL as a match. A change needing manual 
 
 ## Review a deployment
 
-- [Read a plan](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md#read-a-plan) and inspect rollback guidance. A reverse migration cannot recover discarded data.
-- [Check existing rows](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md#check-existing-rows-before-a-migration) for conflicts before tightening constraints.
-- [Compare a live catalog](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md#catalog-snapshots) through a dedicated read-only connection. Keep snapshots private.
-- [Review MySQL defaults and stored programs](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md#mysql-migration-review) or [PostgreSQL sequences, triggers and policies](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md#postgresql-18-and-19-catalog-comparison).
+- [Read a plan](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html#read-a-plan) and inspect rollback guidance. A reverse migration cannot recover discarded data.
+- [Check existing rows](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html#check-existing-rows-before-a-migration) for conflicts before tightening constraints.
+- [Compare a live catalog](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html#catalog-snapshots) through a dedicated read-only connection. Keep snapshots private.
+- [Review MySQL defaults and stored programs](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html#mysql-migration-review) or [PostgreSQL sequences, triggers and policies](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html#postgresql-18-and-19-catalog-comparison).
 
 ## Supported databases and limits
 
 MySQL 8.4, 9.7, 26.7 and 26.10 · PostgreSQL 18 and 19. Compare schemas for the same target. Offline analysis cannot predict actual lock duration or validate existing data. Unsupported changes may require manual review.
 
-[Full migration guide](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md) · [Core parser](https://www.npmjs.com/package/sql-ddl-kit) · [JSON Schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) · [TypeScript contracts](https://www.npmjs.com/package/sql-ddl-kit-types)
+[Full migration guide](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html) · [Core parser](https://www.npmjs.com/package/sql-ddl-kit) · [JSON Schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) · [TypeScript contracts](https://www.npmjs.com/package/sql-ddl-kit-types)
 
-[Upgrade to 1.0 and review compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-1.md)
+[Upgrade to 1.0 and review compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/migration-1.html)

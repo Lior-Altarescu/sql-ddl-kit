@@ -1,8 +1,10 @@
-![SQL DDL Kit shared TypeScript declarations](https://raw.githubusercontent.com/Lior-Altarescu/sql-ddl-kit/main/docs/assets/types.svg)
+![SQL DDL Kit shared TypeScript declarations](https://lior-altarescu.github.io/sql-ddl-kit/guides/assets/types.svg)
 
 # sql-ddl-kit-types
 
 [![sql-ddl-kit-types on npm](https://img.shields.io/npm/v/sql-ddl-kit-types?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-types)
+
+[Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/compatibility.html)
 
 Share database settings, parsed statements and schema models across TypeScript tools. This package contains declarations only, with no runtime JavaScript or dependencies.
 
@@ -68,6 +70,6 @@ Types disappear at runtime. Validate untrusted configuration before using it. Re
 
 [Core](https://www.npmjs.com/package/sql-ddl-kit) re-exports the shared declarations. Import operation-specific results from [Diff](https://www.npmjs.com/package/sql-ddl-kit-diff) or [JSON Schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema).
 
-[Integration example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) · [Compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/compatibility.md)
+[Integration example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) · [Compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/compatibility.html)
 
-[Upgrade to 1.0 and review compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-1.md)
+[Upgrade to 1.0 and review compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/migration-1.html)

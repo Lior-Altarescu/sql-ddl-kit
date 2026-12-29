@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0 · Core, Types, Diff and JSON Schema
+
+- All four npm homepages and READMEs link to the [playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) and [guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/).
+- The playground shows current and desired SQL together for migration previews. Package APIs and runtime behavior are unchanged.
+
 ## 1.0.0 · Core, Types, Diff and JSON Schema
 
 - The four packages now share the 1.x compatibility policy. Core depends on Types 1.x and both plugins depend on Core 1.x.

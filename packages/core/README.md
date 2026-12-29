@@ -1,8 +1,10 @@
-![SQL DDL Kit schema parser](https://raw.githubusercontent.com/Lior-Altarescu/sql-ddl-kit/main/docs/assets/core.svg)
+![SQL DDL Kit schema parser](https://lior-altarescu.github.io/sql-ddl-kit/guides/assets/core.svg)
 
 # sql-ddl-kit
 
 [![sql-ddl-kit on npm](https://img.shields.io/npm/v/sql-ddl-kit?label=npm)](https://www.npmjs.com/package/sql-ddl-kit)
+
+[Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [API reference](https://lior-altarescu.github.io/sql-ddl-kit/guides/api.html)
 
 Find the columns, expressions and indexes affected by a schema change. SQL DDL Kit parses MySQL and PostgreSQL DDL and builds a schema in memory. You can inspect a migration before connecting to a database.
 
@@ -38,7 +40,7 @@ console.log(JSON.stringify(graph.dependentsOf(column.id).map(n => n.name)));
 // => ["$.format", "LOWER", "SHA2", "edition_code", "idx_edition_code"]
 ```
 
-Use `dependenciesOf(id)` to walk in the other direction. IDs are local to a graph. See [dependency traversal](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/dependency-graph.md) and [dynamic JSON paths](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/json-paths.md).
+Use `dependenciesOf(id)` to walk in the other direction. IDs are local to a graph. See [dependency traversal](https://lior-altarescu.github.io/sql-ddl-kit/guides/dependency-graph.html) and [dynamic JSON paths](https://lior-altarescu.github.io/sql-ddl-kit/guides/json-paths.html).
 
 This example has one dependency chain. For branching graphs, inspect `graph.edges` to see which nodes connect directly.
 
@@ -92,7 +94,7 @@ console.log(JSON.stringify({
 | `false` | Fix the reported errors. |
 | `null` | Review unresolved warnings or supply missing context. |
 
-Syntax failures throw `SqlSyntaxError` with a position. Schema replay can also throw, for example when altering a missing table. [Read the validation guide](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/validation.md).
+Syntax failures throw `SqlSyntaxError` with a position. Schema replay can also throw, for example when altering a missing table. [Read the validation guide](https://lior-altarescu.github.io/sql-ddl-kit/guides/validation.html).
 
 Check `report.complete` alongside `report.valid` when your deployment requires all expressions to resolve.
 
@@ -100,9 +102,9 @@ Check `report.complete` alongside `report.valid` when your deployment requires a
 
 | Task | Entry point |
 | --- | --- |
-| Locate a statement in the original SQL | [Parse and regenerate DDL](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/parsing.md) |
-| Inspect tables, keys and relationships | [Build a schema](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-builder.md) |
-| Configure pgvector or custom types | [Discover PostgreSQL extensions](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/extensions.md) |
+| Locate a statement in the original SQL | [Parse and regenerate DDL](https://lior-altarescu.github.io/sql-ddl-kit/guides/parsing.html) |
+| Inspect tables, keys and relationships | [Build a schema](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-builder.html) |
+| Configure pgvector or custom types | [Discover PostgreSQL extensions](https://lior-altarescu.github.io/sql-ddl-kit/guides/extensions.html) |
 | Share one configured model across plugins | [Review a migration](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) |
 
 Use [Diff](https://www.npmjs.com/package/sql-ddl-kit-diff) for migration previews, [JSON Schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) for row contracts and [Types](https://www.npmjs.com/package/sql-ddl-kit-types) for plugin interfaces. Core also exports the shared types.
@@ -114,7 +116,7 @@ Use [Diff](https://www.npmjs.com/package/sql-ddl-kit-diff) for migration preview
 | `mysql` | `8.4`, `9.7`, `26.7`, `26.10` |
 | `postgresql` | `18`, `19` |
 
-Pin the server version to select the correct type and function catalog. [API reference](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md) · [Benchmarks](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/PERFORMANCE.md)
+Pin the server version to select the correct type and function catalog. [Benchmarks](https://lior-altarescu.github.io/sql-ddl-kit/guides/benchmarks.html)
 
 ## Limits
 
@@ -122,6 +124,6 @@ The parser targets table DDL and supported migrations. It does not execute SQL, 
 
 For untrusted SQL set `maxInputLength` and `maxTokens`. SQL defaults to 16,777,216 UTF-16 code units and 1,000,000 tokens. Standalone JSON paths default to 1,048,576 code units and 524,288 tokens. Raise the limits explicitly for larger trusted inputs. Use process isolation for strict resource limits.
 
-[Compatibility details](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/compatibility.md) · [Security policy](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/SECURITY.md) · [Changelog](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/CHANGELOG.md)
+[Compatibility details](https://lior-altarescu.github.io/sql-ddl-kit/guides/compatibility.html) · [Security policy](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/SECURITY.md) · [Changelog](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/CHANGELOG.md)
 
-[Upgrade to 1.0 and review compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-1.md)
+[Upgrade to 1.0 and review compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/migration-1.html)
