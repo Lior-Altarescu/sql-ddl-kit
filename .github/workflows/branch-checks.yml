@@ -32,6 +32,7 @@ jobs:
       - run: npm run coverage -w sql-ddl-kit-json-schema
       - run: npm run test:package -w sql-ddl-kit-json-schema
       - run: node scripts/check-docs.mjs
+      - run: node scripts/build-pages.mjs && node scripts/test-pages.mjs
       - run: npm audit --audit-level=low
 
   databases:

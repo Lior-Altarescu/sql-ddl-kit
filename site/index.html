@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <link rel="icon" href="icon.svg" />
+    <title>SQL DDL Kit · Schema playground</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <strong
+          ><img src="icon.svg" width="32" height="32" alt="" />SQL DDL
+          Kit</strong
+        >
+        <a href="https://github.com/Lior-Altarescu/sql-ddl-kit/tree/main/docs"
+          >Docs</a
+        >
+        <a href="https://github.com/Lior-Altarescu/sql-ddl-kit">GitHub</a>
+      </nav>
+    </header>
+    <main>
+      <h1>Schema playground</h1>
+      <p>
+        Explore what your DDL builds. SQL stays in this browser and never runs
+        against a database.
+      </p>
+      <div class="toolbar">
+        <label
+          >Database<select id="db">
+            <option value="mysql">MySQL</option>
+            <option value="postgresql">PostgreSQL</option>
+          </select></label
+        >
+        <label>Version<select id="version"></select></label>
+        <label
+          >Example<select id="example">
+            <option>Books</option>
+            <option>Generated column</option>
+            <option>Broken constraint</option>
+          </select></label
+        >
+        <button id="reset">Reset</button>
+        <button id="run">Run <kbd></kbd></button>
+      </div>
+      <div class="workspace">
+        <section class="editor">
+          <div class="bar">
+            <button id="desired" aria-pressed="true">Desired SQL</button
+            ><button id="current" aria-pressed="false">Current SQL</button>
+          </div>
+          <div class="code">
+            <pre id="paint" aria-hidden="true"></pre>
+            <textarea
+              id="sql"
+              aria-label="Desired SQL"
+              maxlength="50000"
+              wrap="off"
+              spellcheck="false"
+              autocapitalize="off"
+              autocomplete="off"
+            ></textarea>
+          </div>
+          <div class="foot"><span id="position"></span><span>DDL</span></div>
+        </section>
+        <section class="results">
+          <div class="bar" id="tabs">
+            <button aria-pressed="true">Schema</button><button>AST</button
+            ><button>JSON Schema</button><button>Diff</button>
+          </div>
+          <div id="output" tabindex="0" aria-label="Result"></div>
+          <div class="foot">
+            <span id="status" role="status">Loading…</span
+            ><button id="copy">Copy result</button>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <span
+          >Diff compares current SQL with desired SQL. Other views use desired
+          SQL.</span
+        ><a href="https://github.com/Lior-Altarescu/sql-ddl-kit#readme"
+          >Use in Node.js</a
+        >
+      </footer>
+    </main>
+  </body>
+</html>

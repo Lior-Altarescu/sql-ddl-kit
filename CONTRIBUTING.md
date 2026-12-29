@@ -18,6 +18,19 @@ npm run release:check
 
 The last command checks library coverage, public API compatibility and an offline installation of the packed module. Run tasks sequentially because packing rebuilds the shared output directory.
 
+## Schema playground
+
+After installing dependencies, build the static site and serve it over HTTP. Open `localhost:8080` in a browser.
+
+```sh
+npm run build:kit
+node scripts/build-pages.mjs
+node scripts/test-pages.mjs
+python3 -m http.server 8080 --bind 127.0.0.1 --directory dist/pages
+```
+
+The [Pages workflow](.github/workflows/pages.yml) builds and tests the site on pushes to main. Select GitHub Actions as the Pages source in repository settings, then run **Schema playground** on main for the first deployment. Subsequent main pushes deploy automatically. The site uses the locally built packages. No database or credentials are required.
+
 ## Adding dialect behavior
 
 1. Put a regression test in `packages/core/test`. Prefer a public call such as `parse`, `buildSchema` or `validateSchema`. Include a counterexample from the other dialect or version when behavior differs.

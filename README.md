@@ -5,7 +5,7 @@
 
 **Work with MySQL and PostgreSQL schemas in JavaScript and TypeScript.** Turn SQL into an inspectable model, preview migrations and generate JSON Schema without connecting to a database.
 
-[Getting started](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/getting-started.md) · [Guides](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/README.md) · [API](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md) · [Compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/compatibility.md)
+[Run the playground locally](CONTRIBUTING.md#schema-playground) · [Inspect a schema](#inspect-a-schema) · [Validate DDL](#validate-ddl) · [Trace dependencies](#trace-dependencies) · [Preview a migration](#preview-a-migration) · [Generate JSON Schema](#generate-json-schema) · [Use TypeScript](#use-typescript)
 
 ## Four packages, one schema model
 
@@ -16,12 +16,11 @@
 | Derive JSON Schema from table definitions | [sql-ddl-kit-json-schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) |
 | Build typed tools and plugins | [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types) |
 
-## Examples
+**Node.js** 22+ · [**MySQL**](docs/mysql.md) 8.4, 9.7, 26.7, 26.10 · [**PostgreSQL**](docs/postgresql.md) 18, 19
 
-Follow one change to an books table. Each example runs independently.
+## Inspect a schema
 
-<details>
-<summary><strong>Core</strong> · Which columns exist after the migration?</summary>
+Save a JavaScript example as `books.mjs` and run `node books.mjs`. Each block runs independently. Start with a table and a migration that adds an order status.
 
 ```sh
 npm install sql-ddl-kit
@@ -42,12 +41,78 @@ console.log(db.getTable("books").columns.map(c => c.name).join(", "));
 id, status
 ```
 
-[Replay migrations](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migrations.md) · [Trace dependencies](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/dependency-graph.md)
+Use `buildSchema` for the final state. To see the individual statements in execution order, use `parse` instead.
 
-</details>
+```js
+import { parse } from "sql-ddl-kit";
 
-<details>
-<summary><strong>Diff</strong> · Could this change fail on existing books?</summary>
+const sql = `
+  CREATE TABLE books (id INT PRIMARY KEY);
+  ALTER TABLE books ADD COLUMN status VARCHAR(12) NOT NULL;
+`;
+const statements = parse(sql, { dialect: "mysql", version: "8.4" });
+console.log(statements.map(s => s.kind).join(", "));
+```
+
+```text
+CreateTable, AlterTable
+```
+
+### MySQL and PostgreSQL
+
+The same functions accept both targets. Match the SQL and version to your server. Switching the target does not translate SQL.
+
+| | MySQL | PostgreSQL |
+| --- | --- | --- |
+| Example target | `{ dialect: "mysql", version: "8.4" }` | `{ dialect: "postgresql", version: "18" }` |
+| Generated ID | `BIGINT AUTO_INCREMENT PRIMARY KEY` | `BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY` |
+| When comparing a dump | Match SQL mode, charset and collation | Match search path, schemas and extensions |
+
+## Validate DDL
+
+A constraint refers to `total`, but the table only declares `id`. Check diagnostics before building a migration. Invalid syntax can also throw a parsing error.
+
+```js
+import { validateSchema } from "sql-ddl-kit";
+
+const report = validateSchema(
+  "CREATE TABLE books (id INT PRIMARY KEY, CHECK (total >= 0));",
+  { dialect: "mysql", version: "8.4" }
+);
+console.log(report.diagnostics.map(d => d.code).join(", "));
+```
+
+```text
+UNKNOWN_COLUMN
+```
+
+## Trace dependencies
+
+Before removing `status`, find out which indexes depend on it.
+
+```js
+import { buildSchema } from "sql-ddl-kit";
+
+const schema = buildSchema(`
+  CREATE TABLE books (
+    id INT PRIMARY KEY,
+    status VARCHAR(12),
+    INDEX idx_status (status)
+  );
+`, { dialect: "mysql", version: "8.4" });
+
+const graph = schema.dependencyGraph;
+const status = graph.column("books", "status");
+console.log(graph.dependentsOf(status.id).map(node => node.name).join(", "));
+```
+
+```text
+idx_status
+```
+
+## Preview a migration
+
+Compare the current and desired definitions. The planner returns SQL and flags risks before you run anything.
 
 ```sh
 npm install sql-ddl-kit-diff
@@ -70,10 +135,26 @@ Existing rows may violate the new NOT NULL requirement.
 
 For a populated table, add the column as nullable, backfill existing rows and then enforce the constraint. [Review a migration](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md)
 
-</details>
+### Will MySQL keep generating the same migration?
 
-<details>
-<summary><strong>JSON Schema</strong> · What does a valid order status look like?</summary>
+MySQL can show a Boolean default as a quoted number. Compare the stored definition against the original DDL to check whether another migration is needed.
+
+```js
+import { diffSchemas } from "sql-ddl-kit-diff";
+
+const stored = "CREATE TABLE books (id INT PRIMARY KEY, paid TINYINT(1) NOT NULL DEFAULT '0');";
+const desired = "CREATE TABLE books (id INT PRIMARY KEY, paid BOOLEAN NOT NULL DEFAULT FALSE);";
+const plan = diffSchemas(stored, desired, { dialect: "mysql", version: "8.4" });
+console.log(plan.identical ? "No changes" : plan.sql);
+```
+
+```text
+No changes
+```
+
+## Generate JSON Schema
+
+Derive the validation rules for an order's status from its SQL type.
 
 ```sh
 npm install sql-ddl-kit-json-schema
@@ -93,10 +174,9 @@ console.log(JSON.stringify(schemas.books.properties.status));
 
 [Generate row schemas](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/row-schemas.md)
 
-</details>
+## Use TypeScript
 
-<details>
-<summary><strong>Types</strong> · How can I check for missing columns in my own tool?</summary>
+Core re-exports the shared types. Import them directly from `sql-ddl-kit-types` when writing a tool that accepts a schema from its caller.
 
 ```sh
 npm install sql-ddl-kit
@@ -123,8 +203,10 @@ status
 
 [Build a typed plugin](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/types/README.md)
 
-</details>
+## Further reading
 
-**Node.js** 22+ · [**MySQL**](docs/mysql.md) 8.4, 9.7, 26.7, 26.10 · [**PostgreSQL**](docs/postgresql.md) 18, 19
+[Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Migration replay](docs/migrations.md) · [Dependency graph](docs/dependency-graph.md)
+
+SQL DDL Kit works with schema definitions. Verify migration plans against your server and data before applying them. For untrusted input, set `maxInputLength` and `maxTokens` and follow the [security guidance](SECURITY.md).
 
 [Benchmarks](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/performance.md) · [Verification](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/VERIFICATION.md) · [Contributing](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/CONTRIBUTING.md)
