@@ -222,3 +222,28 @@ test("registry propagation waits are bounded and other failures stop immediately
     assert.equal(waits, max);
   }
 });
+
+import { scanned, requireClean } from "./check-codeql.mjs";
+test("require successful CodeQL analyses at the release revision and no serious open alerts", () => {
+  const analyses = ["actions", "javascript-typescript"].map((language) => ({
+    tool: { name: "CodeQL" },
+    ref: "refs/heads/main",
+    commit_sha: "current",
+    category: "/language:" + language,
+    error: "",
+  }));
+  assert.ok(scanned(analyses, "current"));
+  assert.ok(!scanned(analyses, "stale"));
+  assert.ok(!scanned(analyses.slice(1), "current"));
+  assert.ok(
+    !scanned([{ ...analyses[0], error: "failed" }, ...analyses], "current"),
+  );
+  const alert = (level) => ({ rule: { security_severity_level: level } });
+  requireClean([alert("medium")]);
+  for (const level of ["critical", "high"])
+    assert.throws(() => requireClean([alert(level)]));
+  assert.match(
+    read(".github/workflows/ci.yml"),
+    /node scripts\/check-codeql.mjs/,
+  );
+});
