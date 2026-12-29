@@ -15,8 +15,7 @@ const desired = "CREATE TABLE authors(id INT PRIMARY KEY, email_address VARCHAR(
 const diff = new SchemaDiff({ dialect: "postgresql", version: "18" });
 const result = diff.compare(current, desired);
 
-console.log(result.sql);
-// => ALTER TABLE "authors" DROP COLUMN "email", ADD COLUMN "email_address" VARCHAR(80);
+console.log(result.sql); // => ALTER TABLE "authors" DROP COLUMN "email", ADD COLUMN "email_address" VARCHAR(80);
 ```
 
 **This example discards the stored addresses.** The comparator matches columns by name in both dialects. Identical types, positions and index names cannot establish a rename. The result has `risk.level: "critical"`, separate drop and add entries, and `rollbackSQL: null`. For a confirmed rename, see [the explicit API](#review-a-possible-rename).
@@ -55,7 +54,7 @@ When only partition names differ, the corresponding entry in `risk.changes` has 
 
 ## MySQL migration review
 
-Use Diff 1.x with Core 1.x. When comparing MySQL `SHOW CREATE TABLE` output with a source definition, supply verified database defaults and review unresolved conversions.
+When comparing MySQL `SHOW CREATE TABLE` output with a source definition, supply verified database defaults and review unresolved conversions.
 
 Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. These options default to false.
 
@@ -143,8 +142,7 @@ const current = "CREATE TABLE authors(id INT, email VARCHAR(80));";
 const desired = "CREATE TABLE authors(id INT AUTO_INCREMENT PRIMARY KEY, email VARCHAR(80));";
 
 const diff = new SchemaDiff({ dialect: "mysql", version: "8.4" });
-console.log(diff.compare(current, desired).sql);
-// => ALTER TABLE `authors` MODIFY COLUMN `id` INT AUTO_INCREMENT, ADD PRIMARY KEY (`id`);
+console.log(diff.compare(current, desired).sql); // => ALTER TABLE `authors` MODIFY COLUMN `id` INT AUTO_INCREMENT, ADD PRIMARY KEY (`id`);
 ```
 
 Review existing IDs for duplicates, nulls and zero values before applying this change. A single statement can still rebuild the table.
@@ -156,7 +154,7 @@ Review existing IDs for duplicates, nulls and zero values before applying this c
 
 ## Changing a generated column
 
-When a PostgreSQL generated column keeps its type and storage mode, the planner can emit `SET EXPRESSION AS`. A stored formula change rewrites the table. A virtual formula change updates metadata. Both require an exclusive table lock. The equivalent MySQL InnoDB change uses `MODIFY COLUMN` and can copy the table even for a virtual column. Inspect [a pricing example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-0.3.md) before deploying.
+When a PostgreSQL generated column keeps its type and storage mode, the planner can emit `SET EXPRESSION AS`. A stored formula change rewrites the table. A virtual formula change updates metadata. Both require an exclusive table lock. The equivalent MySQL InnoDB change uses `MODIFY COLUMN` and can copy the table even for a virtual column. Inspect [a pricing example](migration-0.3.md) before deploying.
 
 ## Read a plan
 
@@ -312,8 +310,7 @@ console.log(JSON.stringify({
   column: change.name,
   from: change.before.dataType.arguments,
   to: change.after.dataType.arguments
-}));
-// => {"column":["title"],"from":["120"],"to":["60"]}
+})); // => {"column":["title"],"from":["120"],"to":["60"]}
 ```
 
 The new definition allows shorter titles. Check existing values before applying the change. The diff engine has no connection to your data.
@@ -335,8 +332,7 @@ console.table(plan.suggestions);
 
 // Only supply a mapping after confirming intent.
 const renames = [{ object: "column", table: ["books"], from: "title", to: "label" }];
-console.log(diffSchemas(before, after, config, { renames }).sql);
-// => ALTER TABLE "books" RENAME COLUMN "title" TO "label";
+console.log(diffSchemas(before, after, config, { renames }).sql); // => ALTER TABLE "books" RENAME COLUMN "title" TO "label";
 ```
 
 For a table rename, use `{ object: "table", from: ["public", "books"], to: ["public", "editions"] }`. Column mappings use the original table name. Mappings must be one-to-one within a namespace. Occupied destinations, chains and swaps require a separate migration.
@@ -586,8 +582,7 @@ console.log(JSON.stringify({
   objects: desired.objects.map(o => o.object),
   identical: plan.identical,
   unchecked: kit.validate(desired).unvalidatedObjects
-}));
-// => {"objects":["privilege"],"identical":false,"unchecked":["privilege"]}
+})); // => {"objects":["privilege"],"identical":false,"unchecked":["privilege"]}
 ```
 
 `schema.objects` is optional. Extended definitions are frozen with the table model. PostgreSQL inheritance exposes inherited columns to row consumers while preserving the declared column list for DDL generation. Literal seed rows expose a redacted description and row count. The source still requires `ignoreSourceInserts: true` to compare. Destination inserts are rejected. MySQL definer functions still require a matching `mysqlDefiner` in the comparison options. Stored object definitions and the original input may contain sensitive SQL.
@@ -690,7 +685,7 @@ Check the top-level `identical` flag. The `tables` preview covers relations only
 - Routine signatures distinguish overloads. Review function and procedure bodies, `SECURITY DEFINER`, per-routine settings, user trigger definitions and enablement.
 - Inspect row security flags, policy commands, roles, predicates, owners, access lists and schema-local default privileges. This inventory excludes cluster role membership, global defaults and effective permission evaluation.
 - Sequence metadata records ownership, integer type, bounds, start, increment, cache, persistence and cycle. Large numbers are strings. Extended snapshots keep the integer and `nextval` default for serial columns so a sequence option change stays separate from the column. Runtime counter changes do not create drift. Use explicit sequence DDL for planned changes and check live values separately before changing bounds.
-- Enum order, domain constraints and defaults, composite fields, ranges, extension versions and index definitions are compared. Install and upgrade extensions separately. The report does not resolve every cross-schema dependency or support every server object.
+- Enum order, domain constraints and defaults, composite fields, ranges, extension versions and index definitions are compared. Manage extension installation and version changes separately. The report does not resolve every cross-schema dependency or support every server object.
 - Catalog definitions can vary with search paths or formatting. Treat differences as review findings. The library never applies security changes or runs captured programs.
 
 Run `DIFF_SUITES="pg-convergence-live pg-catalog-live" bash packages/diff/test/live.sh postgres:18 postgres:19` from the repository root after building. The live suites check repeated comparisons, populated tables, restricted roles, sequence continuity and program behavior in disposable databases.

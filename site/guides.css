@@ -137,3 +137,44 @@
     border-radius: 10px;
   }
 }
+#search {
+  margin-bottom: 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#query {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  padding: 10px 12px;
+  font: 400 16px system-ui;
+  color: var(--ink);
+  border: 1px solid #86829c;
+  border-radius: 8px;
+}
+#query:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 2px;
+}
+#matches:not(:empty) {
+  margin: 12px 0 6px;
+  color: var(--muted);
+}
+#hits a {
+  color: var(--purple);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+#hits small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  margin-top: 4px;
+}
+@media (max-width: 820px) {
+  #hits {
+    max-height: 44vh;
+    overflow: auto;
+  }
+}

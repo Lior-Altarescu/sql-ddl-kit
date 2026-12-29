@@ -1,3 +1,4 @@
+import { metadata } from "./pages-meta.mjs";
 import {
   cpSync,
   mkdirSync,
@@ -29,3 +30,52 @@ for (const pkg of ["core", "diff", "json-schema"]) {
     );
   }
 }
+
+const published = process.argv.includes("--published");
+const versions = new Map();
+if (published) {
+  // The release workflow records a GitHub release only after npm verification.
+  const repo = "https://api.github.com/repos/Lior-Altarescu/sql-ddl-kit";
+  async function json(url, headers = {}) {
+    const response = await fetch(url, {
+      headers,
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw Error(url + " returned " + response.status);
+    return response.json();
+  }
+  const headers = process.env.GH_TOKEN
+    ? { Authorization: "Bearer " + process.env.GH_TOKEN }
+    : {};
+  await Promise.all(
+    ["", "-diff", "-types", "-json-schema"].map(async (suffix) => {
+      const name = "sql-ddl-kit" + suffix;
+      const pkg = await json("https://registry.npmjs.org/" + name + "/latest");
+      if (
+        pkg.name !== name ||
+        !/^\d+\.\d+\.\d+$/.test(pkg.version) ||
+        !pkg.dist?.attestations?.provenance
+      )
+        throw Error("Unverified npm release for " + name);
+      const tag = name + "-v" + pkg.version;
+      const release = await json(repo + "/releases/tags/" + tag, headers);
+      if (release.draft || release.prerelease || release.tag_name !== tag)
+        throw Error("Missing stable release " + tag);
+      versions.set(name, "v" + pkg.version);
+    }),
+  );
+}
+const index = join(dest, "index.html");
+const page = readFileSync(index, "utf8")
+  .replace(
+    /<title>.*?<\/title>/,
+    metadata(
+      "SQL DDL Kit · MySQL and PostgreSQL schema tools",
+      "Parse and validate MySQL and PostgreSQL DDL, compare schemas and generate migration SQL or JSON Schema in JavaScript and TypeScript. Try it in your browser.",
+    ),
+  )
+  .replaceAll(
+    /\{\{(sql-ddl-kit[\w-]*)\}\}/g,
+    (_, name) => versions.get(name) ?? "local",
+  );
+writeFileSync(index, page);

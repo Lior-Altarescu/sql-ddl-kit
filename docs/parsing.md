@@ -37,9 +37,8 @@ try {
   parse("create table books (", { dialect: "postgresql", version: "19" });
 } catch (error) {
   if (!(error instanceof SqlSyntaxError)) throw error;
-  console.log(JSON.stringify(error.position));
+  console.log(JSON.stringify(error.position)); // => { "offset": 20, "line": 1, "column": 21 }
 }
-// => { "offset": 20, "line": 1, "column": 21 }
 ```
 
 For user-supplied input, configure `maxInputLength` in UTF-16 code units and `maxTokens` across the entire input. SQL defaults to 16,777,216 UTF-16 code units and 1,000,000 tokens. Standalone JSON paths default to 1,048,576 code units and 524,288 tokens. Raise the limits explicitly for larger trusted inputs. See the [security policy](../SECURITY.md) for isolation guidance. Generate SQL only from trusted inputs and trees, and verify the result on the target server.

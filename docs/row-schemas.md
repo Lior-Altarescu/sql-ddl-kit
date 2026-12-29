@@ -146,7 +146,7 @@ console.log(JSON.stringify(result.schemas.book_reviews));
 
 ## Reuse a configured parser
 
-Version 0.4.x uses core 0.3.x. Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
+Register `jsonSchema` once and pass either SQL or a model from that instance. Import `Schema` and `DatabaseConfig` from core or [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). The generator exports its own result and conversion options.
 
 ```js
 import { DDLKit } from "sql-ddl-kit";
@@ -196,9 +196,9 @@ console.log(JSON.stringify(schemas.books.properties.total["x-sql-generated"]));
 
 `sourceSql` preserves the original DDL expression, including literals. Review it before sharing schemas. A migration can rename a column, so `dependencies` uses the current column names. Omitted storage appears as `null`. Strict Ajv users can register the annotation with `ajv.addKeyword("x-sql-generated")` before compiling. JSON Schema does not evaluate SQL.
 
-## Upgrading to 0.4
+## Complete rows and partial requests
 
-Remove `mode` and `includeIdentity` from calls to the generator, plugin and functional APIs. These options now raise a TypeError. The result uses the complete table shape, including identity, defaulted and generated columns. Every column appears in `required`. A nullable column accepts a null value but its property must still be present.
+The generator rejects `mode` and `includeIdentity` with a TypeError. The result uses the complete table shape, including identity, defaulted and generated columns. Every column appears in `required`. A nullable column accepts a null value but its property must still be present.
 
 If your application validates partial requests, define the allowed fields and required properties in that application. A database row and an HTTP request can have different constraints.
 

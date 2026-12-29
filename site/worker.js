@@ -10,6 +10,17 @@ self.onmessage = ({ data: { current, desired, target, view } }) => {
       const plan = diffSchemas(current, desired, target);
       return postMessage({
         value: plan.identical ? "No changes." : plan.sql || "Review required.",
+        columns: plan.risk.changes
+          .filter((c) => c.object === "column")
+          .map((c) => ({
+            action:
+              c.kind === "add"
+                ? "Added"
+                : c.kind === "drop"
+                  ? "Removed"
+                  : "Modified",
+            name: [...c.table, ...c.name].join("."),
+          })),
         risk: plan.risk.changes.flatMap((c) => c.reasons),
       });
     }

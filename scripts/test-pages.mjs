@@ -7,6 +7,14 @@ assert.match(
   /href="\.\/guides\/"/,
 );
 
+const home = readFileSync("dist/pages/index.html", "utf8");
+assert.equal(home.match(/class="badge"/g)?.length, 4);
+assert(!home.includes("{{sql-ddl-kit"));
+assert.match(home, /property="og:image"/);
+const image = readFileSync("dist/pages/social.png");
+assert.equal(image.readUInt32BE(16), 1200);
+assert.equal(image.readUInt32BE(20), 630);
+
 // Load the actual Pages modules, including rewritten imports, without a browser.
 globalThis.self = {};
 let response;
@@ -33,6 +41,17 @@ for (const [dialect, targets] of Object.entries(versions)) {
         "No changes.",
       );
     }
+    const changes = run(
+      {
+        current: "CREATE TABLE t (a INT, b INT);",
+        desired: "CREATE TABLE t (b BIGINT, c INT);",
+      },
+      "Diff",
+    );
+    assert.deepEqual(
+      changes.columns.map((c) => c.action + " " + c.name).sort(),
+      ["Added t.c", "Modified t.b", "Removed t.a"],
+    );
     assert.match(run(broken, "Schema").error, /UNKNOWN_COLUMN/);
     console.log(dialect, version, "passed");
   }

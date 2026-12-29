@@ -24,9 +24,9 @@ A plugin may implement `plugin.prepareSchema(sql, config)` to supply a relationa
 
 The validator checks the relational projection. When additional definitions remain unchecked, `complete` is false, `unvalidatedObjects` lists their kinds and `valid` is null unless a confirmed error makes it false. This does not establish procedural correctness or allow a role to execute the SQL. JSON Schema describes rows and includes inherited columns for supported PostgreSQL inheritance. Diff planning reuses prepared definitions and still independently verifies generated structural SQL.
 
-## Upgrading to 0.2.0
+## Statement and action types
 
-The return type of `parse` includes new `Statement` and `AlterAction` variants. Check exhaustive switches over statements and `AlterTable` actions, then recompile TypeScript consumers. Existing runtime exports remain available.
+Use exhaustive switches over `Statement` and `AlterAction` variants to handle the statements and `AlterTable` actions returned by `parse`.
 
 ## Trace an indexed JSON value
 
@@ -78,11 +78,11 @@ absent when the modifier is omitted. Replay skips propagation to partitions
 for these statements. Check individual operations against PostgreSQL because
 some changes must apply to every partition.
 
-### Expression changes in 0.3.0
+### Subqueries and generated expressions
 
 The expression union includes `Subquery` and the ALTER action union includes PostgreSQL `SetExpression`. Update exhaustive switches. The latter stores the column name, source expression and parsed tree. Schema replay replaces the expression of an existing generated column and preserves its storage mode. `inferExpression` accepts `tables` as a map from table names to column type maps, alongside `columns` for the outer scope.
 
-### Table changes in 0.2.0
+### Table options and partition actions
 
 Check the optional properties on `AlterTable` as well as its `actions` array. A statement containing only a table option or partition change has no column actions.
 

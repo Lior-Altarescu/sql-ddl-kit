@@ -1,6 +1,6 @@
-# Upgrade generated-column tooling
+# Review a generated price column
 
-Use core 0.3.0 with types 0.2.0, JSON Schema 0.3.0 and diff 0.2.0. Applications that only use the parser can install core alone. Keep the plugins on the same core version to share models.
+What happens to the total price of a book when tax is missing? Use the [diff and JSON Schema plugins](migration-0.2.md) to check the formula and its effect on the table.
 
 ## Review a pricing change
 
@@ -47,10 +47,10 @@ The last line replays the proposed SQL offline. It verifies the resulting defini
 
 The MySQL test forces `ALGORITHM=INPLACE` separately to verify rejection. Generated SQL leaves algorithm and lock selection to the database. The test also compares physical storage identifiers and queries rows with and without tax.
 
-## TypeScript changes
+## Inspect expressions in TypeScript
 
 - Add a `Subquery` branch to exhaustive switches on `Expression.kind` and a `SetExpression` branch to switches on `AlterAction.kind`. Subqueries can parse successfully in locations where the database rejects them. Check semantic diagnostics.
 - Pass table definitions through `inferExpression` options when resolving nested queries. See [expression examples](expressions.md).
-- The optional `includeGeneratedExpressions` flag exposes original SQL literals. Enable it only for consumers that can see the source. Direct dependencies reflect current column names, including renames. JSON Schema 0.4 includes generated columns as read-only properties in every row schema.
+- The optional `includeGeneratedExpressions` flag exposes original SQL literals. Enable it only for consumers that can see the source. Direct dependencies reflect current column names, including renames. The JSON Schema generator includes generated columns as read-only properties in every row schema.
 
 [All guides](README.md)

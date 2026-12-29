@@ -3,17 +3,38 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  # Releases recorded with GITHUB_TOKEN do not emit downstream release events.
+  workflow_run:
+    workflows: [Release sql-ddl-kit, Release sql-ddl-kit-types, Release sql-ddl-kit-json-schema, Release sql-ddl-kit-diff]
+    branches: [main]
+    types: [completed]
 
 permissions:
   contents: read
 
 concurrency:
   group: pages-${{ github.ref }}
-  cancel-in-progress: false
+  queue: max
 
 jobs:
+  refresh:
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+    steps:
+      - id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REVISION: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          published=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -r 'any(.[]; .target_commitish == env.REVISION and (.draft or .prerelease | not))')
+          echo "published=$published" >> "$GITHUB_OUTPUT"
   build:
-    if: github.ref == 'refs/heads/main' && github.event.repository.private == false
+    needs: refresh
+    if: >-
+      ${{ !cancelled() && (github.event_name != 'workflow_run' || needs.refresh.outputs.published == 'true') &&
+      github.ref == 'refs/heads/main' && github.event.repository.private == false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -26,13 +47,16 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npm run build:kit
-      - run: node scripts/build-pages.mjs
+      - run: node scripts/build-pages.mjs --published
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: node scripts/test-pages.mjs
       - run: node scripts/pages-guides.mjs
       - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697
         with:
           source: ./dist/guide-source
           destination: ./dist/pages/guides
+      - run: node scripts/pages-guides.mjs finish
       - run: node scripts/pages-guides.mjs verify
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
@@ -40,7 +64,7 @@ jobs:
           retention-days: 1
   deploy:
     needs: build
-    if: github.event.repository.has_pages || github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && needs.build.result == 'success' && (github.event.repository.has_pages || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

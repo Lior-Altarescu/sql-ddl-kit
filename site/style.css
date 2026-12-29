@@ -660,3 +660,87 @@ footer span {
 #compare:hover {
   text-decoration: underline;
 }
+.badge {
+  display: inline-block;
+  background: #efecff;
+  color: #4933b2;
+  padding: 4px 8px;
+  font: 600 12px var(--mono);
+  border-radius: 6px;
+}
+.npm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+#direction {
+  display: flex;
+  align-items: center;
+  gap: 8px 20px;
+  flex-wrap: wrap;
+  margin: 0;
+}
+#direction[hidden] {
+  display: none;
+}
+#jump,
+#migration button {
+  color: var(--purple);
+  font-weight: 650;
+  padding: 6px 0;
+  height: auto;
+}
+#jump:hover {
+  text-decoration: underline;
+}
+#migration {
+  justify-content: space-between;
+  scroll-margin: 16px;
+}
+.changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  list-style: none;
+  margin: 0 0 16px;
+  padding: 0;
+  font-size: 14px;
+}
+.changes li {
+  border-radius: 6px;
+  padding: 5px 10px;
+  min-width: 0;
+}
+.added {
+  background: #d8f8ec;
+  color: #095842;
+}
+.removed {
+  background: #ffe5ed;
+  color: #922343;
+}
+.modified {
+  background: #fff1cb;
+  color: #754000;
+}
+@media (max-width: 890px) {
+  .comparing .code {
+    height: clamp(185px, 28vh, 285px);
+  }
+  #direction {
+    padding: 8px 14px;
+    gap: 2px 18px;
+    font-size: 13px;
+  }
+  #jump {
+    font-size: 15px;
+  }
+  .comparing .editor .bar,
+  .comparing .editor .foot {
+    height: 35px;
+  }
+  .comparing #output {
+    max-height: 55vh;
+  }
+}

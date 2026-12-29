@@ -55,7 +55,7 @@ function editor(input, pre, position) {
   input.onkeydown = (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
-      run();
+      runAndReveal();
     }
   };
   return paint;
@@ -66,9 +66,11 @@ const paintCurrent = editor(
   get("before-paint"),
   get("before-position"),
 );
-function cancel(stop = true) {
-  clearTimeout(timeout);
-  if (stop || copy.disabled) {
+function cancel() {
+  // Only interrupt outstanding work. An idle worker can reuse its loaded modules.
+  if (timeout !== undefined) {
+    clearTimeout(timeout);
+    timeout = undefined;
     worker?.terminate();
     worker = null;
   }
@@ -76,8 +78,9 @@ function cancel(stop = true) {
   copy.textContent = "Copy result";
   output.replaceChildren();
 }
-function render({ value, error, risk }) {
+function render({ value, error, risk, columns }) {
   clearTimeout(timeout);
+  timeout = undefined;
   output.classList.toggle("error", !!error);
   result =
     error ??
@@ -91,6 +94,16 @@ function render({ value, error, risk }) {
         ? "Migration preview"
         : "Ready";
   if (error || view !== "Schema") {
+    if (columns?.length) {
+      const list = add(output, "ul", "");
+      list.className = "changes";
+      for (const { action, name } of columns) {
+        const item = add(list, "li", "");
+        item.className = action.toLowerCase();
+        add(item, "strong", action + " ");
+        add(item, "code", name);
+      }
+    }
     add(output, "pre", result);
     for (const reason of new Set(risk)) add(output, "p", reason);
   } else {
@@ -108,17 +121,19 @@ function render({ value, error, risk }) {
   }
 }
 function run() {
-  cancel(false);
+  cancel();
   status.textContent = "Analyzing…";
   const w = (worker ??= new Worker("./worker.js", { type: "module" }));
   w.onmessage = (e) => {
     if (worker === w) render(e.data);
   };
   w.onerror = () => {
-    if (worker === w)
+    if (worker === w) {
+      worker = null;
       render({
         error: "Could not load the SQL tools. Reload this page and try again.",
       });
+    }
   };
   timeout = setTimeout(() => {
     cancel();
@@ -169,7 +184,17 @@ function changeDb() {
   if (!dirty) load();
   else run();
 }
-get("run").onclick = run;
+function reveal() {
+  const heading = get("migration");
+  heading.focus({ preventScroll: true });
+  heading.scrollIntoView({ block: "start" });
+}
+function runAndReveal() {
+  run();
+  if (view === "Diff" && matchMedia("(max-width: 890px)").matches) reveal();
+}
+get("jump").onclick = reveal;
+get("rerun").onclick = get("run").onclick = runAndReveal;
 get("reset").onclick = load;
 get("compare").onclick = () => {
   if (view === "Diff") selectView(previous);

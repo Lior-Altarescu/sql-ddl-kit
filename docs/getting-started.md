@@ -21,8 +21,7 @@ const sql = `
 const schema = buildSchema(sql, target);
 const books = schema.getTable("books");
 if (!books) throw new Error("Missing books table");
-console.log(JSON.stringify(books.columns.map(column => column.name)));
-// => ["id", "total"]
+console.log(JSON.stringify(books.columns.map(column => column.name))); // => ["id", "total"]
 ```
 
 ## Choose an input and a result

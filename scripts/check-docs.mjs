@@ -211,17 +211,20 @@ if (process.argv.includes("--external")) {
       await res.body?.cancel();
       if (
         res.status === 403 &&
-        url === "https://www.npmjs.com/package/sql-ddl-kit"
+        /^https:\/\/www\.npmjs\.com\/package\/sql-ddl-kit(?:-diff|-json-schema|-types)?$/.test(
+          url,
+        )
       ) {
         // The npm site may block automated requests. Verify package identity separately.
+        const name = url.split("/").at(-1);
         const registry = await fetch(
-          "https://registry.npmjs.org/sql-ddl-kit/latest",
+          "https://registry.npmjs.org/" + name + "/latest",
           {
             signal: AbortSignal.timeout(12000),
           },
         );
         assert(
-          registry.ok && (await registry.json()).name === "sql-ddl-kit",
+          registry.ok && (await registry.json()).name === name,
           "npm registry lookup failed",
         );
         console.warn(
