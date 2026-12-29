@@ -61,5 +61,5 @@ jobs:
           if [[ "$TAG" == *-v1.0.0 ]]; then
             printf 'SQL DDL Kit 1.0 establishes the shared 1.x compatibility policy for Core, Types, Diff and JSON Schema.\n\n[Release notes](https://github.com/%s/blob/%s/CHANGELOG.md) · [Upgrade from 0.x](https://github.com/%s/blob/%s/docs/migration-1.md)\n\n' "$GH_REPO" "$GITHUB_SHA" "$GH_REPO" "$GITHUB_SHA" > notes.md
           fi
-          gh api "repos/$GH_REPO/compare/$BASE...$GITHUB_SHA" --jq '.commits[] | "- " + (.commit.message | split("\n")[0]) + " (" + .sha[0:8] + ")"' > notes.md
+          gh api "repos/$GH_REPO/compare/$BASE...$GITHUB_SHA" --jq '.commits[] | "- " + (.commit.message | split("\n")[0]) + " (" + .sha[0:8] + ")"' >> notes.md
           gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --latest=false
