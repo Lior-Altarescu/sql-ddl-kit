@@ -9,6 +9,16 @@ for (const link of menu.querySelectorAll("a")) {
   if (link.pathname === location.pathname.replace(/\/$/, "/index.html"))
     link.setAttribute("aria-current", "page");
 }
+// Keep short examples out of the tab order, even when the viewport changes.
+const overflow = new ResizeObserver((entries) => {
+  for (const { target } of entries) {
+    if (target.scrollWidth > target.clientWidth) target.tabIndex = 0;
+    else target.removeAttribute("tabindex");
+  }
+});
+for (const block of document.querySelectorAll("#article pre, #article table")) {
+  overflow.observe(block);
+}
 for (const pre of document.querySelectorAll("#article pre")) {
   const button = document.createElement("button");
   button.textContent = "Copy";
