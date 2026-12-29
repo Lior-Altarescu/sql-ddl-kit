@@ -1,0 +1,56 @@
+name: Verify npm and record release
+on:
+  workflow_call:
+    inputs:
+      package:
+        type: string
+        required: true
+      version:
+        type: string
+        required: true
+      digest:
+        type: string
+        required: true
+      base:
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - run: node scripts/verify-release.mjs
+        env:
+          PACKAGE: ${{ inputs.package }}
+          VERSION: ${{ inputs.version }}
+          DIGEST: ${{ inputs.digest }}
+
+  record:
+    needs: smoke
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Record package tag and changelog for this exact commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BASE: ${{ inputs.base }}
+          TAG: ${{ inputs.package }}-v${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/compare/$BASE...$GITHUB_SHA" --jq '.commits[] | "- " + (.commit.message | split("\n")[0]) + " (" + .sha[0:8] + ")"' > notes.md
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --latest=false

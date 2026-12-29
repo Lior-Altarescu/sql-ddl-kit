@@ -1,0 +1,7 @@
+* @Lior-Altarescu
+/.github/ @Lior-Altarescu
+/scripts/ @Lior-Altarescu
+/.githooks/ @Lior-Altarescu
+/packages/*/package.json @Lior-Altarescu
+/package-lock.json @Lior-Altarescu
+/SECURITY.md @Lior-Altarescu

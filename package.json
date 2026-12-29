@@ -51,7 +51,7 @@
     "pack:types": "bash scripts/pack-types.sh",
     "bench:kit": "node scripts/bench-kit.mjs",
     "test:api": "npm run build:kit && node scripts/api-contracts.mjs",
-    "test:release-gates": "node --test scripts/release-gates.test.mjs",
+    "test:release-gates": "node --test scripts/release-gates.test.mjs scripts/release-plan.test.mjs",
     "stress:kit": "node --expose-gc scripts/stress-kit.mjs",
     "test:kit:live": "npm run build:kit && node scripts/test-kit.mjs --live"
   },

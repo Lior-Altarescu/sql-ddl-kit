@@ -1,0 +1,12 @@
+baseurl: /sql-ddl-kit/guides
+title: SQL DDL Kit
+description: MySQL and PostgreSQL schema tools for TypeScript and JavaScript
+theme: jekyll-theme-primer
+plugins:
+  - jekyll-relative-links
+  - jekyll-readme-index
+readme_index:
+  enabled: true
+  remove_originals: false
+relative_links:
+  enabled: true

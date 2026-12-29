@@ -1,103 +1,66 @@
-name: Publish approved shared types release
+name: Release sql-ddl-kit-types
 on:
-  workflow_dispatch:
-    inputs:
-      version:
-        description: Exact approved version from packages/types/package.json
-        required: true
-        type: string
-  workflow_run:
-    workflows: ["Production checks"]
+  push:
     branches: [main]
-    types: [completed]
 
 permissions:
   contents: read
 
 concurrency:
   group: npm-release-types
-  cancel-in-progress: false
+  queue: max
 
 jobs:
-  select:
-    if: >-
-      github.repository == 'Lior-Altarescu/sql-ddl-kit' && github.event.repository.private == false && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' ||
-       (github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.conclusion == 'success' &&
-        github.event.workflow_run.head_repository.full_name == github.repository &&
-        github.event.workflow_run.head_sha == github.sha))
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  prepare:
+    if: github.repository == 'Lior-Altarescu/sql-ddl-kit' && github.event.repository.private == false && github.ref == 'refs/heads/main'
     permissions:
-      actions: read
       contents: read
-    outputs:
-      version: ${{ steps.candidate.outputs.version }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          package-manager-cache: false
-      # A skipped upstream workflow can still complete successfully.
-      # Confirm the push run before requesting an environment deployment.
-      - id: checks
-        if: github.event_name == 'workflow_run'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&head_sha=$GITHUB_SHA&event=push&per_page=1" --jq '.workflow_runs[0].conclusion')
-          if [[ "$result" == success ]]; then echo "passed=true" >> "$GITHUB_OUTPUT"; fi
-      - id: candidate
-        if: steps.checks.outputs.passed == 'true'
-        run: node scripts/npm-candidate.mjs types
+      actions: read
+    uses: ./.github/workflows/prepare.yml
+    with:
+      workspace: types
+      checks: ci.yml
 
   publish:
-    needs: select
-    if: needs.select.result == 'success' && (github.event_name == 'workflow_dispatch' || needs.select.outputs.version != '')
-    env:
-      APPROVED_VERSION: ${{ inputs.version || needs.select.outputs.version }}
-    environment: npm-production
+    needs: prepare
+    if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    environment: npm-production
+    timeout-minutes: 10
     permissions:
-      actions: read
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: 26
           package-manager-cache: false
-      - name: Check release approval
-        run: node scripts/release-gates.mjs types approval
-      - name: Require successful production checks on the current main commit
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          merge-multiple: true
+      - name: Publish the approved archive
         env:
-          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DIGEST: ${{ needs.prepare.outputs.digest }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&head_sha=$GITHUB_SHA&event=push&per_page=1" --jq '.workflow_runs[0].conclusion')
-          test "$result" = success
-      - run: npm ci --ignore-scripts
-      - run: bash scripts/install-gitleaks.sh
-      - run: npm run test:kit
-      - run: npm audit --audit-level=low
-      - run: npm run pack:types
-      - name: Validate packed release and npm dependencies
-        run: node scripts/release-gates.mjs types archive
-      - name: Recheck main after building
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-      - name: Publish the scanned tarball
-        run: npm publish --registry=https://registry.npmjs.org/ "./sql-ddl-kit-types-$APPROVED_VERSION.tgz" --ignore-scripts --access public --provenance
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.0$ ]]
+          archive="sql-ddl-kit-types-$VERSION.tgz"
+          test "$(sha512sum "$archive" | cut -d' ' -f1)" = "$DIGEST"
+          tar -xOf "$archive" package/package.json | jq -e --arg v "$VERSION" '.name == "sql-ddl-kit-types" and .version == $v and .private == false'
+          npm publish "./$archive" --registry=https://registry.npmjs.org/ --ignore-scripts --access public --provenance
+
+  verify:
+    needs: [prepare, publish]
+    if: >-
+      always() && !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.version != '' &&
+      (needs.publish.result == 'success' || needs.prepare.outputs.publish == 'false')
+    permissions:
+      contents: write
+    uses: ./.github/workflows/verify-release.yml
+    with:
+      package: sql-ddl-kit-types
+      version: ${{ needs.prepare.outputs.version }}
+      digest: ${{ needs.prepare.outputs.digest }}
+      base: ${{ needs.prepare.outputs.base }}

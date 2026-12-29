@@ -1,0 +1,15 @@
+documentation:
+  - changed-files:
+      - any-glob-to-any-file: ['docs/**', '**/*.md']
+'package:core':
+  - changed-files:
+      - any-glob-to-any-file: 'packages/core/**'
+'package:types':
+  - changed-files:
+      - any-glob-to-any-file: 'packages/types/**'
+'package:diff':
+  - changed-files:
+      - any-glob-to-any-file: 'packages/diff/**'
+'package:json-schema':
+  - changed-files:
+      - any-glob-to-any-file: 'packages/json-schema/**'

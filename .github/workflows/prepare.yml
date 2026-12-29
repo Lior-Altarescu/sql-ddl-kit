@@ -1,0 +1,85 @@
+name: Build verified npm archive
+on:
+  workflow_call:
+    inputs:
+      workspace:
+        required: true
+        type: string
+      checks:
+        required: true
+        type: string
+    outputs:
+      version:
+        value: ${{ jobs.build.outputs.version }}
+      base:
+        value: ${{ jobs.build.outputs.base }}
+      publish:
+        value: ${{ jobs.build.outputs.publish }}
+      digest:
+        value: ${{ jobs.build.outputs.digest }}
+      artifact:
+        value: ${{ jobs.build.outputs.artifact }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    env:
+      WORKSPACE: ${{ inputs.workspace }}
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      base: ${{ steps.plan.outputs.base }}
+      publish: ${{ steps.archive.outputs.publish }}
+      digest: ${{ steps.archive.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - id: detect
+        run: node scripts/release-plan.mjs "$WORKSPACE"
+      - if: steps.detect.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHECKS: ${{ inputs.checks }}
+        run: |
+          read -ra checks <<< "$CHECKS"
+          bash scripts/wait-checks.sh "${checks[@]}"
+      - id: plan
+        if: steps.detect.outputs.changed == 'true'
+        run: |
+          git fetch --tags origin
+          node scripts/release-plan.mjs "$WORKSPACE" apply
+      - id: archive
+        if: steps.plan.outputs.changed == 'true'
+        env:
+          APPROVED_VERSION: ${{ steps.plan.outputs.version }}
+          EXPECTED_PREVIOUS: ${{ steps.plan.outputs.previous }}
+          PACKAGE: ${{ steps.plan.outputs.name }}
+        run: |
+          set -euo pipefail
+          node scripts/release-gates.mjs "$WORKSPACE" approval
+          npm ci --ignore-scripts
+          npm audit --audit-level=low
+          npm run build:kit
+          bash scripts/install-gitleaks.sh
+          bash "scripts/pack-$WORKSPACE.sh"
+          node scripts/release-gates.mjs "$WORKSPACE" archive
+          node scripts/npm-candidate.mjs "$WORKSPACE"
+      - id: upload
+        if: steps.archive.outputs.publish == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: npm-${{ inputs.workspace }}-${{ github.run_attempt }}
+          path: ${{ steps.plan.outputs.name }}-${{ steps.plan.outputs.version }}.tgz
+          if-no-files-found: error
+          retention-days: 1

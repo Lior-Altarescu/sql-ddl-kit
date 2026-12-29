@@ -5,16 +5,32 @@ on:
   pull_request:
   workflow_dispatch:
   schedule:
-    - cron: "17 3 * * 1"
+    - cron: "17 3 * * *"
 
 permissions:
   contents: read
 
 concurrency:
-  group: production-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  group: production-${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'push' && github.run_id || github.ref }}
   cancel-in-progress: true
 
 jobs:
+  security:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan Git history with the pinned scanner
+        run: |
+          bash scripts/install-gitleaks.sh
+          "$HOME/.local/bin/gitleaks" git --redact --no-banner .
+      - if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec
+
   suites:
     if: github.event.repository.private == false
     runs-on: ubuntu-latest
@@ -47,9 +63,13 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - run: npm ci
-      - run: node --test scripts/release-gates.test.mjs
+      - run: npm ci --ignore-scripts
+      - run: npm run test:release-gates
       - run: npm run test:kit
+      - if: matrix.node == 26
+        run: node scripts/build-pages.mjs && node scripts/test-pages.mjs
+      - if: github.event_name == 'schedule' && matrix.node == 26
+        run: npm run test:diff:fuzz
       - run: node scripts/api-contracts.mjs
       - if: matrix.node == 26
         run: npm run stress:kit
@@ -95,7 +115,7 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:${{ matrix.check }}
         env:
           ENDURANCE_ITERATIONS: ${{ github.event_name == 'schedule' && '50000' || '10000' }}
@@ -118,7 +138,7 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:matrix -- "$SUITE"
         env:
           SUITE: ${{ matrix.suite }}
@@ -135,7 +155,7 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:kit:live
 
   diff-databases:
@@ -150,5 +170,16 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run test:diff:live
+
+  required:
+    if: always() && github.event.repository.private == false
+    needs: [security, suites, package, reliability, database, json-schema-databases, diff-databases]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every suite
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: jq -e 'all(.[]; .result == "success")' <<< "$RESULTS"

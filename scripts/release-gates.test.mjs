@@ -21,7 +21,6 @@ const upstream = {
   "json-schema": "publish.yml",
   diff: "publish.yml",
 };
-
 test("production checks start on pushes to main", () => {
   assert.match(
     read(".github/workflows/ci.yml"),
@@ -35,59 +34,49 @@ for (const [workspace, parentFile] of Object.entries(upstream)) {
     workspace === "core" ? "publish.yml" : `publish-${workspace}.yml`;
   test(`${file} publishes only the scanned, approved archive after CI`, () => {
     const yaml = read(".github/workflows/" + file);
-    assert.match(yaml, /\non:\n  workflow_dispatch:\n/);
-    assert.doesNotMatch(yaml, /^  (push|pull_request|release|schedule):/m);
-    assert.match(
+    assert.match(yaml, /  push:\n    branches: \[main\]/);
+    assert.doesNotMatch(
       yaml,
-      /github.repository == 'Lior-Altarescu\/sql-ddl-kit' && github.event.repository.private == false && github.ref == 'refs\/heads\/main'/,
+      /workflow_dispatch|workflow_run|pull_request|secrets\.|NPM_TOKEN|NODE_AUTH_TOKEN/,
     );
-    const parent = read(".github/workflows/" + parentFile).match(
-      /^name: (.+)$/m,
-    )?.[1];
-    assert.ok(parent, parentFile + " needs a workflow name");
-    assert.ok(
-      yaml.includes(
-        `  workflow_run:\n    workflows: ["${parent}"]\n    branches: [main]\n    types: [completed]`,
-      ),
-      file + " must follow " + parentFile + " on main",
-    );
-    const event = workspace === "types" ? "push" : "workflow_run";
     for (const guard of [
-      `github.event.workflow_run.event == '${event}'`,
-      "github.event.workflow_run.conclusion == 'success'",
-      "github.event.workflow_run.head_repository.full_name == github.repository",
-      "github.event.workflow_run.head_sha == github.sha",
-      `group: npm-release-${workspace}`,
-      `node scripts/npm-candidate.mjs ${workspace}`,
-      "needs.select.result == 'success'",
-      "needs.select.outputs.version != ''",
-      "inputs.version || needs.select.outputs.version",
+      "github.repository == 'Lior-Altarescu/sql-ddl-kit'",
+      "github.event.repository.private == false",
+      "github.ref == 'refs/heads/main'",
+      "queue: max",
+      "checks: ci.yml",
+      parentFile,
+      "environment: npm-production",
+      "needs.prepare.outputs.publish",
+      "id-token: write",
+      "sha512sum",
+      pkg.name + "-$VERSION.tgz",
+      "--ignore-scripts --access public --provenance",
+      "verify-release.yml",
     ])
       assert.ok(yaml.includes(guard), guard);
-    assert.match(yaml, /environment: npm-production/);
-    assert.match(yaml, /id-token: write/);
-    assert.doesNotMatch(yaml, /secrets\.|NODE_AUTH_TOKEN|NPM_TOKEN/);
-    for (const [, action] of yaml.matchAll(/uses: (\S+)/g))
-      assert.match(action, /@[a-f0-9]{40}$/);
-    const steps = [
-      `node scripts/release-gates.mjs ${workspace} approval`,
-      "ci.yml/runs?branch=main&head_sha=$GITHUB_SHA&event=push",
-      'test "$result" = success',
+    assert.doesNotMatch(yaml, /actions\/checkout|npm ci|npm run|node scripts/);
+    const build = read(".github/workflows/prepare.yml");
+    assert.doesNotMatch(build, /id-token: write/);
+    let last = -1;
+    for (const step of [
+      "wait-checks.sh",
+      "git fetch --tags",
+      "approval",
       "npm ci --ignore-scripts",
-      "bash scripts/install-gitleaks.sh",
-      workspace === "core"
-        ? "npm run security:check"
-        : `npm run pack:${workspace}`,
-      `node scripts/release-gates.mjs ${workspace} archive`,
-      "commits/main",
-      `npm publish --registry=https://registry.npmjs.org/ "./${pkg.name}-$APPROVED_VERSION.tgz" --ignore-scripts --access public --provenance`,
-    ];
-    let offset = 0;
-    for (const step of steps) {
-      const found = yaml.indexOf(step, offset);
-      assert.ok(found >= 0, "Missing or out of order: " + step);
-      offset = found + step.length;
+      "npm audit",
+      "install-gitleaks.sh",
+      "pack-$WORKSPACE.sh",
+      'release-gates.mjs "$WORKSPACE" archive',
+      "npm-candidate.mjs",
+      "actions/upload-artifact",
+    ]) {
+      const index = build.indexOf(step, last + 1);
+      assert.ok(index > last, step);
+      last = index;
     }
+    for (const [, action] of (yaml + build).matchAll(/uses: (?!\.\/)(\S+)/g))
+      assert.match(action, /@[a-f0-9]{40}$/);
     assert.equal(yaml.match(/npm publish/g)?.length, 1);
   });
 

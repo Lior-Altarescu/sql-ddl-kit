@@ -2,10 +2,12 @@
 
 [![Production checks](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-MIT-854dcb)](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/LICENSE)
+[![npm](https://img.shields.io/npm/v/sql-ddl-kit)](https://www.npmjs.com/package/sql-ddl-kit)
+[![Node.js](https://img.shields.io/badge/node-%3E%3D22-367c39)](https://nodejs.org/)
 
 **Work with MySQL and PostgreSQL schemas in JavaScript and TypeScript.** Turn SQL into an inspectable model, preview migrations and generate JSON Schema without connecting to a database.
 
-**[Try the playground](https://lior-altarescu.github.io/sql-ddl-kit/)** · [Inspect a schema](#inspect-a-schema) · [Validate DDL](#validate-ddl) · [Trace dependencies](#trace-dependencies) · [Preview a migration](#preview-a-migration) · [Generate JSON Schema](#generate-json-schema) · [Use TypeScript](#use-typescript)
+**[Try the playground](https://lior-altarescu.github.io/sql-ddl-kit/)** · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Inspect a schema](#inspect-a-schema) · [Validate DDL](#validate-ddl) · [Trace dependencies](#trace-dependencies) · [Preview a migration](#preview-a-migration) · [Generate JSON Schema](#generate-json-schema) · [Use TypeScript](#use-typescript)
 
 ## Four packages, one schema model
 

@@ -1,31 +1,33 @@
-# Release checklist
+# Automatic minor releases
 
-SQL DDL Kit is a 0.x preview. Keep the workspace root private. Each package has its own trusted publisher and deployment workflow. Successful push CI on `main` starts automatic release selection. Manual dispatch remains available for recovery.
+Each push to main starts production CI and a FIFO queue per public package. The four existing publisher filenames remain the npm OIDC identities. No token, version commit or deployment approval is needed. Only standard GitHub-hosted Linux runners are used. Keep the repository public, caches within the included allowance and artifacts short-lived.
 
-## Trigger a release
+## What ships
 
-Bump the intended package to a new stable `major.minor.patch` version. Update dependent workspace ranges and the lockfile together. Merge the reviewed changes to `main`. The workflows check shared types first, then core, then both plugins in parallel. Each stage runs its registry check even if the previous package was already published. A failed stage blocks its dependents.
+Run `node scripts/release-plan.mjs` in a full checkout with tags to preview the committed tree. Every package tracks its last verified release tag (or the initial manually versioned commit). Changes to src, bin, top-level declarations, tsconfig or package.json trigger a minor bump with patch zero. Docs, examples, tests, CI, workspace tooling and root dev-only changes do not trigger publication. A change to shared types also affects core and both plugins. A core change affects both plugins. Each plugin can ship independently.
 
-GitHub skips locked packages and versions already present on npm. The automatic path refuses unpublished downgrades, prereleases, missing packages and unverified registry responses. It reconsiders pending versions after subsequent successful pushes, including documentation changes. The `npm-production` environment accepts only the `main` branch. No additional deployment approval is required. No version is generated automatically.
+Source manifests retain the bootstrap versions. Never bump them by hand. The build updates manifests, internal caret ranges and package-lock.json together in a disposable checkout. Use npm and package-specific GitHub Releases for current versions and the generated changelog. A release tag identifies the source revision. Protect these tags from deletion and rewriting.
 
-When npm returns HTTP 404 for a newly published dependency, the release job waits 30 seconds between checks for up to 12 retries. It still requires the exact version before publishing. Other HTTP errors stop the job immediately.
+## Gates and recovery
 
-For recovery, use GitHub Actions to dispatch the affected package workflow on `main` with the exact manifest version. A manual run releases only that package. Retry any remaining packages in dependency order.
+1. Recheck the exact main push CI result and wait for the upstream workflow at the same SHA. Fetch tags again after dependencies complete.
+2. Install with lifecycle hooks disabled, audit, build, pack, scan the actual archive and validate identity and dependency availability. Require the previous npm latest to match the release cursor.
+3. Only the isolated npm-production job can obtain the npm OIDC credential. It verifies SHA-512 and manifest identity and publishes the downloaded archive with provenance. Configure each npm publisher for this repository, its exact publish workflow, npm-production and direct publishing. Disable publishing tokens and keep account 2FA enabled.
+4. Install the exact public version in a fresh consumer, compare integrity and load the package. A separate job creates the release and tag. The GitHub token needs contents write only for recording releases.
+5. On failure, inspect the failed job. Rerun failed CI first, then rerun the original publisher workflows in dependency order. A matching published archive skips publication and resumes verification. An integrity or version conflict stops the run. Investigate before any retry. Never move an existing release tag. Unreleased source changes remain in the next diff.
 
-## Review locally
+GitHub queues up to 100 pending runs per package. Failed or canceled pushes do not have guaranteed individual releases. Subsequent successful pushes include outstanding changes. A locked or renamed workspace fails closed.
 
-Follow the [scanner setup](CONTRIBUTING.md#local-secret-protection). Run these commands from a clean checkout. They create local archives and disposable Docker containers. The live generator tests download checksum-pinned fixtures on a cache miss.
+## Local checks
+
+Use Node 26 and Linux or WSL. See [scanner setup](CONTRIBUTING.md#local-secret-protection).
 
 ```sh
 npm ci --ignore-scripts
+npm run test:release-gates
 npm run test:kit
 npm run test:api
-npm run test:compat
-npm run test:release-gates
 npm run test:docs
-npm run stress:kit
-npm run bench:kit
-npm run test:kit:live
 npm run release:check
 npm run security:check
 npm run pack:types
@@ -33,24 +35,4 @@ npm run pack:json-schema
 npm run pack:diff
 ```
 
-Inspect every archive, license, dependency range and README. Check the [migration guide](docs/migration-0.2.md) and changelog. The isolated consumer tests install the four tarballs offline. A successful local install does not establish that the dependencies are available on npm.
-
-## Release in dependency order
-
-| Order | Package | Workflow | Prerequisite |
-| --- | --- | --- | --- |
-| 1 | sql-ddl-kit-types | [publish-types.yml](.github/workflows/publish-types.yml) | Confirm package ownership |
-| 2 | sql-ddl-kit | [publish.yml](.github/workflows/publish.yml) | Published types |
-| 3 | sql-ddl-kit-json-schema | [publish-json-schema.yml](.github/workflows/publish-json-schema.yml) | Published core and types |
-| 3 | sql-ddl-kit-diff | [publish-diff.yml](.github/workflows/publish-diff.yml) | Published core and types |
-
-1. Obtain approval for each version. Check that the approved package has `private: false` and that the root remains private. Repeat local checks against the exact archive. Review any changed checksums.
-2. Verify registry ownership, publisher permissions and two-factor authentication. A missing registry entry reserves no rights to a name. For a first publication, if publisher registration is unavailable, obtain explicit owner approval for an authenticated bootstrap using the reviewed public tarball. Configure trusted publishing for subsequent releases.
-3. Confirm [push CI](https://github.com/Lior-Altarescu/sql-ddl-kit/actions/workflows/ci.yml) passed on the intended main commit. Verify the protected `npm-production` environment permits only main, has no required reviewers and disables administrator bypass. Keep it free of secrets.
-4. Verify each npm trusted publisher matches the repository `Lior-Altarescu/sql-ddl-kit`, its exact workflow filename and the environment. The workflows use GitHub OIDC. Never commit an npm token.
-5. Monitor the automatic deployment. Review the version changes before merging to main. The gates check package identity, version, publication flag, push CI and current main. They also check each declared dependency against the workspace version and npm registry before publication.
-6. Verify the published integrity, available provenance and installation in a clean consumer before proceeding to dependents. Tagging and creating GitHub releases require separate approval.
-
-## Cost controls
-
-Use public npm packages and standard GitHub-hosted Linux runners on the public repository. The workflows skip private repositories. Keep paid runners and add-ons disabled.
+Run Docker integration checks using [CONTRIBUTING.md](CONTRIBUTING.md).
