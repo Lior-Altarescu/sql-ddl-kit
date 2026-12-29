@@ -7,7 +7,7 @@
 
 **Work with MySQL and PostgreSQL schemas in JavaScript and TypeScript.** Turn SQL into an inspectable model, preview migrations and generate JSON Schema without connecting to a database.
 
-**[Try the playground](https://lior-altarescu.github.io/sql-ddl-kit/)** · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Inspect a schema](#inspect-a-schema) · [Validate DDL](#validate-ddl) · [Trace dependencies](#trace-dependencies) · [Preview a migration](#preview-a-migration) · [Generate JSON Schema](#generate-json-schema) · [Use TypeScript](#use-typescript)
+**[Try the playground](https://lior-altarescu.github.io/sql-ddl-kit/)** · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Upgrade to 1.0](docs/migration-1.md) · [Inspect a schema](#inspect-a-schema) · [Validate DDL](#validate-ddl) · [Trace dependencies](#trace-dependencies) · [Preview a migration](#preview-a-migration) · [Generate JSON Schema](#generate-json-schema) · [Use TypeScript](#use-typescript)
 
 ## Four packages, one schema model
 
@@ -37,10 +37,7 @@ const db = buildSchema(`
 `, { dialect: "postgresql", version: "18" });
 
 console.log(db.getTable("books").columns.map(c => c.name).join(", "));
-```
-
-```text
-id, status
+// => id, status
 ```
 
 Use `buildSchema` for the final state. To see the individual statements in execution order, use `parse` instead.
@@ -54,10 +51,7 @@ const sql = `
 `;
 const statements = parse(sql, { dialect: "mysql", version: "8.4" });
 console.log(statements.map(s => s.kind).join(", "));
-```
-
-```text
-CreateTable, AlterTable
+// => CreateTable, AlterTable
 ```
 
 ### MySQL and PostgreSQL
@@ -82,10 +76,7 @@ const report = validateSchema(
   { dialect: "mysql", version: "8.4" }
 );
 console.log(report.diagnostics.map(d => d.code).join(", "));
-```
-
-```text
-UNKNOWN_COLUMN
+// => UNKNOWN_COLUMN
 ```
 
 ## Trace dependencies
@@ -106,10 +97,7 @@ const schema = buildSchema(`
 const graph = schema.dependencyGraph;
 const status = graph.column("books", "status");
 console.log(graph.dependentsOf(status.id).map(node => node.name).join(", "));
-```
-
-```text
-idx_status
+// => idx_status
 ```
 
 ## Preview a migration
@@ -148,10 +136,7 @@ const stored = "CREATE TABLE books (id INT PRIMARY KEY, illustrated TINYINT(1) N
 const desired = "CREATE TABLE books (id INT PRIMARY KEY, illustrated BOOLEAN NOT NULL DEFAULT FALSE);";
 const plan = diffSchemas(stored, desired, { dialect: "mysql", version: "8.4" });
 console.log(plan.identical ? "No changes" : plan.sql);
-```
-
-```text
-No changes
+// => No changes
 ```
 
 ## Generate JSON Schema
@@ -168,10 +153,7 @@ import { generateJsonSchema } from "sql-ddl-kit-json-schema";
 const ddl = "CREATE TABLE books (id INT PRIMARY KEY, status VARCHAR(12) NOT NULL);";
 const { schemas } = generateJsonSchema(ddl, { dialect: "mysql", version: "8.4" });
 console.log(JSON.stringify(schemas.books.properties.status));
-```
-
-```json
-{ "type": "string", "maxLength": 12 }
+// => { "type": "string", "maxLength": 12 }
 ```
 
 [Generate row schemas](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/row-schemas.md)
@@ -197,10 +179,7 @@ function missing(schema: Schema, table: string, expected: string[]) {
 const db = buildSchema("CREATE TABLE books (id INT PRIMARY KEY);",
   { dialect: "mysql", version: "8.4" });
 console.log(missing(db, "books", ["id", "status"]).join(", "));
-```
-
-```text
-status
+// => status
 ```
 
 [Build a typed plugin](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/types/README.md)

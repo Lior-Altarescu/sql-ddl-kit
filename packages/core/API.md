@@ -9,12 +9,9 @@ Use named ESM imports from `sql-ddl-kit`. The package root exports the runtime A
 ```js
 import { DDLKit } from "sql-ddl-kit";
 const kit = new DDLKit({ dialect: "mysql", version: "9.7" });
-const model = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
+const model = kit.buildSchema("CREATE TABLE books(id INT PRIMARY KEY);");
 console.log(kit.validate(model).valid);
-```
-
-```text
-true
+// => true
 ```
 
 Use `kit.parse(sql)` for statements, `kit.generate(statements)` to render them, and `kit.buildSchema(sql)` for the resulting schema. Instance models are frozen and associated with the original SQL via a weak reference. Pass the same model to validation and registered plugins. Other instances and standalone models require the original SQL. The standalone builder continues to return mutable models.
@@ -91,15 +88,15 @@ Check the optional properties on `AlterTable` as well as its `actions` array. A 
 
 | Dialect | SQL | AST |
 | --- | --- | --- |
-| MySQL | `ALTER TABLE t ADD v INT, ALGORITHM=INSTANT, LOCK=DEFAULT` | `algorithm: "INSTANT"`, `lock: "DEFAULT"` |
-| MySQL | `CREATE INDEX ix ON t(v) ALGORITHM=INPLACE LOCK=NONE` | `algorithm: "INPLACE"`, `lock: "NONE"` |
-| PostgreSQL | `CREATE INDEX CONCURRENTLY ix ON t(v)` | `concurrently: true` |
-| MySQL | `ALTER TABLE t DEFAULT CHARSET=utf8mb4, MODIFY COLUMN body TEXT` | `options.CHARSET` and a column action |
-| MySQL | `ALTER TABLE t PARTITION BY HASH(id) PARTITIONS 2` | `partitionBy` with the partition definition |
-| MySQL | `ALTER TABLE t REMOVE PARTITIONING` | `partitionBy: null` |
+| MySQL | `ALTER TABLE books ADD v INT, ALGORITHM=INSTANT, LOCK=DEFAULT` | `algorithm: "INSTANT"`, `lock: "DEFAULT"` |
+| MySQL | `CREATE INDEX ix ON books(v) ALGORITHM=INPLACE LOCK=NONE` | `algorithm: "INPLACE"`, `lock: "NONE"` |
+| PostgreSQL | `CREATE INDEX CONCURRENTLY ix ON books(v)` | `concurrently: true` |
+| MySQL | `ALTER TABLE books DEFAULT CHARSET=utf8mb4, MODIFY COLUMN body TEXT` | `options.CHARSET` and a column action |
+| MySQL | `ALTER TABLE books PARTITION BY HASH(id) PARTITIONS 2` | `partitionBy` with the partition definition |
+| MySQL | `ALTER TABLE books REMOVE PARTITIONING` | `partitionBy: null` |
 | MySQL | `CREATE SPATIAL INDEX geo ON locations(point_col)` | `CreateIndex.spatial: true` |
-| PostgreSQL | `ALTER TABLE logs ATTACH PARTITION logs_older DEFAULT` | `partitionLink.child` and a bound |
-| PostgreSQL | `ALTER TABLE logs DETACH PARTITION logs_older` | `partitionLink.bound: null` |
+| PostgreSQL | `ALTER TABLE sales_history ATTACH PARTITION sales_history_archive DEFAULT` | `partitionLink.child` and a bound |
+| PostgreSQL | `ALTER TABLE sales_history DETACH PARTITION sales_history_archive` | `partitionLink.bound: null` |
 
 MySQL `ALTER TABLE` actions and table options, `CREATE INDEX` and `DROP INDEX` retain explicit `ALGORITHM` and `LOCK` clauses in uppercase. Omitted controls remain absent. PostgreSQL `CREATE INDEX` and `DROP INDEX` retain `CONCURRENTLY`. Use `parse` to inspect these requests. `generate` reproduces them, while `buildSchema` excludes them from the resulting index definitions. Actual algorithm eligibility and locking depend on the table, engine and server version.
 

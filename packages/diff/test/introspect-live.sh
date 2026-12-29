@@ -25,15 +25,15 @@ probe() (
     query <<'SQL'
 CREATE SCHEMA ddl_check;
 SET search_path TO ddl_check;
-CREATE TABLE owners(id INT PRIMARY KEY);
-CREATE TABLE docs(id INT GENERATED ALWAYS AS IDENTITY(START WITH 12) PRIMARY KEY, owner_id INT REFERENCES owners(id), amount numeric(9,2) DEFAULT 0, label text NOT NULL, lower_label text GENERATED ALWAYS AS (lower(label)) STORED, CONSTRAINT valid_amount CHECK(amount>=0));
-CREATE INDEX by_label ON docs(label DESC) WHERE amount > 0;
+CREATE TABLE roots(id INT PRIMARY KEY);
+CREATE TABLE recs(id INT GENERATED ALWAYS AS IDENTITY(START WITH 12) PRIMARY KEY, owner_id INT REFERENCES roots(id), amount numeric(9,2) DEFAULT 0, label text NOT NULL, lower_label text GENERATED ALWAYS AS (lower(label)) STORED, CONSTRAINT valid_amount CHECK(amount>=0));
+CREATE INDEX by_label ON recs(label DESC) WHERE amount > 0;
 SQL
   else
     query <<'SQL'
-CREATE TABLE owners(id INT PRIMARY KEY);
-CREATE TABLE docs(id INT AUTO_INCREMENT PRIMARY KEY, owner_id INT, amount decimal(9,2) DEFAULT 0, label text NOT NULL, lower_label text GENERATED ALWAYS AS (lower(label)) STORED, CONSTRAINT valid_amount CHECK(amount>=0), CONSTRAINT owner_fk FOREIGN KEY(owner_id) REFERENCES owners(id), FULLTEXT KEY by_label(label));
-CREATE TABLE places (id INT PRIMARY KEY, location POINT NOT NULL, SPATIAL KEY by_location(location));
+CREATE TABLE roots(id INT PRIMARY KEY);
+CREATE TABLE recs(id INT AUTO_INCREMENT PRIMARY KEY, owner_id INT, amount decimal(9,2) DEFAULT 0, label text NOT NULL, lower_label text GENERATED ALWAYS AS (lower(label)) STORED, CONSTRAINT valid_amount CHECK(amount>=0), CONSTRAINT owner_fk FOREIGN KEY(owner_id) REFERENCES roots(id), FULLTEXT KEY by_label(label));
+CREATE TABLE points (id INT PRIMARY KEY, location POINT NOT NULL, SPATIAL KEY by_location(location));
 SQL
   fi
   node test/introspect-live.js "$id" "$dialect" "$version" "$schema"

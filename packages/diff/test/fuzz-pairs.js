@@ -25,7 +25,7 @@ export function pair(i, dialect) {
   ];
   const sourceFlag = flags[rand(flags.length)];
   const base = (width, flag, value, extra) =>
-    "CREATE TABLE products(id INT PRIMARY KEY, " +
+    "CREATE TABLE specimens(id INT PRIMARY KEY, " +
     name +
     " VARCHAR(" +
     width +
@@ -38,7 +38,7 @@ export function pair(i, dialect) {
     engine +
     ";";
   const ix =
-    "CREATE INDEX by_label ON products(" +
+    "CREATE INDEX by_label ON specimens(" +
     name +
     (rand(2) ? ", qty" : "") +
     ");";

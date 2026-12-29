@@ -74,7 +74,7 @@
       }
     ]
   },
-  "ddl": "CREATE TABLE metrics(j JSON, k VARCHAR(20), label VARCHAR(80) GENERATED ALWAYS AS (UPPER(REPLACE(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(j, CONCAT('$.', k))), 'none'), 'd', 'x'))) STORED); CREATE INDEX by_label ON metrics(label);",
+  "ddl": "CREATE TABLE shelves(j JSON, k VARCHAR(20), label VARCHAR(80) GENERATED ALWAYS AS (UPPER(REPLACE(COALESCE(JSON_UNQUOTE(JSON_EXTRACT(j, CONCAT('$.', k))), 'none'), 'd', 'x'))) STORED); CREATE INDEX by_label ON shelves(label);",
   "generated": {
     "kind": "Call",
     "name": [
@@ -285,7 +285,7 @@
       {
         "id": 0,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "j",
         "kind": "Column"
@@ -293,7 +293,7 @@
       {
         "id": 1,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "k",
         "kind": "Column"
@@ -301,7 +301,7 @@
       {
         "id": 2,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "label",
         "kind": "Column"
@@ -309,7 +309,7 @@
       {
         "id": 3,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "UPPER",
         "kind": "Call"
@@ -317,7 +317,7 @@
       {
         "id": 4,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "REPLACE",
         "kind": "Call"
@@ -325,7 +325,7 @@
       {
         "id": 5,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "COALESCE",
         "kind": "Call"
@@ -333,7 +333,7 @@
       {
         "id": 6,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "JSON_UNQUOTE",
         "kind": "Call"
@@ -341,7 +341,7 @@
       {
         "id": 7,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "JSON_EXTRACT",
         "kind": "Call"
@@ -349,7 +349,7 @@
       {
         "id": 8,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "dynamic path",
         "kind": "DynamicJsonPath",
@@ -362,7 +362,7 @@
       {
         "id": 9,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "CONCAT",
         "kind": "Call"
@@ -370,7 +370,7 @@
       {
         "id": 10,
         "table": [
-          "metrics"
+          "shelves"
         ],
         "name": "by_label",
         "kind": "Index"

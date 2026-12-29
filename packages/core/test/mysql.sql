@@ -1,17 +1,17 @@
-CREATE TABLE accounts (
+CREATE TABLE entities (
  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
  email VARCHAR(255) NOT NULL UNIQUE,
  status ENUM('open','closed, archived') DEFAULT 'open'
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
-CREATE TABLE books (
+CREATE TABLE nodes (
  id INT PRIMARY KEY,
- account_id BIGINT UNSIGNED NOT NULL,
+ entity_id BIGINT UNSIGNED NOT NULL,
  amount DECIMAL(10,2) DEFAULT 0.00,
  tax DECIMAL(10,2) GENERATED ALWAYS AS (round(amount * 0.2, 2)) STORED,
  CONSTRAINT positive CHECK (amount >= 0),
- FOREIGN KEY (account_id) REFERENCES accounts(id) ON DELETE CASCADE
+ FOREIGN KEY (entity_id) REFERENCES entities(id) ON DELETE CASCADE
 );
-ALTER TABLE books ADD COLUMN notes TEXT, ADD COLUMN priority INT DEFAULT 0;
-ALTER TABLE books RENAME COLUMN notes TO details;
-ALTER TABLE books DROP COLUMN priority;
-DROP TABLE IF EXISTS books, accounts;
+ALTER TABLE nodes ADD COLUMN notes TEXT, ADD COLUMN priority INT DEFAULT 0;
+ALTER TABLE nodes RENAME COLUMN notes TO details;
+ALTER TABLE nodes DROP COLUMN priority;
+DROP TABLE IF EXISTS nodes, entities;

@@ -9,7 +9,7 @@ Each dialect runs in a fresh process with a 128 MiB V8 old-space limit.
 After 500 warmup iterations, the default run completes 10,000 iterations
 per dialect. Every iteration does all of the following.
 
-- Parse a migration and an indexed JSON path hash with a unique table name.
+- Parse a migration and an indexed hash of a JSON property with a unique table name.
   Every fiftieth request adds a 128 KiB comment to exercise large source strings.
 - Generate SQL and replay it. Check table and index counts and the generated
   column in the renamed fixture.

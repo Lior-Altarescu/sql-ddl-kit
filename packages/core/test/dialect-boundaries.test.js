@@ -118,9 +118,9 @@ test("SQL dollar quoting, variadic JSON keys, optional arguments and MySQL escap
   );
   assert.equal(parseExpression("JSON_LENGTH(doc)", my).jsonPaths, undefined);
   assert.equal(
-    parseExpression(String.raw`JSON_EXTRACT(doc,'$.\path\t')`, my).jsonPaths[0]
+    parseExpression(String.raw`JSON_EXTRACT(doc,'$.\code\t')`, my).jsonPaths[0]
       .raw,
-    "$.path\t",
+    "$.code\t",
   );
 });
 

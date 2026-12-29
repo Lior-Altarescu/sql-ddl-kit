@@ -15,35 +15,35 @@ for (const dialect of ["mysql", "postgresql"]) {
       " qualified table and column renames quote identifiers, preserve references and leave inputs intact",
     () => {
       const source =
-        "CREATE TABLE app.docs(id INT PRIMARY KEY, title VARCHAR(24)); CREATE INDEX by_title ON app.docs(title);";
+        "CREATE TABLE app.recs(id INT PRIMARY KEY, title VARCHAR(24)); CREATE INDEX by_title ON app.recs(title);";
       const before = schema(source),
         after = schema(
           source
-            .replaceAll("app.docs", "app.reports")
+            .replaceAll("app.recs", "app.reports")
             .replaceAll("(title)", "(heading)")
             .replace("title VARCHAR", "heading VARCHAR"),
         );
       const result = planRenames(before, after, target, [
         {
           object: "column",
-          table: ["app", "docs"],
+          table: ["app", "recs"],
           from: "title",
           to: "heading",
         },
-        { object: "table", from: ["app", "docs"], to: ["app", "reports"] },
+        { object: "table", from: ["app", "recs"], to: ["app", "reports"] },
       ]);
       assert.deepEqual(
         result.changes.map((c) => [c.kind, c.previousName]),
         [
-          ["rename", ["app", "docs"]],
+          ["rename", ["app", "recs"]],
           ["rename", ["title"]],
         ],
       );
       assert.equal(
         result.sql.split("\n")[0],
         dialect === "mysql"
-          ? "ALTER TABLE `app`.`docs` RENAME TO `app`.`reports`;"
-          : 'ALTER TABLE "app"."docs" RENAME TO "reports";',
+          ? "ALTER TABLE `app`.`recs` RENAME TO `app`.`reports`;"
+          : 'ALTER TABLE "app"."recs" RENAME TO "reports";',
       );
       assert.equal(before.tables[0].columns[1].name, "title");
       const model = schema(source + result.sql);
@@ -129,18 +129,18 @@ for (const dialect of ["mysql", "postgresql"]) {
       " shape similarity is advisory, namespace scoped, and flags both directions of ambiguity",
     () => {
       const before = schema(
-        "CREATE TABLE old_docs(id INT, x INT); CREATE TABLE t(id INT,a INT,b INT,c CHAR(3));",
+        "CREATE TABLE old_recs(id INT, x INT); CREATE TABLE t(id INT,a INT,b INT,c CHAR(3));",
       );
       const after = schema(
-        "CREATE TABLE docs(id INT,x INT,z INT); CREATE TABLE other(id INT); CREATE TABLE app.old_docs(id INT,x INT); CREATE TABLE t(id INT,d INT NOT NULL,e INT,f CHAR(3));",
+        "CREATE TABLE recs(id INT,x INT,z INT); CREATE TABLE other(id INT); CREATE TABLE app.old_recs(id INT,x INT); CREATE TABLE t(id INT,d INT NOT NULL,e INT,f CHAR(3));",
       );
       const suggestions = suggestRenames(before, after);
       assert.deepEqual(
         suggestions.find((c) => c.object === "table"),
         {
           object: "table",
-          from: ["old_docs"],
-          to: ["docs"],
+          from: ["old_recs"],
+          to: ["recs"],
           score: 0.8,
           ambiguous: false,
         },

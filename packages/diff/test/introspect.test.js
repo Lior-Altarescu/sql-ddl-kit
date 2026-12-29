@@ -10,7 +10,7 @@ const snapshot = (sql) => readSnapshot({ format, ...pg, schema, sql }, pg);
 
 test("portable schema projection checks version, dialect, scope and DDL", () => {
   const sql = snapshot(
-    "CREATE TABLE app.owners(id INT PRIMARY KEY);CREATE TABLE docs(pid INT REFERENCES app.owners(id));CREATE INDEX ix ON app.docs(pid);",
+    "CREATE TABLE app.roots(id INT PRIMARY KEY);CREATE TABLE recs(pid INT REFERENCES app.roots(id));CREATE INDEX ix ON app.recs(pid);",
   );
   assert.doesNotMatch(sql, /app/);
   assert.equal(snapshot(sql), sql);
@@ -46,9 +46,9 @@ test("portable schema projection checks version, dialect, scope and DDL", () => 
     assert.throws(() => readSnapshot({ ...s, schema }, pg), /non-empty/);
 });
 test("PostgreSQL introspection uses a single catalog snapshot and validates inventory", async () => {
-  const ddl = "CREATE TABLE docs(id int);CREATE INDEX ix ON app.docs(id);";
+  const ddl = "CREATE TABLE recs(id int);CREATE INDEX ix ON app.recs(id);";
   const run = (rows) => introspectSchema(async () => rows, pg, schema);
-  const row = { version: pg.version, name: "docs", ddl };
+  const row = { version: pg.version, name: "recs", ddl };
   const captured = await run([row]);
   assert.equal(
     readSnapshot(JSON.parse(JSON.stringify(captured)), pg),
@@ -62,10 +62,10 @@ test("PostgreSQL introspection uses a single catalog snapshot and validates inve
     await assert.rejects(run([{ ...row, ddl: value }]), /Unsupported catalog/);
   for (const value of [
     ";",
-    "DROP TABLE docs",
+    "DROP TABLE recs",
     "CREATE TABLE other(id int)",
-    "CREATE TABLE app.docs(id int)",
-    ddl + " DROP TABLE docs",
+    "CREATE TABLE app.recs(id int)",
+    ddl + " DROP TABLE recs",
   ])
     await assert.rejects(run([{ ...row, ddl: value }]), /Unexpected table/);
   await assert.rejects(
@@ -114,14 +114,14 @@ test("MySQL SHOW CREATE quoting, special indexes, stable counter and consistent 
   assert.equal(readSnapshot(s, mysql), s.sql);
 });
 test("MySQL rejects inconsistent SHOW CREATE, missing data, and unsupported objects", async () => {
-  const row = { version: mysql.version, kind: "BASE TABLE", name: "docs" };
+  const row = { version: mysql.version, kind: "BASE TABLE", name: "recs" };
   const run = (show) =>
     introspectSchema(
       async (sql) => (sql.startsWith("SELECT") ? [row] : show()),
       mysql,
       schema,
     );
-  for (const response of [[], [{}], [{ Table: "docs" }]])
+  for (const response of [[], [{}], [{ Table: "recs" }]])
     await assert.rejects(
       run(() => response),
       /Incomplete/,
@@ -130,14 +130,14 @@ test("MySQL rejects inconsistent SHOW CREATE, missing data, and unsupported obje
     introspectSchema(async () => [{ ...row, kind: "VIEW" }], mysql, schema),
     /Unsupported catalog/,
   );
-  const make = (sql) => [{ Table: "docs", "Create Table": sql }];
+  const make = (sql) => [{ Table: "recs", "Create Table": sql }];
   await assert.rejects(
-    run(() => make("CREATE TABLE docs(x TEXT, FULLTEXT INDEX f(x))")),
+    run(() => make("CREATE TABLE recs(x TEXT, FULLTEXT INDEX f(x))")),
     /Unsupported MySQL/,
   );
   for (const invalid of [
-    "CREATE TABLE docs(x TEXT, FULLTEXT KEY ft",
-    "CREATE TABLE docs(x TEXT, FULLTEXT KEY ft(x",
+    "CREATE TABLE recs(x TEXT, FULLTEXT KEY ft",
+    "CREATE TABLE recs(x TEXT, FULLTEXT KEY ft(x",
   ]) {
     await assert.rejects(
       run(() => make(invalid)),
@@ -146,7 +146,7 @@ test("MySQL rejects inconsistent SHOW CREATE, missing data, and unsupported obje
   }
   let index = 0;
   await assert.rejects(
-    run(() => make("CREATE TABLE docs(x" + ++index + " INT)")),
+    run(() => make("CREATE TABLE recs(x" + ++index + " INT)")),
     /changed during/,
   );
 });
@@ -220,7 +220,7 @@ test("partitions and simple views resolve in dependency order without renaming s
 test("MySQL catalog view projection requires the expected default security mode and aliases", async () => {
   const inventory = [
     { version: mysql.version, name: "my_view", kind: "SIMPLE_VIEW" },
-    { version: mysql.version, name: "docs", kind: "BASE TABLE" },
+    { version: mysql.version, name: "recs", kind: "BASE TABLE" },
   ];
   const run = (response) =>
     introspectSchema(
@@ -228,7 +228,7 @@ test("MySQL catalog view projection requires the expected default security mode 
         if (sql.startsWith("SELECT")) return inventory;
         if (sql.startsWith("SHOW CREATE TABLE"))
           return [
-            { Table: "docs", "Create Table": "CREATE TABLE docs(id INT);" },
+            { Table: "recs", "Create Table": "CREATE TABLE recs(id INT);" },
           ];
         assert.equal(sql, "SHOW CREATE VIEW `app`.`my_view`");
         return response;
@@ -237,12 +237,12 @@ test("MySQL catalog view projection requires the expected default security mode 
       schema,
     );
   const text =
-    "CREATE ALGORITHM=UNDEFINED DEFINER=`admin`@`localhost` SQL SECURITY DEFINER VIEW `my_view` AS select `app`.`docs`.`id` AS `id` from `app`.`docs` where (`docs`.`id` > 2)";
+    "CREATE ALGORITHM=UNDEFINED DEFINER=`admin`@`localhost` SQL SECURITY DEFINER VIEW `my_view` AS select `app`.`recs`.`id` AS `id` from `app`.`recs` where (`recs`.`id` > 2)";
   const rows = (value) => [{ View: "my_view", "Create View": value }];
   const result = await run(rows(text));
   assert.equal(result.sql, readSnapshot(result, mysql));
   assert.doesNotMatch(result.sql, /admin|localhost|DEFINER/);
-  assert.match(result.sql, /CREATE VIEW `my_view` AS SELECT `id` FROM `docs`/);
+  assert.match(result.sql, /CREATE VIEW `my_view` AS SELECT `id` FROM `recs`/);
   for (const invalid of [[], [{}]])
     await assert.rejects(run(invalid), /Incomplete SHOW/);
   for (const invalid of [
@@ -250,7 +250,7 @@ test("MySQL catalog view projection requires the expected default security mode 
     text.replace("UNDEFINED", "MERGE"),
     text.replace("SECURITY DEFINER", "SECURITY INVOKER"),
     text.replace("AS `id`", "AS `renamed`"),
-    text.replace("select `app`.`docs`.`id`", "select 2"),
+    text.replace("select `app`.`recs`.`id`", "select 2"),
   ])
     await assert.rejects(run(rows(invalid)), /MySQL view/);
 });

@@ -1,3 +1,4 @@
+import { inlineOutput } from "../../../scripts/inline-output.mjs";
 import { tsc } from "../../../scripts/tsc.mjs";
 import { execFileSync } from "node:child_process";
 import {
@@ -71,9 +72,9 @@ try {
     `
  import {TableLocks,Algorithm,readRiskContext,assessImpact,type AssessedChange,RiskLevel,type RiskAssessment,type SchemaDiff,type MigrationPlan,type ImpactReport,type PreflightReport,runPreflight,planPreflight,planMigration,diffSchemas, type SchemaSnapshot} from "sql-ddl-kit-diff";
  const target={dialect:"postgresql",version:"19"} as const;
- const source:SchemaSnapshot={format:"sql-ddl-kit-diff/v1",...target,schema:"public",sql:"CREATE TABLE docs(id INT);"};
- const desired="CREATE TABLE docs(id INT,title TEXT);";
- const required="CREATE TABLE docs(id INT NOT NULL);";
+ const source:SchemaSnapshot={format:"sql-ddl-kit-diff/v1",...target,schema:"public",sql:"CREATE TABLE recs(id INT);"};
+ const desired="CREATE TABLE recs(id INT,title TEXT);";
+ const required="CREATE TABLE recs(id INT NOT NULL);";
  const changes:AssessedChange[]=planMigration(source,desired,target).changes;
  const added=changes[0]!;
  if(added.object!=="column" || added.kind!=="add" || added.after.dataType.name!=="text")throw Error("Missing column node");
@@ -92,7 +93,7 @@ try {
  if(!checks.checks.length||report.status!=="blocked"||report.checks[0]?.count!=="2")throw Error("Preflight failed");
  const mysqlReview:SchemaDiff=diffSchemas("CREATE TABLE t(v VARCHAR(30)) CHARSET=utf8mb4","CREATE TABLE t(v VARCHAR(30)) CHARSET=utf8mb3",{dialect:"mysql",version:"8.4"},{reviewOnly:true,ignoreColumnOrder:true,mysqlAlterIndexes:true});
  if(!mysqlReview.reviewOnly || mysqlReview.risk.level!=="critical")throw Error("Unsafe encoding preview lost review marker");
- const deployment:SchemaDiff=diffSchemas(source,source.sql+"CREATE INDEX by_id ON docs(id);",target);
+ const deployment:SchemaDiff=diffSchemas(source,source.sql+"CREATE INDEX by_id ON recs(id);",target);
  if(!deployment.sql.startsWith("CREATE INDEX ")||!deployment.rollbackSQL?.startsWith("DROP INDEX ")||deployment.sql.includes("CONCURRENTLY"))throw Error("Deployment failed");
  const plan:MigrationPlan=planMigration(source,desired,target);
  if("status" in plan||plan.identical || "warnings" in plan||!plan.changes[0]?.risk)throw Error("Invalid report");
@@ -130,14 +131,18 @@ try {
     if (snippet.index < landing.length)
       assert.ok(output, "README example needs visible output");
     if (!output) continue;
-    const expected = readme
+    const fenced = readme
       .slice(snippet.index + snippet[0].length)
       .match(/^\s*```(json|sql)\n([\s\S]*?)\n```/);
+    const expected =
+      inlineOutput(snippet[1]) ??
+      (fenced && { lang: fenced[1], value: fenced[2] });
     assert.ok(expected, output);
-    if (expected[1] === "json")
-      assert.deepEqual(JSON.parse(output), JSON.parse(expected[2]));
-    else if (snippet.index < landing.length) assert.equal(output, expected[2]);
-    else assert.ok(output.endsWith(expected[2]), output);
+    if (expected.lang === "json")
+      assert.deepEqual(JSON.parse(output), JSON.parse(expected.value));
+    else if (snippet.index < landing.length)
+      assert.equal(output, expected.value);
+    else assert.ok(output.endsWith(expected.value), output);
     outputs++;
   }
   assert.equal(outputs, 13);

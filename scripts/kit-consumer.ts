@@ -34,11 +34,11 @@ function run(config: DatabaseConfig) {
   const legacy: Target = config;
   const core = new DDLKit(legacy);
   const kit = core.use(diff).use(jsonSchema).use(stats);
-  const sql = "CREATE TABLE docs(id INT PRIMARY KEY);";
+  const sql = "CREATE TABLE recs(id INT PRIMARY KEY);";
   const comparator: InstanceType<typeof SchemaDiff> = new SchemaDiff(config);
   const identical: SchemaDiff = comparator.compare(sql, sql);
   const rowSchema: Result = new JSONSchemaGenerator(config).generate(sql);
-  if (!identical.identical || !rowSchema.schemas.docs)
+  if (!identical.identical || !rowSchema.schemas.recs)
     throw Error("Unexpected standalone output");
   const prepared: Schema = kit.buildSchema(sql);
   const table: Table = prepared.tables[0]!;
@@ -47,7 +47,7 @@ function run(config: DatabaseConfig) {
   const result: SchemaDiff = kit.diff(prepared, sql);
   if (
     !kit.validate(prepared).valid ||
-    !output.schemas.docs ||
+    !output.schemas.recs ||
     !result.identical ||
     column.name !== "id" ||
     kit.countTables(prepared) !== 1
@@ -72,14 +72,14 @@ function typeChecks() {
 for (const config of [mysql, pg]) {
   const kit = new DDLKit(config).use(jsonSchema).use(diff);
   const source =
-    "CREATE TABLE products(price INT,tax INT,total INT GENERATED ALWAYS AS (price+tax) STORED)" +
+    "CREATE TABLE specimens(price INT,tax INT,total INT GENERATED ALWAYS AS (price+tax) STORED)" +
     (config.dialect === "mysql" ? " ENGINE=InnoDB" : "") +
     ";";
   const desired = source.replace("price+tax", "price+coalesce(tax,0)");
   const model = kit.buildSchema(desired);
   const plan = kit.diff(kit.buildSchema(source), model);
   const schema = kit.jsonSchema(model, { includeGeneratedExpressions: true })
-    .schemas.products;
+    .schemas.specimens;
   if (
     !JSON.stringify(schema).includes('"dependencies":["price","tax"]') ||
     plan.risk.level !== "high" ||

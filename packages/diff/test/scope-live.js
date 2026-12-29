@@ -24,20 +24,20 @@ function migrate(before, after) {
 }
 execute("CREATE SCHEMA scope_a;CREATE SCHEMA scope_b;");
 const base =
-  "CREATE TABLE scope_a.users(id INT); CREATE TABLE scope_b.users(id INT);CREATE TABLE scope_b.books(uid INT);";
+  "CREATE TABLE scope_a.nodes(id INT); CREATE TABLE scope_b.nodes(id INT);CREATE TABLE scope_b.edges(uid INT);";
 execute(
   base +
-    "INSERT INTO scope_a.users VALUES (42); INSERT INTO scope_b.users VALUES (43); INSERT INTO scope_b.books VALUES (42);",
+    "INSERT INTO scope_a.nodes VALUES (42); INSERT INTO scope_b.nodes VALUES (43); INSERT INTO scope_b.edges VALUES (42);",
 );
 const next =
   base +
-  "ALTER TABLE scope_b.books ADD CONSTRAINT fk_user FOREIGN KEY(uid) REFERENCES scope_a.users(id);CREATE UNIQUE INDEX ux_user ON scope_a.users(id);CREATE UNIQUE INDEX ux_user ON scope_b.users(id);";
+  "ALTER TABLE scope_b.edges ADD CONSTRAINT fk_user FOREIGN KEY(uid) REFERENCES scope_a.nodes(id);CREATE UNIQUE INDEX ux_user ON scope_a.nodes(id);CREATE UNIQUE INDEX ux_user ON scope_b.nodes(id);";
 migrate(base, next);
 assert.throws(
-  () => execute("INSERT INTO scope_b.books VALUES (43);"),
+  () => execute("INSERT INTO scope_b.edges VALUES (43);"),
   /foreign key/i,
 );
-assert.equal(execute("SELECT uid FROM scope_b.books;"), "42");
+assert.equal(execute("SELECT uid FROM scope_b.edges;"), "42");
 // An identically named child table references a different parent in each
 // schema. Deferred keys must appear only after both sides of the cycle exist.
 const cycle =

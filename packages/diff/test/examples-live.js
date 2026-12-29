@@ -53,22 +53,22 @@ try {
   await db.execute(plan.rollbackSQL);
   assert.deepEqual(await columns(), []);
   assert.deepEqual(await row(), expected);
-  const accounts =
-    "CREATE TABLE accounts(id INT PRIMARY KEY, label VARCHAR(64))" +
+  const entities =
+    "CREATE TABLE entities(id INT PRIMARY KEY, label VARCHAR(64))" +
     (pg ? "" : " ENGINE=InnoDB") +
     ";";
-  const after = accounts.replace("64)", "8) NOT NULL");
-  assert.equal(review(accounts, accounts, target).sql, "");
-  assert.match(review(accounts, "", target).sql, /^DROP TABLE/);
-  const { sql } = review(accounts, after, target);
+  const after = entities.replace("64)", "8) NOT NULL");
+  assert.equal(review(entities, entities, target).sql, "");
+  assert.match(review(entities, "", target).sql, /^DROP TABLE/);
+  const { sql } = review(entities, after, target);
   assert.match(sql, /^ALTER TABLE/);
   assert.doesNotMatch(sql, /REWRITE|ALGORITHM|"(before|after)":/);
-  await db.execute(accounts);
+  await db.execute(entities);
   await db.execute(
-    "INSERT INTO accounts VALUES(1,NULL),(2,'123456789'),(3,'12345678')",
+    "INSERT INTO entities VALUES(1,NULL),(2,'123456789'),(3,'12345678')",
   );
   const inspect = () =>
-    preflight(accounts, after, target, async (sql) => {
+    preflight(entities, after, target, async (sql) => {
       assert.match(sql, /^SELECT /);
       return db.query(sql);
     });
@@ -81,22 +81,22 @@ try {
       ["length", "1"],
     ],
   );
-  await db.execute("UPDATE accounts SET label='repaired' WHERE id IN (1,2)");
+  await db.execute("UPDATE entities SET label='repaired' WHERE id IN (1,2)");
   const fixed = await inspect();
   assert.equal(fixed.rows, "pass");
   assert.equal(fixed.sql, failed.sql);
   assert.equal(fixed.sql, sql);
   const file = async () =>
-    (await db.query("SELECT pg_relation_filenode('accounts') AS id"))[0].id;
+    (await db.query("SELECT pg_relation_filenode('entities') AS id"))[0].id;
   const previous = pg && (await file());
   await db.execute(sql);
   if (pg) assert.notEqual(await file(), previous);
   const [column] = await db.query(
-    "SELECT character_maximum_length AS width, is_nullable AS nullable FROM information_schema.columns WHERE table_name='accounts' AND column_name='label'",
+    "SELECT character_maximum_length AS width, is_nullable AS nullable FROM information_schema.columns WHERE table_name='entities' AND column_name='label'",
   );
   assert.equal(Number(column.width), 8);
   assert.equal(column.nullable, "NO");
-  assert.equal((await db.query("SELECT id FROM accounts")).length, 3);
+  assert.equal((await db.query("SELECT id FROM entities")).length, 3);
   const source = pg
     ? "CREATE TABLE key_test(id INT PRIMARY KEY,v TEXT)"
     : "CREATE TABLE key_test(id INT AUTO_INCREMENT PRIMARY KEY,v INT)";

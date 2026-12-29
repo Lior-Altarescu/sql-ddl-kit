@@ -18,7 +18,7 @@ for (const db of expressionTargets) {
       " subqueries preserve SELECT clauses and aliases",
     () => {
       const sqls = [
-        "exists(select * from users u where u.id=t.id)",
+        "exists(select * from nodes u where u.id=t.id)",
         "id IN (SELECT x.id FROM x JOIN y ON x.id=y.id)",
         "id NOT IN (SELECT DISTINCT x.id FROM x LEFT OUTER JOIN y USING(id) WHERE x.id IS NOT NULL GROUP BY x.id HAVING count(*)>1 ORDER BY x.id DESC LIMIT 1 OFFSET 1)",
         "EXISTS(SELECT 1 FROM a CROSS JOIN b, c INNER JOIN d ON c.id=d.id)",

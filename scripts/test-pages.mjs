@@ -1,5 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { examples, versions } from "../dist/pages/examples.js";
+
+assert.match(
+  readFileSync("dist/pages/index.html", "utf8"),
+  /href="\.\/guides\/"/,
+);
 
 // Load the actual Pages modules, including rewritten imports, without a browser.
 globalThis.self = {};

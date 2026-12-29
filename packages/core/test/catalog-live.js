@@ -244,7 +244,7 @@ execFileSync("docker", ["exec", id, "sh", "-ec", installPostal]);
 sql("CREATE EXTENSION ddl_postal");
 const custom = await snapshot("custom");
 const address =
-  "CREATE TABLE addresses(code postal_code,label text GENERATED ALWAYS AS (postal_label(code)) STORED)";
+  "CREATE TABLE locations(code postal_code,label text GENERATED ALWAYS AS (postal_label(code)) STORED)";
 sql(address);
 const report = validateSchema(address, custom);
 assert.equal(report.valid, true, JSON.stringify(report.diagnostics));

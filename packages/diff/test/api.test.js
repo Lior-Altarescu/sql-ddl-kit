@@ -53,8 +53,8 @@ test("review and planning APIs are deterministic, serializable and offline", () 
     { dialect: "postgresql", version: "19" },
     { dialect: "mysql", version: "26.10" },
   ]) {
-    const before = "CREATE TABLE books(id INT PRIMARY KEY);";
-    const after = before + "ALTER TABLE books ADD COLUMN note VARCHAR(200);";
+    const before = "CREATE TABLE nodes(id INT PRIMARY KEY);";
+    const after = before + "ALTER TABLE nodes ADD COLUMN note VARCHAR(200);";
     for (const fn of [api.diffSchemas, api.planMigration, api.planPreflight]) {
       const report = fn(before, after, target);
       const serialized = JSON.stringify(report);
@@ -81,27 +81,27 @@ test("review and planning APIs are deterministic, serializable and offline", () 
   }
 });
 test("The public diff has an explicit identity flag and one risk per change", () => {
-  const from = "CREATE TABLE docs(id INT PRIMARY KEY);";
+  const from = "CREATE TABLE recs(id INT PRIMARY KEY);";
   for (const target of [
     { dialect: "mysql", version: "9.7" },
     { dialect: "postgresql", version: "18" },
   ]) {
     assert.equal(
-      api.diffSchemas(from, "create table docs ( id int primary key )", target)
+      api.diffSchemas(from, "create table recs ( id int primary key )", target)
         .identical,
       true,
     );
     const r = api.diffSchemas(
       from,
-      from + "CREATE INDEX i ON docs(id);",
+      from + "CREATE INDEX i ON recs(id);",
       target,
     );
     assert.equal(r.identical, false);
     assert.equal("warnings" in r.risk, false);
     assert.doesNotMatch(r.sql + r.rollbackSQL, /CONCURRENTLY|ALGORITHM|LOCK=/);
     const combined = api.diffSchemas(
-      "CREATE TABLE docs(id INT, obsolete INT);",
-      "CREATE TABLE docs(id INT, other int);",
+      "CREATE TABLE recs(id INT, obsolete INT);",
+      "CREATE TABLE recs(id INT, other int);",
       target,
     );
     assert.equal(combined.risk.level, "critical");

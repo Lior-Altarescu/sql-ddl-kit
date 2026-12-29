@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { diffSchemas } from "../dist/index.js";
-import { products } from "./expression-fixtures.js";
+import { sampleTable } from "./expression-fixtures.js";
 
 for (const dialect of ["mysql", "postgresql"]) {
   const pg = dialect === "postgresql";
@@ -12,8 +12,8 @@ for (const dialect of ["mysql", "postgresql"]) {
     () => {
       const compare = (x, y) =>
         diffSchemas(
-          products(pg, "stored", x),
-          products(pg, "stored", y),
+          sampleTable(pg, "stored", x),
+          sampleTable(pg, "stored", y),
           target,
         );
       for (const [a, b] of [
@@ -39,8 +39,8 @@ for (const dialect of ["mysql", "postgresql"]) {
         storage +
         " expression keeps precedence and predicts rewrite",
       () => {
-        const source = products(pg, storage, "price+tax");
-        const desired = products(pg, storage, "(price+coalesce(tax,0))*2");
+        const source = sampleTable(pg, storage, "price+tax");
+        const desired = sampleTable(pg, storage, "(price+coalesce(tax,0))*2");
         const plan = diffSchemas(source, desired, target);
         assert.equal(plan.risk.level, "high");
         assert.equal(plan.rollbackSQL, null);
@@ -79,8 +79,8 @@ test("PostgreSQL subscript groups affect array slicing", () => {
 });
 test("MySQL guards storage transitions and replacement of ordinary data", () => {
   const target = { dialect: "mysql" };
-  const stored = products(false, "stored", "price+tax"),
-    virtual = products(false, "virtual", "price+tax");
+  const stored = sampleTable(false, "stored", "price+tax"),
+    virtual = sampleTable(false, "virtual", "price+tax");
   const ordinary = stored.replace(/ GENERATED.*stored/, "");
   assert.throws(() => diffSchemas(stored, virtual, target), /virtual column/);
   assert.throws(() => diffSchemas(virtual, ordinary, target), /virtual column/);
@@ -93,13 +93,13 @@ test("MySQL guards storage transitions and replacement of ordinary data", () => 
 
 test("PostgreSQL virtual columns cannot contribute to index keys, expressions or predicates", () => {
   const pg = { dialect: "postgresql" };
-  const ddl = products(true, "virtual", "price+tax");
+  const ddl = sampleTable(true, "virtual", "price+tax");
   for (const suffix of [
     "(total)",
     "((abs(total)))",
     "(price) WHERE total > 0",
   ]) {
-    const index = "CREATE INDEX idx ON expr_products" + suffix + ";";
+    const index = "CREATE INDEX idx ON expr_samples" + suffix + ";";
     assert.throws(
       () => diffSchemas(ddl, ddl + index, pg),
       /cannot index virtual generated column total/,
@@ -120,7 +120,7 @@ test("PostgreSQL virtual columns cannot contribute to index keys, expressions or
   assert.match(
     diffSchemas(
       ddl,
-      ddl + "CREATE INDEX idx ON expr_products(price) WHERE tax > 0;",
+      ddl + "CREATE INDEX idx ON expr_samples(price) WHERE tax > 0;",
       pg,
     ).sql,
     /CREATE INDEX/,

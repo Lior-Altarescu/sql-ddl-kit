@@ -4,12 +4,12 @@ import { compareSchemas, planMigration, previewDDL } from "../dist/analysis.js";
 for (const dialect of ["mysql", "postgresql"]) {
   const target = { dialect };
   const before =
-    "CREATE TABLE docs(id INT PRIMARY KEY,title VARCHAR(40)); CREATE INDEX by_title ON docs(title);";
+    "CREATE TABLE recs(id INT PRIMARY KEY,title VARCHAR(40)); CREATE INDEX by_title ON recs(title);";
   const after = before
     .replace("title VARCHAR", "label VARCHAR")
     .replace("(title)", "(label)");
   const renames = [
-    { object: "column", table: ["docs"], from: "title", to: "label" },
+    { object: "column", table: ["recs"], from: "title", to: "label" },
   ];
   test(
     dialect + " explicit rename plans stay separate from suggestions",

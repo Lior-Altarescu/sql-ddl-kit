@@ -57,7 +57,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { plan, materialize } from "./release-plan.mjs";
+import { plan, materialize, nextRelease } from "./release-plan.mjs";
 
 test("committed history handles partial releases, retries, next pushes and dependency ranges", (t) => {
   const source = process.cwd();
@@ -136,4 +136,12 @@ test("committed history handles partial releases, retries, next pushes and depen
   }
   snapshot = preview();
   assert.deepEqual(changed(), []);
+});
+
+test("GA promotes every 0.x line once, then follows verified minor tags", () => {
+  for (const previous of ["0.2.3", "0.4.0", "0.5.0"])
+    assert.equal(nextRelease(previous, "1.0.0"), "1.0.0");
+  assert.equal(nextRelease("1.0.0", "1.0.0"), "1.1.0");
+  assert.equal(nextRelease("1.9.0", "1.0.0"), "1.10.0");
+  assert.equal(nextRelease("0.4.0", "0.3.3"), "0.5.0");
 });

@@ -4,7 +4,7 @@ import { diffSchemas } from "../dist/index.js";
 for (const dialect of ["mysql", "postgresql"]) {
   test(dialect + " exposes rename ambiguity without guessing intent", () => {
     const source =
-      "CREATE TABLE authors(id INT PRIMARY KEY, email VARCHAR(255), age BIGINT);";
+      "CREATE TABLE sources(id INT PRIMARY KEY, email VARCHAR(255), age BIGINT);";
     const desired = source
       .replace("email", "contact_email")
       .replace(", age BIGINT", "");
@@ -24,12 +24,12 @@ for (const dialect of ["mysql", "postgresql"]) {
     );
     assert.match(reasons(ambiguous, "email"), /Multiple possible rename/);
     assert.doesNotMatch(ambiguous.sql, /RENAME/);
-    const table = diffSchemas(source, source.replace("authors", "addresses"), {
+    const table = diffSchemas(source, source.replace("sources", "targets"), {
       dialect,
     });
     assert.match(
       table.risk.changes.find((c) => c.kind === "drop").reasons.join(" "),
-      /Possible rename to .*addresses/,
+      /Possible rename to .*targets/,
     );
   });
 }

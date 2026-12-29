@@ -207,7 +207,7 @@ async function exercise(server) {
   const id = pg ? "INT GENERATED ALWAYS AS IDENTITY" : "INT AUTO_INCREMENT";
   const ddl =
     (pg ? "CREATE TYPE publication AS ENUM ('draft','live');" : "") +
-    "CREATE TABLE articles (id " +
+    "CREATE TABLE texts (id " +
     id +
     " PRIMARY KEY, title VARCHAR(8) NOT NULL CHECK(CHAR_LENGTH(title)>=2), " +
     "state " +
@@ -216,9 +216,9 @@ async function exercise(server) {
     "quota " +
     numeric +
     " NOT NULL, amount DECIMAL(5,2) NOT NULL, units SMALLINT NOT NULL DEFAULT 1 CHECK(units>=1));" +
-    "ALTER TABLE articles ADD COLUMN rating INT CHECK(rating BETWEEN 1 AND 5);";
+    "ALTER TABLE texts ADD COLUMN rating INT CHECK(rating BETWEEN 1 AND 5);";
   run(ddl);
-  const select = validate(ddl, "articles");
+  const select = validate(ddl, "texts");
   const complete = (row) => ({
     id: 1,
     state: "draft",
@@ -261,8 +261,8 @@ async function exercise(server) {
     ]),
   ];
   for (const [row, ok] of probes)
-    compare(select, complete(row), insert("articles", row), ok);
-  run(insert("articles", base) + ";");
+    compare(select, complete(row), insert("texts", row), ok);
+  run(insert("texts", base) + ";");
   for (const [field, value, ok] of [
     ["rating", 5, true],
     ["rating", null, true],
@@ -274,12 +274,12 @@ async function exercise(server) {
     compare(
       select,
       complete({ ...base, [field]: value }),
-      "UPDATE articles SET " + field + "=" + literal(value),
+      "UPDATE texts SET " + field + "=" + literal(value),
       ok,
     );
   }
   const [pk, name, state, quota, amount, units, rating] = run(
-    "SELECT id,title,state,quota,amount,units,COALESCE(rating,-1) FROM articles;",
+    "SELECT id,title,state,quota,amount,units,COALESCE(rating,-1) FROM texts;",
   ).split("\t");
   assert.equal(state, "draft");
   assert.equal(rating, "-1");
@@ -313,8 +313,9 @@ async function exercise(server) {
   readDoc({ id: 1, attributes: {} }, false);
   readDoc({ id: 1, attributes: {}, edition_code: null, extra: true }, false);
   assert.notEqual(
-    query("INSERT INTO editions(attributes,edition_code) VALUES ('{}','forged');")
-      .status,
+    query(
+      "INSERT INTO editions(attributes,edition_code) VALUES ('{}','forged');",
+    ).status,
     0,
   );
   for (const attributes of [
@@ -342,15 +343,15 @@ async function exercise(server) {
 
   if (pg) {
     const vector =
-      "CREATE EXTENSION vector; CREATE DOMAIN positives AS INT NOT NULL CHECK (VALUE>0); CREATE TABLE items (n positives, embedding vector(3) NOT NULL, tags text[] NOT NULL);";
+      "CREATE EXTENSION vector; CREATE DOMAIN positives AS INT NOT NULL CHECK (VALUE>0); CREATE TABLE nodes (n positives, embedding vector(3) NOT NULL, tags text[] NOT NULL);";
     run(vector);
-    const check = validate(vector, "items");
+    const check = validate(vector, "nodes");
     // A fresh application receives only the table declaration and the exported
     // catalog, without replaying the extension or domain definitions.
     const catalogTarget = postgresTarget(JSON.parse(run(postgresCatalogSQL)));
     const fromCatalog = validate(
       vector.slice(vector.indexOf("CREATE TABLE")),
-      "items",
+      "nodes",
       catalogTarget,
     );
     for (const [n, embedding, ok] of [
@@ -365,7 +366,7 @@ async function exercise(server) {
       compare(
         check,
         payload,
-        "INSERT INTO items VALUES (" +
+        "INSERT INTO nodes VALUES (" +
           literal(n) +
           "," +
           literal(JSON.stringify(embedding)) +
@@ -380,21 +381,21 @@ async function exercise(server) {
       run("SELECT extversion FROM pg_extension WHERE extname='vector'"),
     );
   } else if (version === "8.4") {
-    const vector = "CREATE TABLE items(embedding VECTOR(3) NOT NULL);";
+    const vector = "CREATE TABLE nodes(embedding VECTOR(3) NOT NULL);";
     const rejected = query(vector);
     assert.equal(rejected.status, 1);
     assert.match(rejected.stderr, /ERROR 1064 .*VECTOR/i);
     assert.throws(() => schema(vector), /VECTOR is not available/);
   } else {
     // MySQL VECTOR(n) specifies a maximum. pgvector vector(n) is fixed-size.
-    const vector = "CREATE TABLE items(embedding VECTOR(3) NOT NULL);";
+    const vector = "CREATE TABLE nodes(embedding VECTOR(3) NOT NULL);";
     run(vector);
-    const check = validate(vector, "items");
+    const check = validate(vector, "nodes");
     for (const embedding of [[], [1], [1, 2, 3], [1, 2, 3, 4]]) {
       compare(
         check,
         { embedding },
-        "INSERT INTO items VALUES (STRING_TO_VECTOR(" +
+        "INSERT INTO nodes VALUES (STRING_TO_VECTOR(" +
           literal(JSON.stringify(embedding)) +
           "))",
         embedding.length >= 1 && embedding.length <= 3,

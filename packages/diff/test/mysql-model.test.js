@@ -8,8 +8,8 @@ const mysqlDefiner = { user: "app", host: "localhost" };
 const opts = { mysqlDefiner };
 const product =
   "DELIMITER //\nCREATE DEFINER=`app`@`localhost` FUNCTION `multiply`(a int,\n b int) RETURNS int(11) DETERMINISTIC\nBEGIN\n RETURN a*b;\nEND//\nDELIMITER ;\n";
-const a = "CREATE TABLE books(id int);\n";
-const b = "CREATE TABLE products(id int);\n";
+const a = "CREATE TABLE nodes(id int);\n";
+const b = "CREATE TABLE specimens(id int);\n";
 test("MySQL models preserve arithmetic functions and surrounding tables", () => {
   const kit = new DDLKit(config).use(diff);
   for (const [source, desired, count] of [

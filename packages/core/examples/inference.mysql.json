@@ -170,7 +170,7 @@
     "diagnostics": []
   },
   "conversionExample": {
-    "expr": "SHA2(LOWER(metadata ->> '$.path'),256)",
+    "expr": "SHA2(LOWER(metadata ->> '$.isbn'),256)",
     "dialect": "mysql",
     "version": "26.10",
     "valid": true,
@@ -243,7 +243,7 @@
                 },
                 {
                   "kind": "Literal",
-                  "text": "'$.path'",
+                  "text": "'$.isbn'",
                   "start": {
                     "offset": 24,
                     "line": 1,

@@ -56,6 +56,13 @@ function cursor(w, name, baseline) {
   };
 }
 
+// Only the coordinated GA transition overrides the automatic minor bump.
+// Tags are still authoritative after each package reaches 1.x.
+export function nextRelease(previous, manifestVersion) {
+  if (previous.startsWith("0.") && manifestVersion === "1.0.0") return "1.0.0";
+  return minor(previous);
+}
+
 export function plan(baseline = initialTree) {
   if (git("merge-base", baseline, "HEAD") !== baseline)
     throw Error("Missing release history");
@@ -80,7 +87,7 @@ export function plan(baseline = initialTree) {
       previous: version,
       base: commit,
       changed,
-      version: changed ? minor(version) : version,
+      version: changed ? nextRelease(version, pkg.version) : version,
     };
   }
   return result;

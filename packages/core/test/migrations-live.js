@@ -41,7 +41,7 @@ SELECT r.relname,c.conname,c.convalidated FROM pg_constraint c JOIN pg_class r O
 SELECT indexname FROM pg_indexes WHERE schemaname IN ('migration_src','migration_dst') AND indexname NOT LIKE '%_pkey';`
   : `
 SELECT table_name,column_name,ordinal_position FROM information_schema.columns WHERE table_schema=database();
-SELECT index_name,column_name,seq_in_index FROM information_schema.statistics WHERE table_schema=database() AND table_name='ledger';
+SELECT index_name,column_name,seq_in_index FROM information_schema.statistics WHERE table_schema=database() AND table_name='changes';
 SELECT constraint_name FROM information_schema.table_constraints WHERE table_schema=database() AND constraint_type IN ('CHECK','FOREIGN KEY');`;
 for (const sql of [ddl, generate(parse(ddl, target), target)]) {
   const model = buildSchema(sql, target);
@@ -77,7 +77,7 @@ for (const sql of [ddl, generate(parse(ddl, target), target)]) {
   }
   for (const i of model.indexes)
     if (pg) expected.push(i.name[0]);
-    else if (i.table[0] === "ledger")
+    else if (i.table[0] === "changes")
       i.columns.forEach((c, n) =>
         expected.push([i.name[0], c.name, n + 1].join("|")),
       );

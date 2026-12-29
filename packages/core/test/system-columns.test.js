@@ -8,14 +8,14 @@ for (const [dialect, column] of [
 ]) {
   test(dialect + " identifies reserved system columns after replay", () => {
     const sql =
-      "CREATE TABLE docs (id INT); ALTER TABLE docs ADD COLUMN " +
+      "CREATE TABLE recs (id INT); ALTER TABLE recs ADD COLUMN " +
       column +
       " INT;";
     const result = validateSchema(sql, { dialect });
     assert.equal(result.valid, false);
     const [issue] = result.diagnostics;
     assert.equal(issue.code, "RESERVED_SYSTEM_COLUMN");
-    assert.equal(issue.table, "docs");
+    assert.equal(issue.table, "recs");
     assert.equal(issue.column, column);
     assert.equal(
       sql.slice(issue.start.offset, issue.end.offset),

@@ -16,25 +16,25 @@ const db = connectSession(id, pg, "ddl_test");
 const catalog = pg
   ? `SELECT attname,format_type(atttypid,atttypmod) AS dtype,attnotnull,
  pg_get_expr(adbin,adrelid) AS def,
- (SELECT string_agg(indexdef,',' ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename='products') AS indexes,
+ (SELECT string_agg(indexdef,',' ORDER BY indexname) FROM pg_indexes WHERE schemaname='public' AND tablename='specimens') AS indexes,
  (SELECT string_agg(pg_get_constraintdef(oid),',' ORDER BY conname) FROM pg_constraint WHERE conrelid=attrelid) AS constraints
- FROM pg_attribute LEFT JOIN pg_attrdef ON attrelid=adrelid AND attnum=adnum WHERE attrelid='products'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum`
+ FROM pg_attribute LEFT JOIN pg_attrdef ON attrelid=adrelid AND attnum=adnum WHERE attrelid='specimens'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum`
   : `SELECT column_name,column_type,is_nullable,column_default,
- (SELECT group_concat(concat(index_name,seq_in_index,column_name,non_unique) ORDER BY index_name,seq_in_index) FROM information_schema.statistics WHERE table_schema=database() AND table_name='products') AS indexes,
+ (SELECT group_concat(concat(index_name,seq_in_index,column_name,non_unique) ORDER BY index_name,seq_in_index) FROM information_schema.statistics WHERE table_schema=database() AND table_name='specimens') AS indexes,
  (SELECT group_concat(check_clause) FROM information_schema.check_constraints WHERE constraint_schema=database() AND constraint_name='ck_qty') AS checks
- FROM information_schema.columns WHERE table_schema=database() AND table_name='products' ORDER BY ordinal_position`;
+ FROM information_schema.columns WHERE table_schema=database() AND table_name='specimens' ORDER BY ordinal_position`;
 async function snapshot() {
   const columns = await db.query(catalog);
-  const rows = await db.query("SELECT * FROM products ORDER BY id");
+  const rows = await db.query("SELECT * FROM specimens ORDER BY id");
   assert.ok(columns.length >= 3);
   assert.equal(rows.length, 1);
   return { columns, rows };
 }
 async function reset(ddl, name) {
   await db.execute(
-    "DROP TABLE IF EXISTS products;" +
+    "DROP TABLE IF EXISTS specimens;" +
       ddl +
-      "INSERT INTO products(id," +
+      "INSERT INTO specimens(id," +
       name +
       ",qty) VALUES(1,'sale',7);",
   );

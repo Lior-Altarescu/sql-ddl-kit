@@ -1,3 +1,4 @@
+import { inlineOutput } from "../../../scripts/inline-output.mjs";
 import { tsc } from "../../../scripts/tsc.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
@@ -94,9 +95,7 @@ try {
   const examples = [...pages.matchAll(/^```ts\n([\s\S]*?)^```$/gm)];
   assert.equal(examples.length, 3);
   for (const example of examples) {
-    const expected = pages
-      .slice(example.index + example[0].length)
-      .match(/^\s*```text\n([\s\S]*?)\n```/);
+    const expected = inlineOutput(example[1]);
     assert.ok(expected);
     writeFileSync(join(cwd, "example.mts"), example[1]);
     execFileSync(
@@ -114,7 +113,7 @@ try {
     );
     assert.equal(
       execFileSync(process.execPath, ["example.mjs"], run).trim(),
-      expected[1],
+      expected.value,
     );
   }
   copyFileSync("test/package-consumer.ts", join(cwd, "app.ts"));

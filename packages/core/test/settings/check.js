@@ -279,7 +279,7 @@ if (!pg) {
     ],
   };
   const ddl =
-    "CREATE EXTENSION ddl_postal;CREATE TABLE addresses(code postal_code,label text GENERATED ALWAYS AS (postal_label(code)) STORED);";
+    "CREATE EXTENSION ddl_postal;CREATE TABLE locations(code postal_code,label text GENERATED ALWAYS AS (postal_label(code)) STORED);";
   const t = { ...target, plugins: [plugin] };
   const db = validateSchema(ddl, t);
   assert.equal(db.valid, true, JSON.stringify(db.diagnostics));
@@ -287,12 +287,12 @@ if (!pg) {
   assert.equal(
     sql(
       generate(parse(ddl, t), t) +
-        " INSERT INTO addresses(code) VALUES ('abc12') RETURNING label;",
+        " INSERT INTO locations(code) VALUES ('abc12') RETURNING label;",
     ),
     "ABC12",
   );
   assert.throws(
-    () => sql("INSERT INTO addresses(code) VALUES ('bad');"),
+    () => sql("INSERT INTO locations(code) VALUES ('bad');"),
     (e) => e.stderr.includes("check constraint"),
   );
   console.log(

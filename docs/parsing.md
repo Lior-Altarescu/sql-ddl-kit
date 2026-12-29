@@ -6,7 +6,7 @@ Use `parse` when a review tool needs the statement order and the exact location 
 import { parse, generate } from "sql-ddl-kit";
 
 const target = { dialect: "postgresql", version: "19" };
-const sql = "CREATE TABLE prices (id bigint, amount numeric(9,2) NOT NULL);";
+const sql = "CREATE TABLE book_prices (id bigint, amount numeric(9,2) NOT NULL);";
 const ast = parse(sql, target);
 const table = ast[0];
 if (table.kind !== "CreateTable") throw new Error("Expected a table");
@@ -34,15 +34,12 @@ console.log(JSON.stringify({
 import { parse, SqlSyntaxError } from "sql-ddl-kit";
 
 try {
-  parse("create table t (", { dialect: "postgresql", version: "19" });
+  parse("create table books (", { dialect: "postgresql", version: "19" });
 } catch (error) {
   if (!(error instanceof SqlSyntaxError)) throw error;
   console.log(JSON.stringify(error.position));
 }
-```
-
-```json
-{ "offset": 16, "line": 1, "column": 17 }
+// => { "offset": 20, "line": 1, "column": 21 }
 ```
 
 For user-supplied input, configure `maxInputLength` in UTF-16 code units and `maxTokens` across the entire input. SQL defaults to 16,777,216 UTF-16 code units and 1,000,000 tokens. Standalone JSON paths default to 1,048,576 code units and 524,288 tokens. Raise the limits explicitly for larger trusted inputs. See the [security policy](../SECURITY.md) for isolation guidance. Generate SQL only from trusted inputs and trees, and verify the result on the target server.

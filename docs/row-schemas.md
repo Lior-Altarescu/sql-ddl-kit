@@ -74,23 +74,23 @@ import { fromSchema } from "sql-ddl-kit-json-schema";
 const config = { dialect: "postgresql", version: "19" };
 const db = buildSchema(`
   CREATE TYPE status AS ENUM ('draft', 'live');
-  CREATE TABLE posts (
+  CREATE TABLE book_reviews (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     title VARCHAR(120) NOT NULL,
     state status NOT NULL DEFAULT 'draft',
     tags TEXT[] NOT NULL,
     attributes JSONB
   );
-  ALTER TABLE posts ADD COLUMN rating INT CHECK (rating BETWEEN 1 AND 5);
+  ALTER TABLE book_reviews ADD COLUMN rating INT CHECK (rating BETWEEN 1 AND 5);
 `, config);
 const result = fromSchema(db, config);
-console.log(JSON.stringify(result.schemas.posts));
+console.log(JSON.stringify(result.schemas.book_reviews));
 ```
 
 ```json
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "posts",
+  "title": "book_reviews",
   "type": "object",
   "properties": {
     "id": {
@@ -152,13 +152,13 @@ Version 0.4.x uses core 0.3.x. Register `jsonSchema` once and pass either SQL or
 import { DDLKit } from "sql-ddl-kit";
 import { jsonSchema } from "sql-ddl-kit-json-schema";
 const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(jsonSchema);
-const model = kit.buildSchema("CREATE TABLE users(id INT PRIMARY KEY);");
+const model = kit.buildSchema("CREATE TABLE authors(id INT PRIMARY KEY);");
 console.log(JSON.stringify(Object.keys(kit.jsonSchema(model).schemas)));
 ```
 
 ```json
 [
-  "users"
+  "authors"
 ]
 ```
 
@@ -214,7 +214,7 @@ Pass a database config and any of these settings to either entry point.
 | `draft` | `"2020-12"` by default or `"7"` |
 | `relationships` | `"flat"` or `"nested"` for optional joined objects |
 | `jsonColumns` | `"permissive"`, `"inferred"` for optional path hints, or `"explicit"` to require overrides for scalar JSON fields |
-| `overrides` | Column schemas keyed by qualified table and column, e.g. `"app.users.profile"` |
+| `overrides` | Column schemas keyed by qualified table and column, e.g. `"app.authors.profile"` |
 | `typeMappings` | JSON schemas keyed by SQL type, including custom extension names |
 | `serialization.bigint` | `"string"` (exact) or `"integer"` |
 | `serialization.decimal` | `"string"` (exact) or `"number"` |

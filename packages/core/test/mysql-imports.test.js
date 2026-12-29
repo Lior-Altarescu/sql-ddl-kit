@@ -4,7 +4,7 @@ import { buildSchema, generate, parse } from "sql-ddl-kit";
 
 const target = { dialect: "mysql", version: "9.7" };
 test("MySQL table storage, binary defaults and interval literals round-trip", () => {
-  const source = `CREATE TABLE docs(
+  const source = `CREATE TABLE recs(
     id INT PRIMARY KEY,
     raw VARBINARY(20) DEFAULT 0xabc,
     ok BIT(1) DEFAULT b'1',
@@ -38,13 +38,13 @@ test("MySQL table storage, binary defaults and interval literals round-trip", ()
     );
 });
 test("MySQL inline and standalone indexes retain method attributes and visibility", () => {
-  const source = `CREATE TABLE docs(
+  const source = `CREATE TABLE recs(
     title TEXT, id INT, place POINT NOT NULL /*!80003 SRID 4326 */,
     FULLTEXT KEY ft(title) WITH PARSER ngram,
     SPATIAL INDEX geo(place),
     KEY expr((id+1)) INVISIBLE
-  ); CREATE FULLTEXT INDEX ft2 ON docs(title) WITH PARSER ngram;
-  CREATE INDEX by_id ON docs(id) INVISIBLE;`;
+  ); CREATE FULLTEXT INDEX ft2 ON recs(title) WITH PARSER ngram;
+  CREATE INDEX by_id ON recs(id) INVISIBLE;`;
   const sql = generate(parse(source, target), target);
   assert.equal(generate(parse(sql, target), target), sql);
   const model = buildSchema(sql, target);

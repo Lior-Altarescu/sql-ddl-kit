@@ -3,8 +3,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { planMigration, compareSchemas, previewDDL } from "../dist/analysis.js";
 const target = { dialect: "postgresql", version: "19" };
-const before = "CREATE TABLE docs(id INT);";
-const after = "CREATE TABLE docs(id INT, label TEXT);";
+const before = "CREATE TABLE recs(id INT);";
+const after = "CREATE TABLE recs(id INT, label TEXT);";
 const snapshot = (sql) => ({
   format: "sql-ddl-kit-diff/v1",
   schema: "public",
@@ -38,7 +38,7 @@ function setup() {
       schema,
       query: async () => [
         loaded && ddl
-          ? { version: "19", name: "docs", ddl }
+          ? { version: "19", name: "recs", ddl }
           : { version: "19", name: null },
       ],
       execute: async (sql) => {
@@ -133,11 +133,11 @@ test("verification rejects out-of-scope histories before provisioning", async ()
   for (const sql of [
     "CREATE TABLE s.t(id INT);",
     "CREATE TEMPORARY TABLE t(id INT);",
-    "CREATE INDEX ix ON s.docs(id);",
-    "ALTER TABLE docs SET SCHEMA other;",
+    "CREATE INDEX ix ON s.recs(id);",
+    "ALTER TABLE recs SET SCHEMA other;",
     "CREATE EXTENSION vector;",
-    "DROP TABLE docs;",
-    "ALTER TABLE docs RENAME TO other.docs;",
+    "DROP TABLE recs;",
+    "ALTER TABLE recs RENAME TO other.recs;",
   ]) {
     await assert.rejects(
       verifyMigration(before, before + sql, target, options),
@@ -155,7 +155,7 @@ test("a missing target column or index fails even when both catalogs look identi
       verifyMigration(
         before,
         before +
-          "ALTER TABLE docs ADD COLUMN label TEXT; CREATE INDEX ix ON docs(label);",
+          "ALTER TABLE recs ADD COLUMN label TEXT; CREATE INDEX ix ON recs(label);",
         target,
         x.options,
       ),
@@ -165,7 +165,7 @@ test("a missing target column or index fails even when both catalogs look identi
 });
 test("a visible target index can be independently verified", async () => {
   const x = setup(),
-    ddl = after + "CREATE INDEX ix ON docs(label);";
+    ddl = after + "CREATE INDEX ix ON recs(label);";
   x.db.expected = x.make("expected", ddl);
   x.db.actual = x.make("actual", ddl);
   assert.equal(
@@ -174,7 +174,7 @@ test("a visible target index can be independently verified", async () => {
   );
 });
 test("rollback must restore the original catalog and optional data", async () => {
-  const dst = after + "CREATE INDEX ix ON docs(label);";
+  const dst = after + "CREATE INDEX ix ON recs(label);";
   const callback = {
     seed: async () => {},
     check: async () => true,
@@ -190,7 +190,7 @@ test("rollback must restore the original catalog and optional data", async () =>
     };
     x.db.actual.query = async () => [
       ddl
-        ? { version: "19", name: "docs", ddl }
+        ? { version: "19", name: "recs", ddl }
         : { version: "19", name: null },
     ];
     const result = verifyMigration(after, dst, target, {

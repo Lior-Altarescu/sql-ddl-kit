@@ -60,13 +60,12 @@ function pair(seed) {
       columns.push(
         "CONSTRAINT positive CHECK (amount >= " + (next ? "0" : "-1") + ")",
       );
-    let ddl =
-      "CREATE TABLE inventory(" + columns.join(", ") + ")" + engine + ";";
+    let ddl = "CREATE TABLE state_a(" + columns.join(", ") + ")" + engine + ";";
     if (mode === 5 || mode === 6 || (mode === 9 && next))
       ddl +=
         " CREATE " +
         (next && mode === 6 ? "UNIQUE " : "") +
-        "INDEX ix_inventory ON inventory(" +
+        "INDEX ix_inventory ON state_a(" +
         (next ? "amount " + direction + ",label" : "label,amount") +
         ");";
     return ddl;
@@ -80,36 +79,36 @@ async function snapshot() {
     pg
       ? `SELECT attname, format_type(atttypid,atttypmod) AS dtype,attnotnull,attgenerated,attcollation,
  pg_get_expr(adbin,adrelid) AS def FROM pg_attribute LEFT JOIN pg_attrdef ON attrelid=adrelid AND attnum=adnum
- WHERE attrelid='inventory'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum`
-      : "SHOW CREATE TABLE inventory",
+ WHERE attrelid='state_a'::regclass AND attnum>0 AND NOT attisdropped ORDER BY attnum`
+      : "SHOW CREATE TABLE state_a",
   );
   assert.ok(columns.length);
   const indexes = pg
     ? await db.query(
-        "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='inventory' ORDER BY indexname",
+        "SELECT indexdef FROM pg_indexes WHERE schemaname='public' AND tablename='state_a' ORDER BY indexname",
       )
     : [];
   const constraints = pg
     ? await db.query(
-        "SELECT conname,pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='inventory'::regclass ORDER BY conname",
+        "SELECT conname,pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conrelid='state_a'::regclass ORDER BY conname",
       )
     : [];
-  const rows = await db.query("SELECT * FROM inventory ORDER BY id");
+  const rows = await db.query("SELECT * FROM state_a ORDER BY id");
   assert.equal(rows.length, 3);
   return { columns, indexes, constraints, rows };
 }
 async function reset(ddl) {
   await db.execute(
-    "DROP TABLE IF EXISTS inventory;" +
+    "DROP TABLE IF EXISTS state_a;" +
       ddl +
-      " INSERT INTO inventory(id,label,amount) VALUES (1,'café',2.25),(2,'B',0);",
+      " INSERT INTO state_a(id,label,amount) VALUES (1,'café',2.25),(2,'B',0);",
   );
 }
 async function storage() {
   const [row] = await db.query(
     pg
-      ? "SELECT pg_relation_filenode('inventory') AS id"
-      : "SELECT TABLE_ID AS id FROM information_schema.INNODB_TABLES WHERE NAME='ddl_test/inventory'",
+      ? "SELECT pg_relation_filenode('state_a') AS id"
+      : "SELECT TABLE_ID AS id FROM information_schema.INNODB_TABLES WHERE NAME='ddl_test/state_a'",
   );
   assert.ok(row?.id);
   return row.id;
@@ -138,7 +137,7 @@ async function apply(plan) {
   }
   if (pg) {
     const locks = await db.query(
-      "SELECT mode FROM pg_locks WHERE pid=pg_backend_pid() AND relation='inventory'::regclass AND granted",
+      "SELECT mode FROM pg_locks WHERE pid=pg_backend_pid() AND relation='state_a'::regclass AND granted",
     );
     if (changes.some((c) => c.table_locks === "reads_and_writes_blocked"))
       assert.ok(locks.some((r) => r.mode === "AccessExclusiveLock"));
@@ -159,17 +158,17 @@ try {
         true,
       );
       await reset(desired);
-      await db.execute("INSERT INTO inventory(id) VALUES (3)");
+      await db.execute("INSERT INTO state_a(id) VALUES (3)");
       const expected = await snapshot();
       await reset(source);
       await apply(plan);
-      await db.execute("INSERT INTO inventory(id) VALUES (3)");
+      await db.execute("INSERT INTO state_a(id) VALUES (3)");
       assert.deepEqual(await snapshot(), expected);
       if (plan.rollbackSQL) {
         await db.execute(plan.rollbackSQL);
         const actual = await snapshot();
         await reset(source);
-        await db.execute("INSERT INTO inventory(id) VALUES (3)");
+        await db.execute("INSERT INTO state_a(id) VALUES (3)");
         assert.deepEqual(actual, await snapshot());
         reversed++;
       }

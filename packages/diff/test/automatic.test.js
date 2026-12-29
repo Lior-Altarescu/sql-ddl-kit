@@ -94,8 +94,8 @@ test("plain replacements share a statement even when no original column remains"
       ["a INT", "a INT,b TEXT"],
       ["a INT,b TEXT", "a INT"],
     ]) {
-      const current = "CREATE TABLE authors(" + source + ");";
-      const desired = "CREATE TABLE authors(" + dest + ");";
+      const current = "CREATE TABLE sources(" + source + ");";
+      const desired = "CREATE TABLE sources(" + dest + ");";
       const plan = d.compare(current, desired);
       assert.equal(plan.sql.split(";").length, 2);
       assert.equal(d.compare(current + plan.sql, desired).identical, true);

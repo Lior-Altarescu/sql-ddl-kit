@@ -12,12 +12,12 @@ import {
 const mysql = { dialect: "mysql" },
   pg = { dialect: "postgresql" };
 test("quoted keys, recursive descent, offsets and wildcards", () => {
-  assert.deepEqual(parseJsonPath('$.files[0]."a.b".path', mysql).segments, [
+  assert.deepEqual(parseJsonPath('$.files[0]."a.b".code', mysql).segments, [
     { kind: "Root" },
     { kind: "Property", name: "files" },
     { kind: "ArrayIndex", index: 0 },
     { kind: "Property", name: "a.b" },
-    { kind: "Property", name: "path" },
+    { kind: "Property", name: "code" },
   ]);
   for (const [target, raw] of [
     [mysql, "$**.a[last - 2].*[*]"],
@@ -45,16 +45,16 @@ test("SQL path arguments are distinct from ordinary string values", () => {
   );
   assert.equal(e.args[4].jsonPaths[0].raw, "$.nested");
   assert.equal(
-    parseExpression("j ->> _utf8mb4'$.path'", mysql).jsonPaths[0].segments[1]
+    parseExpression("j ->> _utf8mb4'$.code'", mysql).jsonPaths[0].segments[1]
       .name,
-    "path",
+    "code",
   );
   for (const [target, sql] of [
     [mysql, "JSON_EXTRACT(j, ?)"],
     [pg, "j #>> $1::text[]"],
     [pg, "j @? '$.a ? (@ > )'"],
     [pg, "arr[2]"],
-    [mysql, "lower('$.path')"],
+    [mysql, "lower('$.code')"],
   ])
     assert.equal(parseExpression(sql, target).jsonPaths, undefined);
 });

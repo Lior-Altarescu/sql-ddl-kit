@@ -16,10 +16,7 @@ const diff = new SchemaDiff({ dialect: "postgresql", version: "18" });
 const result = diff.compare(current, desired);
 
 console.log(result.sql);
-```
-
-```sql
-ALTER TABLE "authors" DROP COLUMN "email", ADD COLUMN "email_address" VARCHAR(80);
+// => ALTER TABLE "authors" DROP COLUMN "email", ADD COLUMN "email_address" VARCHAR(80);
 ```
 
 **This example discards the stored addresses.** The comparator matches columns by name in both dialects. Identical types, positions and index names cannot establish a rename. The result has `risk.level: "critical"`, separate drop and add entries, and `rollbackSQL: null`. For a confirmed rename, see [the explicit API](#review-a-possible-rename).
@@ -58,7 +55,7 @@ When only partition names differ, the corresponding entry in `risk.changes` has 
 
 ## MySQL migration review
 
-Version 0.3.0 adds structured plans, review-only encoding conversions and optional ALTER grouping. Version 0.3.1 improves comparisons against MySQL `SHOW CREATE TABLE`. Use core 0.3.2 or later in the 0.3 series.
+Use Diff 1.x with Core 1.x. When comparing MySQL `SHOW CREATE TABLE` output with a source definition, supply verified database defaults and review unresolved conversions.
 
 Pass options as the fourth argument to `diffSchemas(current, desired, config, options)` or the third argument to `kit.diff(current, desired, options)`. These options default to false.
 
@@ -85,8 +82,8 @@ The comparison treats quoted MySQL numeric defaults as exact decimal digits on n
 ```js
 import { diffSchemas } from "sql-ddl-kit-diff";
 
-const current = "CREATE TABLE audit(id INT) ENGINE=InnoDB ROW_FORMAT=COMPRESSED;";
-const desired = "CREATE TABLE audit(id INT, new_column INT NOT NULL) ENGINE=InnoDB ROW_FORMAT=COMPRESSED;";
+const current = "CREATE TABLE books(id INT) ENGINE=InnoDB ROW_FORMAT=COMPRESSED;";
+const desired = "CREATE TABLE books(id INT, new_column INT NOT NULL) ENGINE=InnoDB ROW_FORMAT=COMPRESSED;";
 const result = diffSchemas(current, desired, { dialect: "mysql", version: "8.4" }, {
   structuredStatements: true,
   combineCompatibleAlters: true,
@@ -147,10 +144,7 @@ const desired = "CREATE TABLE authors(id INT AUTO_INCREMENT PRIMARY KEY, email V
 
 const diff = new SchemaDiff({ dialect: "mysql", version: "8.4" });
 console.log(diff.compare(current, desired).sql);
-```
-
-```sql
-ALTER TABLE `authors` MODIFY COLUMN `id` INT AUTO_INCREMENT, ADD PRIMARY KEY (`id`);
+// => ALTER TABLE `authors` MODIFY COLUMN `id` INT AUTO_INCREMENT, ADD PRIMARY KEY (`id`);
 ```
 
 Review existing IDs for duplicates, nulls and zero values before applying this change. A single statement can still rebuild the table.
@@ -190,7 +184,7 @@ Read `result.risk.level` first. It combines possible data loss with the cost of 
 ```js
 import { diffSchemas } from "sql-ddl-kit-diff";
 
-const before = "CREATE TABLE docs (id INT PRIMARY KEY, title VARCHAR(255)) ENGINE=InnoDB;";
+const before = "CREATE TABLE books (id INT PRIMARY KEY, title VARCHAR(255)) ENGINE=InnoDB;";
 const after = before.replace("255", "50");
 const config = { dialect: "mysql", version: "8.4", sqlMode: ["STRICT_TRANS_TABLES"] };
 console.log(JSON.stringify(diffSchemas(before, after, config).risk.changes[0]));
@@ -198,7 +192,7 @@ console.log(JSON.stringify(diffSchemas(before, after, config).risk.changes[0]));
 
 ```json
 {
-  "object": "column", "table": ["docs"], "kind": "alter", "name": ["title"],
+  "object": "column", "table": ["books"], "kind": "alter", "name": ["title"],
   "level": "high",
   "reasons": ["VARCHAR narrows from 255 to 50. Strict mode rejects incompatible values. A table copy blocks writes and needs temporary storage."],
   "algorithm": "COPY",
@@ -235,10 +229,10 @@ For example, on a permanent InnoDB table an ordinary secondary index normally us
 ```js
 import { diffSchemas } from "sql-ddl-kit-diff";
 
-const source = "CREATE TABLE docs (id INT PRIMARY KEY);";
+const source = "CREATE TABLE books (id INT PRIMARY KEY);";
 const desired = source + `
-  ALTER TABLE docs ADD COLUMN flag INT;
-  CREATE INDEX by_flag ON docs(flag);
+  ALTER TABLE books ADD COLUMN flag INT;
+  CREATE INDEX by_flag ON books(flag);
 `;
 
 console.log(diffSchemas(source, desired, {
@@ -247,8 +241,8 @@ console.log(diffSchemas(source, desired, {
 ```
 
 ```sql
-ALTER TABLE "docs" ADD COLUMN "flag" INT;
-CREATE INDEX "by_flag" ON "docs" ("flag");
+ALTER TABLE "books" ADD COLUMN "flag" INT;
+CREATE INDEX "by_flag" ON "books" ("flag");
 ```
 
 `rollbackSQL` contains the inverse when supported. Otherwise it is null and `rollbackReason` explains why. A failed comparison or unsupported SQL rendering throws. Use `planMigration` to inspect structural differences when rendering fails.
@@ -261,8 +255,8 @@ Equivalent definitions can have different SQL formatting. Both dialects return t
 import { diffSchemas } from "sql-ddl-kit-diff";
 
 const result = diffSchemas(
-  "CREATE TABLE docs (id INT PRIMARY KEY);",
-  "create table docs(id int primary key)",
+  "CREATE TABLE books (id INT PRIMARY KEY);",
+  "create table books(id int primary key)",
   { dialect: "mysql", version: "8.4" }
 );
 console.log(JSON.stringify(result));
@@ -310,7 +304,7 @@ import { compareTables } from "sql-ddl-kit-diff";
 
 const config = { dialect: "mysql", version: "8.4" };
 const model = size => buildSchema(
-  `CREATE TABLE docs (id INT PRIMARY KEY, title VARCHAR(${size}));`,
+  `CREATE TABLE books (id INT PRIMARY KEY, title VARCHAR(${size}));`,
   config
 );
 const [change] = compareTables(model(120), model(60), config);
@@ -319,10 +313,7 @@ console.log(JSON.stringify({
   from: change.before.dataType.arguments,
   to: change.after.dataType.arguments
 }));
-```
-
-```json
-{"column":["title"],"from":["120"],"to":["60"]}
+// => {"column":["title"],"from":["120"],"to":["60"]}
 ```
 
 The new definition allows shorter titles. Check existing values before applying the change. The diff engine has no connection to your data.
@@ -335,23 +326,20 @@ Only use a rename mapping when you know both names refer to the same data. The t
 import { planMigration, diffSchemas } from "sql-ddl-kit-diff";
 
 const config = { dialect: "postgresql", version: "19" };
-const before = "CREATE TABLE docs(id INT PRIMARY KEY, title VARCHAR(80));";
-const after = "CREATE TABLE docs(id INT PRIMARY KEY, label VARCHAR(80));";
+const before = "CREATE TABLE books(id INT PRIMARY KEY, title VARCHAR(80));";
+const after = "CREATE TABLE books(id INT PRIMARY KEY, label VARCHAR(80));";
 const plan = planMigration(before, after, config);
 console.log(plan.summary.risk); // critical
 console.table(plan.changes.map(({ kind, risk }) => ({ kind, level: risk.level, reasons: risk.reasons })));
 console.table(plan.suggestions);
 
 // Only supply a mapping after confirming intent.
-const renames = [{ object: "column", table: ["docs"], from: "title", to: "label" }];
+const renames = [{ object: "column", table: ["books"], from: "title", to: "label" }];
 console.log(diffSchemas(before, after, config, { renames }).sql);
+// => ALTER TABLE "books" RENAME COLUMN "title" TO "label";
 ```
 
-```sql
-ALTER TABLE "docs" RENAME COLUMN "title" TO "label";
-```
-
-For a table rename, use `{ object: "table", from: ["public", "docs"], to: ["public", "editions"] }`. Column mappings use the original table name. Mappings must be one-to-one within a namespace. Occupied destinations, chains and swaps require a separate migration.
+For a table rename, use `{ object: "table", from: ["public", "books"], to: ["public", "editions"] }`. Column mappings use the original table name. Mappings must be one-to-one within a namespace. Occupied destinations, chains and swaps require a separate migration.
 
 </details>
 
@@ -393,17 +381,17 @@ For existing MySQL tables, use `introspectSchema` or provide DDL with the actual
 ```js
 import { diffSchemas } from "sql-ddl-kit-diff";
 
-const before = "CREATE TABLE docs(id INT PRIMARY KEY);";
+const before = "CREATE TABLE books(id INT PRIMARY KEY);";
 const after = `
-  CREATE TABLE docs(id INT PRIMARY KEY, flag INT);
-  CREATE INDEX by_flag ON docs(flag);
+  CREATE TABLE books(id INT PRIMARY KEY, flag INT);
+  CREATE INDEX by_flag ON books(flag);
 `;
 console.log(diffSchemas(before, after, { dialect: "postgresql", version: "19" }).sql);
 ```
 
 ```sql
-ALTER TABLE "docs" ADD COLUMN "flag" INT;
-CREATE INDEX "by_flag" ON "docs" ("flag");
+ALTER TABLE "books" ADD COLUMN "flag" INT;
+CREATE INDEX "by_flag" ON "books" ("flag");
 ```
 
 MySQL rejects MariaDB temporal definitions and UCA 14.0 collations. The diff refuses to discard history or substitute a collation. For `CREATE TABLE LIKE`, provide referenced tables in both inputs.
@@ -414,10 +402,10 @@ For a partial schema, pass parent DDL or a schema snapshot as `referenceSchema`.
 import { diffSchemas } from "sql-ddl-kit-diff";
 
 const plan = diffSchemas(
-  "CREATE TABLE t(id INT PRIMARY KEY, c INT);",
-  "CREATE TABLE t(id INT PRIMARY KEY, c INT, FOREIGN KEY(c) REFERENCES p(id));",
+  "CREATE TABLE books(id INT PRIMARY KEY, author_id INT);",
+  "CREATE TABLE books(id INT PRIMARY KEY, author_id INT, FOREIGN KEY(author_id) REFERENCES authors(id));",
   { dialect: "mysql", version: "8.4" },
-  { referenceSchema: "CREATE TABLE p(id INT PRIMARY KEY);" },
+  { referenceSchema: "CREATE TABLE authors(id INT PRIMARY KEY);" },
 );
 ```
 
@@ -590,19 +578,16 @@ import { DDLKit } from "sql-ddl-kit";
 import { diff } from "sql-ddl-kit-diff";
 
 const kit = new DDLKit({ dialect: "postgresql", version: "18" }).use(diff);
-const ddl = "CREATE TABLE docs(id INT PRIMARY KEY);";
+const ddl = "CREATE TABLE books(id INT PRIMARY KEY);";
 const current = kit.buildSchema(ddl);
-const desired = kit.buildSchema(ddl + " GRANT SELECT ON TABLE docs TO reader;");
+const desired = kit.buildSchema(ddl + " GRANT SELECT ON TABLE books TO reader;");
 const plan = kit.diff(current, desired);
 console.log(JSON.stringify({
   objects: desired.objects.map(o => o.object),
   identical: plan.identical,
   unchecked: kit.validate(desired).unvalidatedObjects
 }));
-```
-
-```json
-{"objects":["privilege"],"identical":false,"unchecked":["privilege"]}
+// => {"objects":["privilege"],"identical":false,"unchecked":["privilege"]}
 ```
 
 `schema.objects` is optional. Extended definitions are frozen with the table model. PostgreSQL inheritance exposes inherited columns to row consumers while preserving the declared column list for DDL generation. Literal seed rows expose a redacted description and row count. The source still requires `ignoreSourceInserts: true` to compare. Destination inserts are rejected. MySQL definer functions still require a matching `mysqlDefiner` in the comparison options. Stored object definitions and the original input may contain sensitive SQL.

@@ -15,17 +15,17 @@ const schema = "ddl_test";
 const open = () => connectSession(id, false, schema);
 const admin = open();
 const snapshot = () => introspectSchema(admin.query, target, schema);
-const rows = () => admin.query("SELECT id, label FROM docs ORDER BY id");
+const rows = () => admin.query("SELECT id, label FROM recs ORDER BY id");
 try {
   await admin.execute(
-    "CREATE TABLE docs(id INT PRIMARY KEY, label VARCHAR(80)) ENGINE=InnoDB",
+    "CREATE TABLE recs(id INT PRIMARY KEY, label VARCHAR(80)) ENGINE=InnoDB",
   );
-  await admin.execute("INSERT INTO docs VALUES(1,'same'),(2,'same')");
+  await admin.execute("INSERT INTO recs VALUES(1,'same'),(2,'same')");
   const original = await rows();
   const before = await snapshot();
   const after =
     before.sql +
-    "\nALTER TABLE docs ADD COLUMN flag INT; CREATE UNIQUE INDEX by_label ON docs(label);";
+    "\nALTER TABLE recs ADD COLUMN flag INT; CREATE UNIQUE INDEX by_label ON recs(label);";
   const { forwardSQL: approvedSQL } = planDeployment(before, after, target);
   const inspect = async () =>
     inspectMysqlProgress(before, after, await snapshot(), target, {
@@ -63,7 +63,7 @@ try {
   await admin.execute("DROP TABLE unexpected");
   // Resolve the conflict explicitly. A fresh catalog and data checks are
   // required even though the previous report identified a unique prefix.
-  await admin.execute("UPDATE docs SET label='changed' WHERE id=2");
+  await admin.execute("UPDATE recs SET label='changed' WHERE id=2");
   const repaired = await rows();
   const current = await snapshot();
   assert.equal(

@@ -4,10 +4,10 @@ import { compareSchemas, compareTables } from "../dist/analysis.js";
 import { buildSchema } from "sql-ddl-kit";
 for (const dialect of ["mysql", "postgresql"]) {
   const target = { dialect };
-  const base = "CREATE TABLE docs(id int primary key,title VARCHAR(40))";
+  const base = "CREATE TABLE recs(id int primary key,title VARCHAR(40))";
   const next =
     base +
-    ";ALTER TABLE docs ADD COLUMN flag int; CREATE INDEX by_flag ON docs(flag)";
+    ";ALTER TABLE recs ADD COLUMN flag int; CREATE INDEX by_flag ON recs(flag)";
   const compact = (changes) =>
     changes.map(({ object, kind, name }) => [object, kind, name]);
   test(dialect + " compares migrations by final state", () => {
@@ -22,7 +22,7 @@ for (const dialect of ["mysql", "postgresql"]) {
     assert.deepEqual(
       compareSchemas(
         base,
-        "  CREATE TABLE docs( id INT primary key, title varchar(40) );",
+        "  CREATE TABLE recs( id INT primary key, title varchar(40) );",
         target,
       ),
       [],
@@ -31,7 +31,7 @@ for (const dialect of ["mysql", "postgresql"]) {
       compareSchemas(
         base,
         base +
-          ";ALTER TABLE docs ADD COLUMN flag int;ALTER TABLE docs DROP COLUMN flag",
+          ";ALTER TABLE recs ADD COLUMN flag int;ALTER TABLE recs DROP COLUMN flag",
         target,
       ),
       [],
@@ -42,7 +42,7 @@ for (const dialect of ["mysql", "postgresql"]) {
       compact(
         compareSchemas(
           next,
-          next.replace("40", "80").replace("docs(flag)", "docs(id)"),
+          next.replace("40", "80").replace("recs(flag)", "recs(id)"),
           target,
         ),
       ),
@@ -92,26 +92,26 @@ for (const target of [
   test(target.dialect + " diff includes replayable commands", () => {
     const mysql = target.dialect === "mysql";
     const source =
-      "CREATE TABLE users(id INT PRIMARY KEY,email VARCHAR(255))" +
+      "CREATE TABLE nodes(id INT PRIMARY KEY,email VARCHAR(255))" +
       (mysql ? " ENGINE=InnoDB" : "") +
       ";";
     const desired = source.replace("255", "50");
-    const {sql,risk:assessment} = diffSchemas(source, desired, target);
+    const { sql, risk: assessment } = diffSchemas(source, desired, target);
     assert.equal(
       sql,
       mysql
-        ? "ALTER TABLE `users` MODIFY COLUMN `email` VARCHAR(50);"
-        : 'ALTER TABLE "users" ALTER COLUMN "email" TYPE VARCHAR(50);',
+        ? "ALTER TABLE `nodes` MODIFY COLUMN `email` VARCHAR(50);"
+        : 'ALTER TABLE "nodes" ALTER COLUMN "email" TYPE VARCHAR(50);',
     );
     assert.equal(diffSchemas(source + sql, desired, target).sql, "");
-    assert.equal(assessment.changes.length,1);
+    assert.equal(assessment.changes.length, 1);
     const { risk } = compareSchemas(source, desired, target)[0];
     if (mysql) assert.equal(risk.algorithm, "COPY");
     else assert.equal(risk.table_rewrite, true);
     assert.ok(!((mysql ? "table_rewrite" : "algorithm") in risk));
     const indexed =
       source +
-      "ALTER TABLE users ADD COLUMN active INT;CREATE INDEX by_active ON users(active);";
+      "ALTER TABLE nodes ADD COLUMN active INT;CREATE INDEX by_active ON nodes(active);";
     assert.match(
       diffSchemas(source, indexed, target).sql,
       /^ALTER TABLE .*ADD COLUMN .*;\nCREATE INDEX /,

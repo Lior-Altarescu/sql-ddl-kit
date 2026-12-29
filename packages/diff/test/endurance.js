@@ -23,13 +23,17 @@ for (let i = 0; i < 11000; i++) {
   const target = targets[i % 2],
     table = "document_" + i;
   const source =
-    "CREATE TABLE " + table + "(id INT PRIMARY KEY, path VARCHAR(100));";
-  const next = source + "CREATE INDEX lookup_" + i + " ON " + table + "(path);";
+    "CREATE TABLE " + table + "(id INT PRIMARY KEY, label VARCHAR(100));";
+  const next =
+    source + "CREATE INDEX lookup_" + i + " ON " + table + "(label);";
   const plan = planDeployment(source, next, target);
   assert.ok(plan.rollbackSQL);
   const applied = source + plan.forwardSQL;
   assert.deepEqual(compareSchemas(applied, next, target), []);
-  assert.deepEqual(compareSchemas(applied + plan.rollbackSQL, source, target), []);
+  assert.deepEqual(
+    compareSchemas(applied + plan.rollbackSQL, source, target),
+    [],
+  );
   const narrow = source.replace("VARCHAR(100)", "VARCHAR(50)");
   const dirty = i % 4 < 2;
   const report = await runPreflight(source, narrow, target, async () => [

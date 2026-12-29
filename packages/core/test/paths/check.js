@@ -82,7 +82,10 @@ const cases = pg
       ["attributes #>> '{files,0,a.b}'", "first"],
       ["attributes #>> ARRAY['files','1','a.b']::text[]", "second"],
       ["jsonb_extract_path_text(attributes,'files','0','a.b')", "first"],
-      ["jsonb_path_query_first(attributes, '$.files[last].\"a.b\"')", '"second"'],
+      [
+        "jsonb_path_query_first(attributes, '$.files[last].\"a.b\"')",
+        '"second"',
+      ],
       ["attributes['files'][0]['a.b']", '"first"'],
     ]
   : [
@@ -178,11 +181,11 @@ console.log(
 const nested = pg
   ? `metadata #>> '{files,0,a.b}'`
   : `JSON_UNQUOTE(JSON_EXTRACT(metadata,'$.files[0]."a.b"'))`;
-const extra = `CREATE TABLE nested_docs(metadata ${pg ? "jsonb" : "JSON"}, extracted VARCHAR(80) GENERATED ALWAYS AS (${nested}) STORED);
-CREATE INDEX by_extracted ON nested_docs(extracted);`;
+const extra = `CREATE TABLE nested_rows(metadata ${pg ? "jsonb" : "JSON"}, extracted VARCHAR(80) GENERATED ALWAYS AS (${nested}) STORED);
+CREATE INDEX by_extracted ON nested_rows(extracted);`;
 const graph = buildSchema(extra, target).dependencyGraph;
 const downstream = graph.dependentsOf(
-  graph.column("nested_docs", "metadata").id,
+  graph.column("nested_rows", "metadata").id,
 );
 assert.deepEqual(
   downstream.slice(-2).map((n) => n.name),
@@ -193,7 +196,7 @@ assert.deepEqual(selected, ["first"]);
 assert.equal(
   sql(
     extra +
-      `INSERT INTO nested_docs(metadata) VALUES ('${JSON.stringify(doc)}'); SELECT extracted FROM nested_docs;`,
+      `INSERT INTO nested_rows(metadata) VALUES ('${JSON.stringify(doc)}'); SELECT extracted FROM nested_rows;`,
   ),
   selected[0],
 );

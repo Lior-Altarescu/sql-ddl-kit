@@ -85,21 +85,21 @@ await assert.rejects(
   /Catalog mismatch/,
 );
 if (!pg) {
-  const src = "CREATE TABLE events(id INT PRIMARY KEY) ENGINE=InnoDB;";
+  const src = "CREATE TABLE ranges(id INT PRIMARY KEY) ENGINE=InnoDB;";
   const dst =
-    "CREATE TABLE events(id INT PRIMARY KEY) ENGINE=InnoDB COMMENT='migrated' PARTITION BY RANGE(id)(PARTITION p0 VALUES LESS THAN (10),PARTITION p1 VALUES LESS THAN MAXVALUE);";
+    "CREATE TABLE ranges(id INT PRIMARY KEY) ENGINE=InnoDB COMMENT='migrated' PARTITION BY RANGE(id)(PARTITION p0 VALUES LESS THAN (10),PARTITION p1 VALUES LESS THAN MAXVALUE);";
   const sql = previewDDL(src, dst, target);
-  run(src + "INSERT INTO events VALUES (42);" + sql);
-  assert.equal(run("SELECT id FROM events PARTITION(p1);"), "42");
+  run(src + "INSERT INTO ranges VALUES (42);" + sql);
+  assert.equal(run("SELECT id FROM ranges PARTITION(p1);"), "42");
   assert.equal(
     run(
-      "SELECT table_comment FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='events';",
+      "SELECT table_comment FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name='ranges';",
     ),
     "migrated",
   );
   const noParts = dst.slice(0, dst.indexOf(" PARTITION BY")) + ";";
   run(previewDDL(dst, noParts, target));
-  assert.equal(run("SELECT id FROM events;"), "42");
+  assert.equal(run("SELECT id FROM ranges;"), "42");
 }
 console.log(
   dialect,

@@ -2,6 +2,8 @@
 
 Start with [your first table](getting-started.md) for an offline walkthrough. The JavaScript examples use Node.js 22+ and ES modules.
 
+[Upgrade from 0.x and review 1.x compatibility](migration-1.md).
+
 ## Follow a schema change
 
 1. [Inspect tables and keys](schema-builder.md) with [Core](../packages/core/README.md). Trace a [JSON field to its index](dependency-graph.md).

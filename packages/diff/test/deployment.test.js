@@ -5,8 +5,8 @@ import {
   previewDDL,
   compareSchemas,
 } from "../dist/analysis.js";
-const a = "CREATE TABLE docs(id INT PRIMARY KEY, title VARCHAR(50));";
-const b = a + "CREATE INDEX ix ON docs(title);";
+const a = "CREATE TABLE recs(id INT PRIMARY KEY, title VARCHAR(50));";
+const b = a + "CREATE INDEX ix ON recs(title);";
 for (const target of [
   { dialect: "postgresql", version: "19" },
   { dialect: "mysql", version: "26.10" },
@@ -24,23 +24,23 @@ for (const target of [
       assert.equal(planDeployment(a, a, target).rollbackSQL, "");
       const add = planDeployment(
         a,
-        a + "ALTER TABLE docs ADD COLUMN x INT;",
+        a + "ALTER TABLE recs ADD COLUMN x INT;",
         target,
       );
       assert.equal(add.rollbackSQL, null);
       assert.ok(add.rollbackReason);
       const renamed =
-        "CREATE TABLE articles(id INT PRIMARY KEY, label VARCHAR(50));";
+        "CREATE TABLE texts(id INT PRIMARY KEY, label VARCHAR(50));";
       const r = planDeployment(a, renamed, target, {
         renames: [
-          { object: "table", from: ["docs"], to: ["articles"] },
-          { object: "column", table: ["docs"], from: "title", to: "label" },
+          { object: "table", from: ["recs"], to: ["texts"] },
+          { object: "column", table: ["recs"], from: "title", to: "label" },
         ],
       });
       assert.equal(previewDDL(a + r.forwardSQL + r.rollbackSQL, a, target), "");
       const col = planDeployment(a, a.replace("title", "label"), target, {
         renames: [
-          { object: "column", table: ["docs"], from: "title", to: "label" },
+          { object: "column", table: ["recs"], from: "title", to: "label" },
         ],
       });
       assert.match(col.rollbackSQL, /RENAME COLUMN/);
@@ -83,10 +83,10 @@ test("projection keeps physical order intact, including embedded quotes", () => 
   assert.equal(
     columnOrderQuery(
       a,
-      "CREATE TABLE docs(title VARCHAR(50),id INT PRIMARY KEY);",
+      "CREATE TABLE recs(title VARCHAR(50),id INT PRIMARY KEY);",
       { dialect: "mysql" },
     ),
-    "SELECT `title`, `id` FROM `docs`;",
+    "SELECT `title`, `id` FROM `recs`;",
   );
   assert.throws(() => columnOrderQuery(a, b, t), /column order/);
 });

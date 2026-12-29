@@ -69,8 +69,10 @@ need Gitleaks and Bash. The hook test also uses OpenSSL to create fake data.
 
 Run `npm run test:docs` with Node 26 from the workspace root. The check runs
 each `js` or `javascript` fence in a separate ESM process from that directory.
-Use self-contained snippets and import `sql-ddl-kit` by name. Put example
-output in a `json` or `text` fence directly after its example. Print JSON with
+Use self-contained snippets and import `sql-ddl-kit` by name. For a one-line
+result, end the example with a comment like `// => RESERVED_SYSTEM_COLUMN`.
+Put multi-line output in a separate `json`, `text` or `sql` fence immediately
+after the example. Print JSON with
 `console.log(JSON.stringify(value))`. Comparisons ignore JSON formatting and
 object key order. Use `text` for non-executable fragments.
 

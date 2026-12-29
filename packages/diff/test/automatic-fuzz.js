@@ -21,7 +21,7 @@ function verify(i) {
   const width = 32 + (code % 300);
   const q = pg ? '"' : "`";
   const table = (cols) =>
-    "CREATE TABLE accounts(id INT PRIMARY KEY," +
+    "CREATE TABLE entities(id INT PRIMARY KEY," +
     cols +
     ")" +
     (pg ? "" : " ENGINE=InnoDB CHARSET=utf8mb4") +
@@ -55,7 +55,7 @@ function verify(i) {
   );
   const indexed = mode === 6;
   const index = (n) =>
-    indexed ? "CREATE INDEX ix ON accounts(" + n + ");" : "";
+    indexed ? "CREATE INDEX ix ON entities(" + n + ");" : "";
   const a = source + index(from),
     b = desired + index(other);
   const client = clients[k];

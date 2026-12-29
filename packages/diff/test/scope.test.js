@@ -10,12 +10,12 @@ for (const target of [pg, mysql]) {
     target.dialect +
       " refuses to turn qualification drift into a table rebuild",
     () => {
-      const a = "CREATE TABLE users(id INT);",
-        b = "CREATE TABLE public.users(id INT);";
+      const a = "CREATE TABLE nodes(id INT);",
+        b = "CREATE TABLE public.nodes(id INT);";
       assert.throws(() => plan(a, b, target), /qualification/);
       assert.throws(() => plan(b, a, target), /qualification/);
       assert.equal(
-        plan(a, a + "CREATE TABLE app.logs(id int);", target).startsWith(
+        plan(a, a + "CREATE TABLE app.ranges(id int);", target).startsWith(
           "CREATE TABLE",
         ),
         true,
@@ -27,10 +27,10 @@ for (const target of [pg, mysql]) {
       " qualified foreign keys use the correct same-named parent",
     () => {
       const a =
-        "CREATE TABLE red.users(id INT); CREATE TABLE blue.users(id INT); CREATE TABLE blue.books(u INT);";
+        "CREATE TABLE red.nodes(id INT); CREATE TABLE blue.nodes(id INT); CREATE TABLE blue.edges(u INT);";
       const b =
         a +
-        "ALTER TABLE blue.books ADD CONSTRAINT fk FOREIGN KEY(u) REFERENCES red.users(id);CREATE UNIQUE INDEX ux ON red.users(id); CREATE UNIQUE INDEX ux ON blue.users(id);";
+        "ALTER TABLE blue.edges ADD CONSTRAINT fk FOREIGN KEY(u) REFERENCES red.nodes(id);CREATE UNIQUE INDEX ux ON red.nodes(id); CREATE UNIQUE INDEX ux ON blue.nodes(id);";
       const ddl = plan(a, b, target);
       const idx = ddl
         .split("\n")

@@ -50,10 +50,7 @@ const validate = new Ajv2020().compile(schemas.authors);
 const complete = validate({ id: 7, email: null });
 const missing = validate({ id: 7 });
 console.log(JSON.stringify({ complete, missing, reason: validate.errors[0].keyword }));
-```
-
-```json
-{ "complete": true, "missing": false, "reason": "required" }
+// => { "complete": true, "missing": false, "reason": "required" }
 ```
 
 ## Preserve exact values
@@ -69,10 +66,7 @@ const { schemas } = generator.generate(
 );
 const fields = schemas.books.properties;
 console.log(JSON.stringify({ id: fields.id.type, total: fields.total.type }));
-```
-
-```json
-{ "id": "string", "total": "string" }
+// => { "id": "string", "total": "string" }
 ```
 
 ## Follow a migration
@@ -87,10 +81,7 @@ const { schemas } = generateJsonSchema(`
   ALTER TABLE authors ADD COLUMN email TEXT;
 `, { dialect: "postgresql", version: "18" });
 console.log(JSON.stringify(schemas.authors.properties.email));
-```
-
-```json
-{ "type": ["string", "null"] }
+// => { "type": ["string", "null"] }
 ```
 
 ## Supported databases and limits
@@ -98,3 +89,5 @@ console.log(JSON.stringify(schemas.authors.properties.email));
 MySQL 8.4, 9.7, 26.7 and 26.10 · PostgreSQL 18 and 19. Complete rows include identity, defaulted and generated columns. Define a separate schema for partial updates. Inspect `diagnostics` for conversion limits. The database still enforces unique indexes, foreign keys and constraints that depend on other rows.
 
 [Conversion options and limits](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/row-schemas.md) · [Core parser](https://www.npmjs.com/package/sql-ddl-kit) · [Migration previews](https://www.npmjs.com/package/sql-ddl-kit-diff) · [Shared types](https://www.npmjs.com/package/sql-ddl-kit-types)
+
+[Upgrade to 1.0 and review compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-1.md)

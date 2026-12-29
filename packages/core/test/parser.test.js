@@ -10,44 +10,44 @@ for (const [dialect, versions] of Object.entries({
   const sql = readFileSync(new URL(dialect + ".sql", import.meta.url), "utf8");
   for (const version of versions)
     test(dialect + " " + version, () => {
-      const [accounts, books, add, rename, remove, drop] = parse(sql, {
+      const [entities, nodes, add, rename, remove, drop] = parse(sql, {
         dialect,
         version,
       });
-      assert.equal(accounts.columns[1].constraints[1].kind, "Unique");
-      assert.deepEqual(books.columns[2].dataType.arguments, ["10", "2"]);
+      assert.equal(entities.columns[1].constraints[1].kind, "Unique");
+      assert.deepEqual(nodes.columns[2].dataType.arguments, ["10", "2"]);
       assert.equal(
-        books.columns[3].constraints[0].expression,
+        nodes.columns[3].constraints[0].expression,
         "round(amount * 0.2, 2)",
       );
-      assert.equal(books.constraints[0].name, "positive");
+      assert.equal(nodes.constraints[0].name, "positive");
       const fk =
         dialect === "mysql"
-          ? books.constraints[1]
-          : books.columns[1].constraints[0];
-      assert.deepEqual(fk.table, accounts.name);
+          ? nodes.constraints[1]
+          : nodes.columns[1].constraints[0];
+      assert.deepEqual(fk.table, entities.name);
       assert.equal(fk.actions, "ON DELETE CASCADE");
       assert.equal(add.actions[1].column.constraints[0].expression, "0");
       assert.equal(rename.actions[0].to, "details");
       assert.equal(remove.actions[0].name, "priority");
-      assert.deepEqual(drop.names, [books.name, accounts.name]);
+      assert.deepEqual(drop.names, [nodes.name, entities.name]);
       if (dialect === "mysql") {
-        assert.equal(accounts.options.CHARSET, "utf8mb4");
+        assert.equal(entities.options.CHARSET, "utf8mb4");
         assert.equal(
-          accounts.columns[2].dataType.arguments[1],
+          entities.columns[2].dataType.arguments[1],
           "'closed, archived'",
         );
       } else {
-        assert.deepEqual(accounts.name, ["public", "Accounts"]);
+        assert.deepEqual(entities.name, ["public", "Entities"]);
         assert.equal(
-          accounts.columns[0].constraints[0].generation,
+          entities.columns[0].constraints[0].generation,
           "by default",
         );
         assert.equal(
-          accounts.columns[2].constraints[0].expression,
+          entities.columns[2].constraints[0].expression,
           "'{}'::text[]",
         );
-        assert.equal(accounts.columns[3].constraints[0].expression, "now()");
+        assert.equal(entities.columns[3].constraints[0].expression, "now()");
       }
     });
 }

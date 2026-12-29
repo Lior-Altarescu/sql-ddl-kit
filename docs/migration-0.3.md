@@ -14,7 +14,7 @@ import { jsonSchema } from "sql-ddl-kit-json-schema";
 const kit = new DDLKit({ dialect: "postgresql", version: "18" })
   .use(diff)
   .use(jsonSchema);
-const source = `CREATE TABLE products(
+const source = `CREATE TABLE books(
   price INT, tax INT,
   total INT GENERATED ALWAYS AS (price + tax) STORED
 );`;
@@ -23,7 +23,7 @@ const desired = kit.buildSchema(
 );
 const plan = kit.diff(source, desired);
 const read = kit.jsonSchema(desired, { includeGeneratedExpressions: true });
-const total = read.schemas.products.properties.total;
+const total = read.schemas.books.properties.total;
 console.log(plan.sql);
 console.log(plan.risk.level, plan.risk.changes[0].table_rewrite);
 console.log(total["x-sql-generated"].dependencies.join(", "));
@@ -31,7 +31,7 @@ console.log(kit.diff(source + plan.sql, desired).identical);
 ```
 
 ```text
-ALTER TABLE "products" ALTER COLUMN "total" SET EXPRESSION AS ("price" + coalesce("tax", 0));
+ALTER TABLE "books" ALTER COLUMN "total" SET EXPRESSION AS ("price" + coalesce("tax", 0));
 high true
 price, tax
 true

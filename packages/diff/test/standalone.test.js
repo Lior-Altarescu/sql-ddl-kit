@@ -17,8 +17,8 @@ for (const [dialect, versions] of [
         const client = new SchemaDiff(config);
         config.dialect = "invalid";
         const current =
-          "CREATE TABLE authors(id INT PRIMARY KEY,email VARCHAR(80));";
-        const desired = current + "CREATE INDEX ix_email ON authors(email);";
+          "CREATE TABLE sources(id INT PRIMARY KEY,email VARCHAR(80));";
+        const desired = current + "CREATE INDEX ix_email ON sources(email);";
         assert.deepEqual(
           client.compare(current, desired),
           diffSchemas(current, desired, { dialect, version }),

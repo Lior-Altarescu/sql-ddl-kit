@@ -14,7 +14,7 @@ const programs = ["TRIGGER", "EVENT", "PROCEDURE", "FUNCTION"].map(
     kind,
     program_name: "obj" + i,
     owner_name: "owner@localhost",
-    relation_name: "docs",
+    relation_name: "recs",
     timing_name: "BEFORE",
     event_name: "INSERT",
     position_no: 1,
@@ -24,9 +24,9 @@ function query(list = programs, override = {}) {
   return async (sql) => {
     if (sql.startsWith("SELECT 'TRIGGER'")) return list;
     if (sql.startsWith("SELECT"))
-      return [{ version: t.version, name: "docs", kind: "TRIGGER" }];
+      return [{ version: t.version, name: "recs", kind: "TRIGGER" }];
     if (sql.startsWith("SHOW CREATE TABLE"))
-      return [{ Table: "docs", "Create Table": "CREATE TABLE docs(id INT)" }];
+      return [{ Table: "recs", "Create Table": "CREATE TABLE recs(id INT)" }];
     const kind = sql.split(" ")[2];
     const name = list.find((p) => p.kind === kind).program_name;
     const label = kind[0] + kind.slice(1).toLowerCase();
@@ -50,7 +50,7 @@ test("MySQL catalogs preserve unmanaged definitions and report changes for revie
   const a = await read(query());
   assert.equal(reviewMysqlCatalog(a, a, t).identical, true);
   const b = structuredClone(a);
-  b.snapshot.sql = "CREATE TABLE docs(id INT, v INT);";
+  b.snapshot.sql = "CREATE TABLE recs(id INT, v INT);";
   b.programs[1].definer = "new@localhost";
   assert.throws(() => reviewMysqlCatalog(a, b, t), /header/);
   b.programs[1].create = b.programs[1].create.replace("`owner`", "`new`");

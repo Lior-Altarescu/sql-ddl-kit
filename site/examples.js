@@ -16,7 +16,7 @@ CREATE TABLE books (
   price DECIMAL(10,2) NOT NULL,
   FOREIGN KEY (author_id) REFERENCES authors(id)
 );`;
-  const item = `CREATE TABLE inventory (
+  const item = `CREATE TABLE book_stock (
   price DECIMAL(9,2) NOT NULL,
   quantity INT NOT NULL
 );`;
