@@ -4,7 +4,7 @@ import { pathToFileURL } from "node:url";
 import { approve } from "./release-gates.mjs";
 
 // Last manually versioned tree. Only verified releases advance these cursors.
-const initialTree = "74fd08f899262a1a475a723378b859fb278f906a";
+const initialTree = "c25c6e7d01f208c4fad017d35c4d7bf976805748";
 export const order = ["types", "core", "json-schema", "diff"];
 const parent = { core: "types", diff: "core", "json-schema": "core" };
 const git = (...args) =>
