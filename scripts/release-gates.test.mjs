@@ -247,3 +247,60 @@ test("require successful CodeQL analyses at the release revision and no serious 
     /node scripts\/check-codeql.mjs/,
   );
 });
+
+import { verifySource } from "./provenance.mjs";
+
+test("attestations must match the package, workflow, archive and main revision", () => {
+  const repository = "https://github.com/Lior-Altarescu/sql-ddl-kit";
+  const ref = "refs/heads/main";
+  const sha = "a".repeat(40);
+  const version = "1.0.0";
+  for (const suffix of ["", "-types", "-diff", "-json-schema"]) {
+    const name = "sql-ddl-kit" + suffix;
+    const statement = {
+      subject: [
+        {
+          name: "pkg:npm/" + name + "@" + version,
+          digest: { sha512: "archive" },
+        },
+      ],
+      predicate: {
+        buildDefinition: {
+          externalParameters: {
+            workflow: {
+              ref,
+              repository,
+              path: ".github/workflows/publish" + suffix + ".yml",
+            },
+          },
+          resolvedDependencies: [
+            {
+              uri: "git+" + repository + "@" + ref,
+              digest: { gitCommit: sha },
+            },
+          ],
+        },
+      },
+    };
+    const payload = Buffer.from(JSON.stringify(statement)).toString("base64");
+    const data = {
+      attestations: [
+        {
+          predicateType: "https://slsa.dev/provenance/v1",
+          bundle: { dsseEnvelope: { payload } },
+        },
+      ],
+    };
+    verifySource(data, name, version, "archive", sha);
+    assert.throws(() => verifySource(data, name, version, "other", sha));
+    assert.throws(() =>
+      verifySource(data, name, version, "archive", "b".repeat(40)),
+    );
+    assert.throws(() =>
+      verifySource(data, name + "-other", version, "archive", sha),
+    );
+    assert.throws(() =>
+      verifySource({ attestations: [] }, name, version, "archive", sha),
+    );
+  }
+});
