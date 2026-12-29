@@ -90,10 +90,11 @@ try {
     join(cwd, "node_modules/sql-ddl-kit-types/README.md"),
     "utf8",
   );
-  const examples = [...readme.matchAll(/^```ts\n([\s\S]*?)^```$/gm)];
-  assert.equal(examples.length, 2);
+  const pages = readme + "\n" + readFileSync("../../README.md", "utf8");
+  const examples = [...pages.matchAll(/^```ts\n([\s\S]*?)^```$/gm)];
+  assert.equal(examples.length, 3);
   for (const example of examples) {
-    const expected = readme
+    const expected = pages
       .slice(example.index + example[0].length)
       .match(/^\s*```text\n([\s\S]*?)\n```/);
     assert.ok(expected);
