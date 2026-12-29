@@ -77,11 +77,11 @@ const descriptions = {
   "kit-plan":
     "Configure a reusable DDLKit instance with database settings, shared TypeScript contracts and plugins.",
   "migration-0.2":
-    "Move from SQL DDL Kit 0.1 to 0.2 and update configuration, imports and JSON Schema integration.",
+    "Combine the diff and JSON Schema plugins to validate a bookstore table, describe rows and preview SQL with one DDLKit instance.",
   "migration-0.3":
-    "Update generated column tooling for SQL DDL Kit 0.3 and review changes to type inference and diagnostics.",
+    "Review a generated price formula and compare the work MySQL and PostgreSQL perform when tax handling changes.",
   "migration-1":
-    "Upgrade SQL DDL Kit packages from 0.x to 1.x and review compatibility, target versions and public API changes.",
+    "Choose SQL DDL Kit packages for your project, install them with npm and verify the shared schema model before deployment.",
   migrations:
     "Replay a sequence of DDL statements offline to inspect the resulting tables and diagnose migration errors.",
   mysql:

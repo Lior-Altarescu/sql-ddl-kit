@@ -88,5 +88,3 @@ console.log(JSON.stringify(schemas.authors.properties.email)); // => { "type": [
 MySQL 8.4, 9.7, 26.7 and 26.10 · PostgreSQL 18 and 19. Complete rows include identity, defaulted and generated columns. Define a separate schema for partial updates. Inspect `diagnostics` for conversion limits. The database still enforces unique indexes, foreign keys and constraints that depend on other rows.
 
 [Conversion options and limits](https://lior-altarescu.github.io/sql-ddl-kit/guides/row-schemas.html) · [Core parser](https://www.npmjs.com/package/sql-ddl-kit) · [Migration previews](https://www.npmjs.com/package/sql-ddl-kit-diff) · [Shared types](https://www.npmjs.com/package/sql-ddl-kit-types)
-
-[Upgrade to 1.0 and review compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/migration-1.html)

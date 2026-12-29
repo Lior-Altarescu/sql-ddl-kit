@@ -2,7 +2,7 @@
 
 Start with [your first table](getting-started.md) for an offline walkthrough. The JavaScript examples use Node.js 22+ and ES modules.
 
-[Upgrade from 0.x and review 1.x compatibility](migration-1.md).
+[Install the packages you need](migration-1.md) or [combine plugins](migration-0.2.md) to work with one schema model.
 
 ## Follow a schema change
 
@@ -43,6 +43,4 @@ For a worked example across packages, follow [a change to a generated price colu
 
 Use the [public API](../packages/core/API.md) for exported types and functions, the [dialect reference](dialect-reference.md) for detailed rules and the [verification report](../packages/core/VERIFICATION.md) for live database comparisons. For an API change, review the [compatibility policy](../packages/core/COMPATIBILITY.md).
 
-## Upgrades and releases
-
-[Shared model migration](migration-0.2.md) · [Core 0.3 migration](migration-0.3.md) · [Changelog](../CHANGELOG.md) · [Release process](../RELEASING.md)
+[Changelog](../CHANGELOG.md) · [Release process](../RELEASING.md)

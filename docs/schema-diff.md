@@ -154,7 +154,7 @@ Review existing IDs for duplicates, nulls and zero values before applying this c
 
 ## Changing a generated column
 
-When a PostgreSQL generated column keeps its type and storage mode, the planner can emit `SET EXPRESSION AS`. A stored formula change rewrites the table. A virtual formula change updates metadata. Both require an exclusive table lock. The equivalent MySQL InnoDB change uses `MODIFY COLUMN` and can copy the table even for a virtual column. Inspect [a pricing example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-0.3.md) before deploying.
+When a PostgreSQL generated column keeps its type and storage mode, the planner can emit `SET EXPRESSION AS`. A stored formula change rewrites the table. A virtual formula change updates metadata. Both require an exclusive table lock. The equivalent MySQL InnoDB change uses `MODIFY COLUMN` and can copy the table even for a virtual column. Inspect [a pricing example](migration-0.3.md) before deploying.
 
 ## Read a plan
 
@@ -685,7 +685,7 @@ Check the top-level `identical` flag. The `tables` preview covers relations only
 - Routine signatures distinguish overloads. Review function and procedure bodies, `SECURITY DEFINER`, per-routine settings, user trigger definitions and enablement.
 - Inspect row security flags, policy commands, roles, predicates, owners, access lists and schema-local default privileges. This inventory excludes cluster role membership, global defaults and effective permission evaluation.
 - Sequence metadata records ownership, integer type, bounds, start, increment, cache, persistence and cycle. Large numbers are strings. Extended snapshots keep the integer and `nextval` default for serial columns so a sequence option change stays separate from the column. Runtime counter changes do not create drift. Use explicit sequence DDL for planned changes and check live values separately before changing bounds.
-- Enum order, domain constraints and defaults, composite fields, ranges, extension versions and index definitions are compared. Install and upgrade extensions separately. The report does not resolve every cross-schema dependency or support every server object.
+- Enum order, domain constraints and defaults, composite fields, ranges, extension versions and index definitions are compared. Manage extension installation and version changes separately. The report does not resolve every cross-schema dependency or support every server object.
 - Catalog definitions can vary with search paths or formatting. Treat differences as review findings. The library never applies security changes or runs captured programs.
 
 Run `DIFF_SUITES="pg-convergence-live pg-catalog-live" bash packages/diff/test/live.sh postgres:18 postgres:19` from the repository root after building. The live suites check repeated comparisons, populated tables, restricted roles, sequence continuity and program behavior in disposable databases.

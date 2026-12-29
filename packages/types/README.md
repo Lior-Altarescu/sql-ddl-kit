@@ -69,5 +69,3 @@ Types disappear at runtime. Validate untrusted configuration before using it. Re
 [Core](https://www.npmjs.com/package/sql-ddl-kit) re-exports the shared declarations. Import operation-specific results from [Diff](https://www.npmjs.com/package/sql-ddl-kit-diff) or [JSON Schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema).
 
 [Integration example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) · [Compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/compatibility.html)
-
-[Upgrade to 1.0 and review compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/migration-1.html)
