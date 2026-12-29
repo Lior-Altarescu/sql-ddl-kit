@@ -66,9 +66,11 @@ const paintCurrent = editor(
   get("before-paint"),
   get("before-position"),
 );
-function cancel(stop = true) {
-  clearTimeout(timeout);
-  if (stop || copy.disabled) {
+function cancel() {
+  // Only interrupt outstanding work. An idle worker can reuse its loaded modules.
+  if (timeout !== undefined) {
+    clearTimeout(timeout);
+    timeout = undefined;
     worker?.terminate();
     worker = null;
   }
@@ -78,6 +80,7 @@ function cancel(stop = true) {
 }
 function render({ value, error, risk, columns }) {
   clearTimeout(timeout);
+  timeout = undefined;
   output.classList.toggle("error", !!error);
   result =
     error ??
@@ -118,17 +121,19 @@ function render({ value, error, risk, columns }) {
   }
 }
 function run() {
-  cancel(false);
+  cancel();
   status.textContent = "Analyzing…";
   const w = (worker ??= new Worker("./worker.js", { type: "module" }));
   w.onmessage = (e) => {
     if (worker === w) render(e.data);
   };
   w.onerror = () => {
-    if (worker === w)
+    if (worker === w) {
+      worker = null;
       render({
         error: "Could not load the SQL tools. Reload this page and try again.",
       });
+    }
   };
   timeout = setTimeout(() => {
     cancel();
