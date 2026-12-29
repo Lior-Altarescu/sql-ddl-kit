@@ -1,6 +1,46 @@
-# Resolve PostgreSQL objects and domains
+# SQL DDL Kit for PostgreSQL
 
 Choose PostgreSQL `18` or `19`. Use qualified identifier arrays for objects outside the default schema. With an exported catalog, match the role, search path and server major version used by the application.
+
+## Add an order status
+
+Use the same package commands and APIs as the [MySQL](mysql.md) walkthrough. The database configuration and SQL follow PostgreSQL conventions. Here the database generates the order ID and the new column allows existing rows to keep a null status.
+
+```sh
+npm install sql-ddl-kit sql-ddl-kit-diff sql-ddl-kit-json-schema
+```
+
+```js
+import { buildSchema } from "sql-ddl-kit";
+import { diffSchemas } from "sql-ddl-kit-diff";
+import { generateJsonSchema } from "sql-ddl-kit-json-schema";
+
+const target = { dialect: "postgresql", version: "18" };
+const before = "CREATE TABLE books (id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY);";
+const after = before.replace("PRIMARY KEY", "PRIMARY KEY, status VARCHAR(12)");
+
+const books = buildSchema(after, target).getTable("books");
+console.log(books.columns.map(c => c.name).join(", "));
+console.log(diffSchemas(before, after, target).sql);
+console.log(generateJsonSchema(after, target).schemas.books.required.join(", "));
+```
+
+```text
+id, status
+ALTER TABLE "books" ADD COLUMN "status" VARCHAR(12);
+id, status
+```
+
+The first line lists the columns after the change. The last lists the properties required in an exported row. A complete row includes `status` even when its value is `null`.
+
+## What to check by package
+
+| Package | PostgreSQL considerations |
+| --- | --- |
+| [Core](../packages/core/README.md) | Match the search path, domains and [installed extensions](extensions.md) when resolving names. |
+| [Diff](schema-diff.md#postgresql-18-and-19-catalog-comparison) | Review identity settings separately from live counters. Use `introspectPostgresCatalog` to include triggers, routine signatures, policies and grants. |
+| [JSON Schema](row-schemas.md#postgresql-migrations) | Include generated and identity fields in a complete row. Verify numeric precision and any custom type mappings. |
+| [Types](../packages/types/README.md) | Use `PostgreSQLConfig` for PostgreSQL-specific settings and catalog information. |
 
 ## Separate a valid definition from a valid value
 

@@ -18,6 +18,8 @@
 
 ## Examples
 
+Follow one change to an books table. Each example runs independently.
+
 <details>
 <summary><strong>Core</strong> · Which columns exist after the migration?</summary>
 
@@ -123,6 +125,6 @@ status
 
 </details>
 
-**Node.js** 22+ · **MySQL** 8.4, 9.7, 26.7, 26.10 · **PostgreSQL** 18, 19
+**Node.js** 22+ · [**MySQL**](docs/mysql.md) 8.4, 9.7, 26.7, 26.10 · [**PostgreSQL**](docs/postgresql.md) 18, 19
 
 [Benchmarks](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/performance.md) · [Verification](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/VERIFICATION.md) · [Contributing](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/CONTRIBUTING.md)

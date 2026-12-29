@@ -1,6 +1,46 @@
-# Match the MySQL session
+# SQL DDL Kit for MySQL
 
 Choose `8.4`, `9.7`, `26.7` or `26.10`. Pin the target's initial session settings when replaying a dump. A mode change can alter how the lexer reads quotes or how the analyzer types arithmetic.
+
+## Add an order status
+
+Use the same package commands and APIs as the [PostgreSQL](postgresql.md) walkthrough. The database configuration and SQL follow MySQL conventions. Here the database generates the order ID and the new column allows existing rows to keep a null status.
+
+```sh
+npm install sql-ddl-kit sql-ddl-kit-diff sql-ddl-kit-json-schema
+```
+
+```js
+import { buildSchema } from "sql-ddl-kit";
+import { diffSchemas } from "sql-ddl-kit-diff";
+import { generateJsonSchema } from "sql-ddl-kit-json-schema";
+
+const target = { dialect: "mysql", version: "8.4" };
+const before = "CREATE TABLE books (id BIGINT AUTO_INCREMENT PRIMARY KEY);";
+const after = before.replace("PRIMARY KEY", "PRIMARY KEY, status VARCHAR(12)");
+
+const books = buildSchema(after, target).getTable("books");
+console.log(books.columns.map(c => c.name).join(", "));
+console.log(diffSchemas(before, after, target).sql);
+console.log(generateJsonSchema(after, target).schemas.books.required.join(", "));
+```
+
+```text
+id, status
+ALTER TABLE `books` ADD COLUMN `status` VARCHAR(12);
+id, status
+```
+
+The first line lists the columns after the change. The last lists the properties required in an exported row. A complete row includes `status` even when its value is `null`.
+
+## What to check by package
+
+| Package | MySQL considerations |
+| --- | --- |
+| [Core](../packages/core/README.md) | Match SQL mode, character set and collation before parsing a dump. |
+| [Diff](schema-diff.md#mysql-migration-review) | Supply known table defaults when comparing `SHOW CREATE TABLE`. Use `introspectMysqlCatalog` to include stored programs. |
+| [JSON Schema](row-schemas.md#options) | Check the wire representation of `TINYINT(1)`, binary columns and exact decimals against the driver. |
+| [Types](../packages/types/README.md) | Use `MySQLConfig` for MySQL-specific session options. |
 
 ## MySQL indexes
 
