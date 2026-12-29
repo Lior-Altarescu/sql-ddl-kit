@@ -1,9 +1,16 @@
 import { tsc } from "../../../scripts/tsc.mjs";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  readFileSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+  symlinkSync,
+} from "node:fs";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 const cwd = mkdtempSync(join(tmpdir(), "schema-consumer-"));
 try {
   const npm = (args, dir = cwd) =>
@@ -53,10 +60,18 @@ try {
   ]);
   const dir = join(cwd, "node_modules", pack.name);
   const readme = readFileSync(join(dir, "README.md"), "utf8");
+  // The optional validator comes from this workspace's locked dev dependencies.
+  const require = createRequire(import.meta.url);
+  symlinkSync(
+    dirname(require.resolve("ajv/package.json")),
+    join(cwd, "node_modules/ajv"),
+    "junction",
+  );
   const samples = [
     ...readme.matchAll(/```js\n((?:(?!```)[^])*?)```\s*```json\n([^]*?)```/g),
   ];
   assert.equal(samples.length, 4);
+  assert.equal(samples.length, [...readme.matchAll(/^```js$/gm)].length);
   for (const [, js, out] of samples)
     assert.deepEqual(
       JSON.parse(

@@ -27,7 +27,7 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm run test:release-gates
       - run: npm run test:kit
-      - run: node --test scripts/replay-mysql.test.mjs packages/diff/test/mysql-semantics.test.js packages/diff/test/mysql-programs.test.js
+      - run: node --test scripts/replay-mysql.test.mjs packages/diff/test/mysql-semantics.test.js packages/diff/test/mysql-programs.test.js packages/diff/test/pg-convergence.test.js packages/diff/test/pg-catalog.test.js packages/core/test/pg-covering.test.js
       - run: node scripts/api-contracts.mjs
       - run: npm run coverage -w sql-ddl-kit-json-schema
       - run: npm run test:package -w sql-ddl-kit-json-schema
@@ -54,3 +54,7 @@ jobs:
         run: bash packages/diff/test/live.sh mysql:8.4 mysql:9.7 mysql:26.7 mysql:26.10
         env:
           DIFF_SUITES: mysql-programs-live mysql-semantics-live mysql-populated-live mysql-bundled-live
+      - name: Check PostgreSQL catalog convergence on populated tables
+        run: bash packages/diff/test/live.sh postgres:18 postgres:19
+        env:
+          DIFF_SUITES: pg-convergence-live pg-catalog-live

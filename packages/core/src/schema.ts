@@ -59,9 +59,11 @@ function indexUses(index: CreateIndex, name: string) {
   const depends = (e: Expression) =>
     Array.from(references(e)).some((ref) => ref.at(-1) === name);
   return (
+    !!index.include?.includes(name) ||
     index.columns.some((c) =>
       c.name === null ? depends(c.expression) : c.name === name,
-    ) || !!(index.where && depends(index.where))
+    ) ||
+    !!(index.where && depends(index.where))
   );
 }
 
@@ -191,6 +193,7 @@ export function buildSchema(sql: string, target: Target): Schema {
         for (const c of i.columns)
           if (c.name === null) renameRef(c.expression, from, to);
           else c.name = replace(c.name);
+        if (i.include) i.include = i.include.map(replace);
         if (i.where) renameRef(i.where, from, to);
       }
   }
@@ -543,6 +546,14 @@ export function buildSchema(sql: string, target: Target): Schema {
             !table.columns.some((col) => col.name === c.name)
           )
             throw new Error("Unknown column " + c.name);
+        if (s.include) {
+          const used = new Set(s.columns.map((c) => c.name));
+          for (const name of s.include) {
+            if (used.has(name) || !table.columns.some((c) => c.name === name))
+              throw new Error("Invalid included column " + name);
+            used.add(name);
+          }
+        }
         if (byTable.get(s.table)!.has(key(s.name))) {
           if (s.ifNotExists) break;
           throw new Error("Duplicate index " + s.name);
@@ -821,6 +832,7 @@ export function buildSchema(sql: string, target: Target): Schema {
               if (
                 !idx ||
                 !idx.unique ||
+                idx.include ||
                 idx.where ||
                 idx.options ||
                 (idx.method && idx.method !== "btree")
@@ -831,6 +843,7 @@ export function buildSchema(sql: string, target: Target): Schema {
               c.columns = idx.columns.map((part) => {
                 if (
                   part.name === null ||
+                  part.nulls === "FIRST" ||
                   part.operatorClass ||
                   part.order?.toUpperCase() === "DESC"
                 )

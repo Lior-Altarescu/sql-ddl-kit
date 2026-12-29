@@ -28,14 +28,20 @@ export function indexParts(s: Stream, d: Dialect): IndexPart[] {
       d.indexMethods &&
       !is("ASC") &&
       !is("DESC") &&
+      !is("NULLS") &&
       (peek()?.kind === "word" || peek()?.kind === "identifier")
         ? qualified()
         : undefined;
+    const order = is("ASC") || is("DESC") ? take().text : null;
+    let nulls: "FIRST" | "LAST" | undefined;
+    if (d.indexMethods && s.eat("NULLS"))
+      nulls = s.eat("FIRST") ? "FIRST" : (need("LAST"), "LAST");
     return {
       ...item,
       ...(prefix === undefined ? {} : { prefix }),
       ...(operatorClass ? { operatorClass } : {}),
-      order: is("ASC") || is("DESC") ? take().text : null,
+      order,
+      ...(nulls && { nulls }),
     };
   });
   need(")");

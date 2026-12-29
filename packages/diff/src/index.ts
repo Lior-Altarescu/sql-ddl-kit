@@ -286,3 +286,34 @@ export function reviewMysqlCatalog(
     dependencies,
   };
 }
+
+export {
+  introspectPostgresCatalog,
+  type PostgresCatalog,
+  type PostgresCatalogObject,
+} from "./pg-catalog.js";
+import {
+  postgresChanges,
+  type PgTarget,
+  type PostgresCatalog,
+} from "./pg-catalog.js";
+
+/** Compare two trusted, same-schema captures without scheduling privileged DDL. */
+export function reviewPostgresCatalog(
+  current: PostgresCatalog,
+  desired: PostgresCatalog,
+  target: PgTarget,
+  options: DeploymentOptions = {},
+) {
+  const changes = postgresChanges(current, desired);
+  const tables = diffSchemas(current.snapshot, desired.snapshot, target, {
+    ...options,
+    reviewOnly: true,
+  });
+  return {
+    reviewOnly: true as const,
+    identical: tables.identical && !changes.length,
+    tables,
+    changes,
+  };
+}

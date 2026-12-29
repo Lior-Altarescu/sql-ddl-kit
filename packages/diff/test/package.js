@@ -112,12 +112,14 @@ try {
     "check.ts",
   ]);
   run(process.execPath, ["check.js"]);
-  const readme = readFileSync(
+  const landing = readFileSync(
     join(tmp, "node_modules", pkg.name, "README.md"),
     "utf8",
   );
+  const guide = readFileSync("../../docs/schema-diff.md", "utf8");
+  const readme = landing + "\n" + guide;
   const snippets = [...readme.matchAll(/^```js\n([\s\S]*?)^```$/gm)];
-  assert.ok(snippets.length >= 10);
+  assert.ok(snippets.length >= 23);
   let outputs = 0;
   for (const snippet of snippets) {
     const output = execFileSync(
@@ -125,6 +127,8 @@ try {
       ["--input-type=module", "-"],
       { cwd: tmp, input: snippet[1], encoding: "utf8" },
     ).trim();
+    if (snippet.index < landing.length)
+      assert.ok(output, "README example needs visible output");
     if (!output) continue;
     const expected = readme
       .slice(snippet.index + snippet[0].length)
@@ -132,13 +136,14 @@ try {
     assert.ok(expected, output);
     if (expected[1] === "json")
       assert.deepEqual(JSON.parse(output), JSON.parse(expected[2]));
+    else if (snippet.index < landing.length) assert.equal(output, expected[2]);
     else assert.ok(output.endsWith(expected[2]), output);
     outputs++;
   }
-  assert.equal(outputs, 10);
+  assert.equal(outputs, 13);
   console.log(
     snippets.length,
-    "README module examples loaded and",
+    "README and guide examples loaded and",
     outputs,
     "outputs verified",
   );

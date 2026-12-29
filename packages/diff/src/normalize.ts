@@ -589,6 +589,8 @@ export function normalizeSchema(
     for (const part of index.columns) {
       if (part.order)
         part.order = part.order.toUpperCase() === "ASC" ? null : "DESC";
+      if (part.nulls === (part.order === "DESC" ? "FIRST" : "LAST"))
+        delete part.nulls;
     }
   }
   // search_path can place a user-defined domain (including one called int4)

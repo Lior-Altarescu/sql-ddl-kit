@@ -204,6 +204,12 @@ export function objectStatement(
     const table = qualified();
     const method = d.indexMethods && eat("USING") ? identifier() : undefined;
     const columns = indexParts(s, d);
+    let include;
+    if (d.indexMethods && eat("INCLUDE")) {
+      need("(");
+      include = list(identifier);
+      need(")");
+    }
     let options;
     if (d.indexMethods && eat("WITH")) {
       need("(");
@@ -221,6 +227,7 @@ export function objectStatement(
     return {
       kind: "CreateIndex",
       ...(only && { only }),
+      ...(include && { include }),
       ...(d.inlineIndexes ? mysqlIndexAttributes(s, fulltext) : {}),
       ...(d.dropIndexOn ? indexOptions(s) : hints),
       name,

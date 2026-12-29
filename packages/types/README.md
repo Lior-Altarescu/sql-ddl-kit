@@ -4,97 +4,74 @@
 
 [![sql-ddl-kit-types on npm](https://img.shields.io/npm/v/sql-ddl-kit-types?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-types)
 
-Shared TypeScript declarations for MySQL and PostgreSQL schema tools. Use the same types for database settings, parsed statements, schema models and plugins across SQL DDL Kit.
-
-**Declarations only** · MIT · No runtime JavaScript · No dependencies
-
-## Install
+Share database settings, parsed statements and schema models across TypeScript tools. This package contains declarations only, with no runtime JavaScript or dependencies.
 
 ```sh
 npm install --save-dev sql-ddl-kit-types
 ```
 
-Use `import type` so TypeScript removes the import from the emitted JavaScript. If your library exposes these types in its published declarations, install the package as a regular dependency so consumers can resolve them.
+Use `import type` for declarations. If consumers need these declarations in your published library, install the package as a regular dependency.
 
-One `DatabaseConfig` works with all three constructors. Pass it to `new DDLKit(config)`, `new JSONSchemaGenerator(config)` or `new SchemaDiff(config)` after importing the constructor from its runtime package. Each accepts SQL directly through its own operation.
+## Check a database target at compile time
 
-For a complete typed consumer, see [the four-package integration example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/scripts/kit-consumer.ts). It shares a single `DatabaseConfig` and `Schema` between the parser, JSON Schema generator and diff plugin.
-
-## Upgrading to 0.2
-
-Use with core 0.3, JSON Schema 0.3 and diff 0.2. The runtime packages share the same database configuration. Exhaustive switches on `Expression.kind` must handle `Subquery`. Switches on `AlterAction.kind` must handle `SetExpression`, which carries the generated column name, original expression and its parsed tree.
-
-## Keep dialects and versions together
+A typed configuration keeps a PostgreSQL version paired with the right dialect. Change the version to `"8.4"` in your editor to see TypeScript reject the mismatch.
 
 ```ts
-import type { DatabaseConfig, Schema } from "sql-ddl-kit-types";
+import type { DatabaseConfig } from "sql-ddl-kit-types";
 
-export const mysql = {
-  dialect: "mysql",
-  version: "8.4"
-} satisfies DatabaseConfig;
-
-export const postgres = {
+const target = {
   dialect: "postgresql",
-  version: "18",
-  extensions: ["pgcrypto"]
+  version: "18"
 } satisfies DatabaseConfig;
 
-export function summarize(schema: Schema) {
-  return {
-    tables: schema.tables.length,
-    indexes: schema.indexes.length,
-    foreignKeys: schema.relationships.length
-  };
-}
+console.log(target.dialect, target.version);
 ```
 
-TypeScript checks the version against the dialect. For example, pairing MySQL with PostgreSQL version `"18"` fails at compile time. The `extensions` setting describes installed PostgreSQL capabilities for offline analysis.
+```text
+postgresql 18
+```
 
-<details>
-<summary>Create a plugin that counts tables</summary>
+## Build a plugin that lists tables
 
-## Write a plugin
+Install the runtime with `npm install sql-ddl-kit`. The plugin below reads the final table list after replaying a migration. The type checker verifies the plugin interface and the method available on the configured kit.
 
 ```ts
+import { DDLKit } from "sql-ddl-kit";
 import type { DDLKitPlugin, Schema } from "sql-ddl-kit-types";
 
-export const statistics = {
-  name: "statistics",
+const inventory = {
+  name: "inventory",
   install(context) {
     return {
-      countTables(input: string | Schema) {
-        return context.schema(input).tables.length;
+      tableNames(input: string | Schema) {
+        return context.schema(input).tables.map(table => table.name.join("."));
       }
     };
   }
 } satisfies DDLKitPlugin;
+
+const kit = new DDLKit({ dialect: "mysql", version: "8.4" }).use(inventory);
+const sql = "CREATE TABLE authors(id INT); CREATE TABLE books(id INT);";
+console.log(kit.tableNames(sql).join(", "));
 ```
 
-With [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) 0.3.x, register the plugin on a configured instance.
-
-```ts
-import { DDLKit } from "sql-ddl-kit";
-import { statistics } from "./statistics.js";
-
-const kit = new DDLKit({ dialect: "mysql", version: "8.4" }).use(statistics);
-const schema = kit.buildSchema("CREATE TABLE editions(id INT PRIMARY KEY);");
-console.log(kit.countTables(schema)); // 1
+```text
+authors, books
 ```
 
-`context.schema(input)` parses SQL or checks that a prepared model belongs to this instance. Register adapters before preparing a model. An adapter may provide `prepareSchema(sql, config)` and return a fresh schema or return `undefined` to let the next adapter handle it. The instance freezes prepared models. Treat original SQL and extended definitions as sensitive.
+Run either example with Node.js 22+ and TypeScript installed. Save it as `example.mts`, compile with `npx tsc --strict --module NodeNext --target ES2022 example.mts`, then run `node example.mjs`.
 
-</details>
+## Shared contracts
 
-## Which types belong here?
-
-| Contract | Purpose |
+| Type | Purpose |
 | --- | --- |
-| `DatabaseConfig`, `MySQLConfig`, `PostgreSQLConfig` | Dialect, version and session settings |
-| `Statement`, `Table`, `Column` | Parsed DDL and table definitions |
-| `Schema`, `DependencyGraph` | Replayed tables, relationships and dependencies |
-| `DDLKitPlugin`, `PluginContext` | Add methods to a configured instance |
+| `DatabaseConfig` | Configure MySQL 8.4, 9.7, 26.7, 26.10 or PostgreSQL 18, 19 |
+| `Statement`, `Column` | Inspect a parsed definition |
+| `Schema`, `DependencyGraph` | Work with tables, relationships and dependencies |
+| `DDLKitPlugin`, `PluginContext` | Extend a configured instance |
 
-Core 0.3.x re-exports the shared declarations. Import operation-specific options and results from the JSON Schema or diff package.
+Types disappear at runtime. Validate untrusted configuration before using it. Register plugins before preparing models and reuse each model with the kit that created it.
 
-[Source repository](https://github.com/Lior-Altarescu/sql-ddl-kit) · [Report an issue](https://github.com/Lior-Altarescu/sql-ddl-kit/issues)
+[Core](https://www.npmjs.com/package/sql-ddl-kit) re-exports the shared declarations. Import operation-specific results from [Diff](https://www.npmjs.com/package/sql-ddl-kit-diff) or [JSON Schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema).
+
+[Integration example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) · [Compatibility](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/compatibility.md)

@@ -16,6 +16,7 @@ test("public ESM entry point exposes the reviewed API", () => {
     "diffSchemas",
     "inspectMysqlProgress",
     "introspectMysqlCatalog",
+    "introspectPostgresCatalog",
     "introspectSchema",
     "planMigration",
     "planMysqlPrograms",
@@ -24,6 +25,7 @@ test("public ESM entry point exposes the reviewed API", () => {
     "readRiskContext",
     "readSnapshot",
     "reviewMysqlCatalog",
+    "reviewPostgresCatalog",
     "runPreflight",
     "suggestRenames",
   ]);

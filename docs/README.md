@@ -1,12 +1,15 @@
-![SQL DDL Kit logo](assets/mark.svg)
-
 # SQL DDL Kit guides
 
-Start with [your first table](getting-started.md), or pick the question you need to answer. Each JavaScript example runs independently with Node.js 22+ and the ESM package installed. Commands for the test suites assume a source checkout.
+Start with [your first table](getting-started.md) for an offline walkthrough. The JavaScript examples use Node.js 22+ and ES modules.
 
-[Upgrade to core 0.3 and review a generated-column change](migration-0.3.md)
+## Follow a schema change
 
-[Upgrade from 0.1.x to the shared model](migration-0.2.md)
+1. [Inspect tables and keys](schema-builder.md) with [Core](../packages/core/README.md). Trace a [JSON field to its index](dependency-graph.md).
+2. [Review a migration](schema-diff.md) with [Diff](../packages/diff/README.md). Check the generated SQL, lock risks and [live catalog](schema-diff.md#catalog-snapshots).
+3. [Generate a row contract](row-schemas.md) with [JSON Schema](../packages/json-schema/README.md). Choose a representation for dates, binary values and exact numbers.
+4. [Build a plugin](../packages/types/README.md) with the shared TypeScript types.
+
+For a worked example across packages, follow [a change to a generated price column](migration-0.3.md). To run the full review locally, see the [offline review program](../examples/review.mjs).
 
 ## Read a schema
 
@@ -37,3 +40,7 @@ Start with [your first table](getting-started.md), or pick the question you need
 ## Reference
 
 Use the [public API](../packages/core/API.md) for exported types and functions, the [dialect reference](dialect-reference.md) for detailed rules and the [verification report](../packages/core/VERIFICATION.md) for live database comparisons. For an API change, review the [compatibility policy](../packages/core/COMPATIBILITY.md).
+
+## Upgrades and releases
+
+[Shared model migration](migration-0.2.md) · [Core 0.3 migration](migration-0.3.md) · [Changelog](../CHANGELOG.md) · [Release process](../RELEASING.md)

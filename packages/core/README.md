@@ -4,73 +4,17 @@
 
 [![sql-ddl-kit on npm](https://img.shields.io/npm/v/sql-ddl-kit?label=npm)](https://www.npmjs.com/package/sql-ddl-kit)
 
-Parse MySQL and PostgreSQL table definitions, validate expressions and trace a JSON key to the index that depends on it. Runs offline on Node.js 22+.
-
-## Install
+Find the columns, expressions and indexes affected by a schema change. SQL DDL Kit parses MySQL and PostgreSQL DDL and builds a schema in memory. You can inspect a migration before connecting to a database.
 
 ```sh
 npm install sql-ddl-kit
 ```
 
-Requires Node.js 22 or later. The package ships ESM and TypeScript declarations. Save any JavaScript example below as `example.mjs` and run `node example.mjs`.
+Use Node.js 22+ and ESM. Save any example below as `example.mjs` and run `node example.mjs`.
 
-## Configure a parser once
+## What breaks if a JSON key moves?
 
-Use `parse(sql)` to inspect statements. Use `buildSchema(sql)` when you need to inspect the resulting tables after replaying DDL. The standalone diff and JSON Schema packages accept raw SQL directly.
-
-```js
-import { DDLKit } from "sql-ddl-kit";
-
-const kit = new DDLKit({ dialect: "postgresql", version: "18" });
-const statements = kit.parse("CREATE TABLE users(id INT PRIMARY KEY);");
-console.log(statements[0].kind);
-```
-
-```text
-CreateTable
-```
-
-Use `{ dialect: "mysql", version: "8.4" }` for MySQL 8.4 LTS. Pinning the version selects its function catalog and rejects unsupported types such as `VECTOR`.
-
-## Reuse the schema
-
-Pass SQL directly to `kit.parse(sql)` or `kit.validate(sql)`. For a single task, `JSONSchemaGenerator.generate(sql)` and `SchemaDiff.compare(current, desired)` are instance methods in the companion packages. To share work across plugins, call `kit.buildSchema(sql)` once and reuse that model on the same kit instance. The [offline review example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) validates the desired model, generates a complete row schema and compares it with the current table definition. Check both `valid` and `complete` when interpreting validation results.
-
-## Change a formula
-
-PostgreSQL `ALTER TABLE products ALTER COLUMN total SET EXPRESSION AS (price + coalesce(tax, 0))` produces a `SetExpression` action. Replay the statement with the original definition to refresh the dependency graph. In TypeScript, also handle `Subquery` when switching on expression kinds. See [the upgrade guide](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/migration-0.3.md).
-
-## Parse a table
-
-```js
-import { parse } from "sql-ddl-kit";
-
-const [table] = parse(
-  "CREATE TABLE posts (id bigint PRIMARY KEY, body jsonb NOT NULL)",
-  { dialect: "postgresql", version: "19" }
-);
-
-console.log(JSON.stringify({
-  table: table.name,
-  columns: table.columns.map(c => [c.name, c.dataType.name])
-}));
-```
-
-```json
-{
-  "table": ["posts"],
-  "columns": [["id", "bigint"], ["body", "jsonb"]]
-}
-```
-
-The example selects names and types from the AST. A [full MySQL AST example](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/examples/editions.ast.json) includes constraints, expression nodes and source positions. A qualified name like `public.posts` has two parts.
-
-<details>
-<summary>MySQL 8.4 · Follow a JSON path through a generated hash</summary>
-
-## MySQL · Trace a generated hash
-
-Which index reads `metadata` through a generated column? Start with the source column and follow its dependents.
+An application stores a document path inside JSON. A generated column hashes that path for lookups. The index only names the hash column, so searching index definitions for `metadata` would miss it.
 
 ```js
 import { buildSchema } from "sql-ddl-kit";
@@ -99,10 +43,7 @@ console.log(JSON.stringify(graph.dependentsOf(column.id).map(n => n.name)));
 
 Use `dependenciesOf(id)` to walk in the other direction. IDs are local to a graph. See [dependency traversal](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/dependency-graph.md) and [dynamic JSON paths](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/json-paths.md).
 
-</details>
-
-<details>
-<summary>PostgreSQL · Replay a migration</summary>
+This example has one dependency chain. For branching graphs, inspect `graph.edges` to see which nodes connect directly.
 
 ## PostgreSQL · Replay a migration
 
@@ -131,9 +72,7 @@ console.log(JSON.stringify({
 }
 ```
 
-</details>
-
-## Validate before deployment
+## Catch a CHECK constraint that references a missing column
 
 ```js
 import { validateSchema } from "sql-ddl-kit";
@@ -161,33 +100,18 @@ console.log(JSON.stringify({
 
 Syntax failures throw `SqlSyntaxError` with a position. Schema replay can also throw, for example when altering a missing table. [Read the validation guide](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/validation.md).
 
-<details>
-<summary>TypeScript, plugins and public API</summary>
+Check `report.complete` alongside `report.valid` when your deployment requires all expressions to resolve.
 
-Core 0.3.x re-exports `DatabaseConfig`, `Schema` and the plugin interfaces from [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types). This dependency contains declarations only. You can import both the runtime class and types from core.
+## Work with the result
 
-```ts
-import { DDLKit, type DatabaseConfig, type Schema } from "sql-ddl-kit";
-
-const config = { dialect: "mysql", version: "8.4" } satisfies DatabaseConfig;
-const kit = new DDLKit(config);
-const model: Schema = kit.buildSchema("CREATE TABLE docs(id INT PRIMARY KEY);");
-console.log(model.tables.length); // 1
-```
-
-Register plugins before preparing models. A prepared model belongs to the instance that built it. When upgrading from 0.1.x, recompile exhaustive AST handlers for the new statement and action variants. See [configured instances](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md#configured-instances).
-
-## API at a glance
-
-| Task | Exports |
+| Task | Entry point |
 | --- | --- |
-| Inspect SQL and source locations | `parse`, `tokenize`, `SqlSyntaxError` |
-| Analyze expressions and JSON paths | `parseExpression`, `inferExpression`, `parseJsonPath`, `resolveJsonPath` |
-| Replay, check and render DDL | `buildSchema`, `validateSchema`, `generate` |
-| Inspect target capabilities | `getFunctions`, `getCollations`, `getExtensionTypes`, `checkDomainValue` |
-| Discover PostgreSQL metadata | `discoverPostgresCatalog`, `postgresCatalogSQL`, `postgresTarget` |
+| Locate a statement in the original SQL | [Parse and regenerate DDL](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/parsing.md) |
+| Inspect tables, keys and relationships | [Build a schema](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-builder.md) |
+| Configure pgvector or custom types | [Discover PostgreSQL extensions](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/extensions.md) |
+| Share one configured model across plugins | [Review a migration](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/examples/review.mjs) |
 
-</details>
+Use [Diff](https://www.npmjs.com/package/sql-ddl-kit-diff) for migration previews, [JSON Schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) for row contracts and [Types](https://www.npmjs.com/package/sql-ddl-kit-types) for plugin interfaces. Core also exports the shared types.
 
 ## Supported targets
 
@@ -196,22 +120,7 @@ Register plugins before preparing models. A prepared model belongs to the instan
 | `mysql` | `8.4`, `9.7`, `26.7`, `26.10` |
 | `postgresql` | `18`, `19` |
 
-Pin the target version for repeatable results. [Local benchmarks](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/PERFORMANCE.md) measured median parse times of 343 ms for MySQL and 414 ms for PostgreSQL on 15,000 synthetic DDL statements. Measure your own workload before sizing a service.
-
-<details>
-<summary>PostgreSQL · Export extension metadata for offline analysis</summary>
-
-## Export a PostgreSQL catalog for offline use
-
-For pgvector, PostGIS or custom types, capture a manifest using `psql` and the application's connection settings. This optional step reads a live catalog.
-
-```sh
-npx --no-install ddl-pg-catalog > postgres.catalog.json
-```
-
-Keep the file private. Pass its parsed JSON to `postgresTarget` to use it offline. [Configure PostgreSQL extensions](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/extensions.md).
-
-</details>
+Pin the server version to select the correct type and function catalog. [API reference](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/API.md) · [Benchmarks](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/PERFORMANCE.md)
 
 ## Limits
 

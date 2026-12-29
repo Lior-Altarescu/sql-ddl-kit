@@ -141,12 +141,12 @@ export function snapshotDDL(
 
 // pg_get_indexdef and pg_get_constraintdef preserve predicates, expressions,
 // operator classes and FK actions. Build all rows from one MVCC snapshot.
-function postgresCatalog(hex: string) {
+function postgresCatalog(hex: string, extended: boolean) {
   return `SELECT (pg_catalog.current_setting('server_version_num')::int/10000)::text AS version,
     c.relname AS name, c.relkind AS kind,
     CASE WHEN c.oid IS NULL THEN NULL
       WHEN c.relkind NOT IN ('r','p','v') OR c.relpersistence <> 'p'
-        OR c.relrowsecurity OR c.reloptions IS NOT NULL OR c.reloftype <> 0
+        ${extended ? "" : "OR c.relrowsecurity OR c.relforcerowsecurity OR EXISTS (SELECT FROM pg_catalog.pg_policy WHERE polrelid=c.oid)"} OR c.reloptions IS NOT NULL OR c.reloftype <> 0
         OR EXISTS (SELECT FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class parent ON parent.oid=i.inhparent
                    WHERE i.inhrelid=c.oid AND (NOT c.relispartition OR parent.relnamespace<>n.oid OR i.inhdetachpending))
         OR EXISTS (SELECT FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class child ON child.oid=i.inhrelid
@@ -165,9 +165,9 @@ function postgresCatalog(hex: string) {
         OR (c.relkind='v' AND EXISTS (SELECT FROM pg_catalog.pg_rewrite r JOIN pg_catalog.pg_depend dep
               ON dep.classid='pg_catalog.pg_rewrite'::regclass AND dep.objid=r.oid AND dep.refclassid='pg_catalog.pg_class'::regclass
               JOIN pg_catalog.pg_class src ON src.oid=dep.refobjid WHERE r.ev_class=c.oid AND src.relnamespace<>n.oid))
-        OR EXISTS (SELECT FROM pg_catalog.pg_trigger WHERE tgrelid=c.oid AND NOT tgisinternal)
+        ${extended ? "" : "OR EXISTS (SELECT FROM pg_catalog.pg_trigger WHERE tgrelid=c.oid AND NOT tgisinternal)"}
         OR EXISTS (SELECT FROM pg_catalog.pg_constraint WHERE conrelid=c.oid AND
-           (contype NOT IN ('p','u','c','f','n') OR NOT convalidated OR NOT conenforced OR condeferrable OR connoinherit AND contype='c'))
+           (contype NOT IN ('p','u','c','f','n') OR NOT convalidated OR NOT conenforced OR (condeferrable AND contype<>'f') OR connoinherit AND contype='c'))
         OR EXISTS (SELECT FROM pg_catalog.pg_constraint f JOIN pg_catalog.pg_class parent ON parent.oid=f.confrelid
                    WHERE f.conrelid=c.oid AND parent.relnamespace<>n.oid)
         OR EXISTS (SELECT FROM pg_catalog.pg_index WHERE indrelid=c.oid AND
@@ -178,7 +178,7 @@ function postgresCatalog(hex: string) {
         (SELECT pg_catalog.format('CREATE TABLE %I PARTITION OF %I %s',c.relname,parent.relname,pg_catalog.pg_get_expr(c.relpartbound,c.oid))
          FROM pg_catalog.pg_inherits i JOIN pg_catalog.pg_class parent ON parent.oid=i.inhparent WHERE i.inhrelid=c.oid)
       ELSE pg_catalog.format('CREATE TABLE %I (%s)',c.relname,pg_catalog.concat_ws(', ',
-      (SELECT pg_catalog.string_agg(pg_catalog.format('%I %s',a.attname,pg_catalog.format_type(a.atttypid,a.atttypmod))
+      (SELECT pg_catalog.string_agg(pg_catalog.format('%I %s',a.attname,COALESCE(owned.serial_type,pg_catalog.format_type(a.atttypid,a.atttypmod)))
         || CASE WHEN a.attcollation<>t.typcollation THEN ' COLLATE ' || a.attcollation::regcollation::text ELSE '' END
         || CASE WHEN a.attidentity<>'' THEN ' GENERATED ' || CASE a.attidentity WHEN 'a' THEN 'ALWAYS' ELSE 'BY DEFAULT' END ||
               ' AS IDENTITY' || (SELECT pg_catalog.format(' (START WITH %s INCREMENT BY %s MINVALUE %s MAXVALUE %s CACHE %s %sCYCLE)',
@@ -186,11 +186,29 @@ function postgresCatalog(hex: string) {
                 FROM pg_catalog.pg_sequence s WHERE s.seqrelid=pg_catalog.pg_get_serial_sequence(c.oid::regclass::text,a.attname)::regclass)
           WHEN a.attgenerated<>'' THEN ' GENERATED ALWAYS AS (' || pg_catalog.pg_get_expr(d.adbin,d.adrelid) || ') ' ||
                CASE a.attgenerated WHEN 's' THEN 'STORED' ELSE 'VIRTUAL' END
+          WHEN owned.serial_type IS NOT NULL THEN ''
           WHEN d.oid IS NOT NULL THEN ' DEFAULT ' || pg_catalog.pg_get_expr(d.adbin,d.adrelid)
           ELSE '' END
         || CASE WHEN a.attnotnull THEN ' NOT NULL' ELSE '' END, ', ' ORDER BY a.attnum)
         FROM pg_catalog.pg_attribute a JOIN pg_catalog.pg_type t ON a.atttypid=t.oid
         LEFT JOIN pg_catalog.pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum
+        -- Recognize SERIAL only with the exact owned, default-configured
+        -- sequence and nextval dependency. Never inspect runtime sequence state.
+        LEFT JOIN LATERAL (
+          SELECT CASE t.typname WHEN 'int2' THEN 'smallserial' WHEN 'int4' THEN 'serial' WHEN 'int8' THEN 'bigserial' END AS serial_type
+          FROM pg_catalog.pg_depend dep JOIN pg_catalog.pg_sequence seq ON seq.seqrelid=dep.objid
+          JOIN pg_catalog.pg_class sc ON sc.oid=seq.seqrelid
+          WHERE dep.classid='pg_catalog.pg_class'::regclass AND dep.refclassid=dep.classid
+            AND dep.refobjid=c.oid AND dep.refobjsubid=a.attnum AND dep.deptype='a'
+            AND sc.relpersistence='p' AND a.attidentity='' AND a.attgenerated='' AND a.attnotnull AND sc.relnamespace=c.relnamespace
+            AND sc.relname::text=c.relname::text||'_'||a.attname::text||'_seq'
+            AND seq.seqtypid=a.atttypid AND seq.seqstart=1 AND seq.seqmin=1 AND seq.seqincrement=1
+            AND seq.seqcache=1 AND NOT seq.seqcycle
+            AND seq.seqmax=CASE t.typname WHEN 'int2' THEN 32767 WHEN 'int4' THEN 2147483647 WHEN 'int8' THEN 9223372036854775807 END
+            AND pg_catalog.pg_get_expr(d.adbin,d.adrelid)=pg_catalog.format('nextval(%L::regclass)',sc.oid::regclass::text)
+        -- Extended captures track the sequence separately. A cache change
+        -- must leave the underlying integer column and nextval intact.
+        ) owned ON ${extended ? "false" : "true"}
         WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped),
       (SELECT pg_catalog.string_agg(pg_catalog.format('CONSTRAINT %I %s',k.conname,pg_catalog.pg_get_constraintdef(k.oid)),', ' ORDER BY k.conname)
        FROM pg_catalog.pg_constraint k WHERE k.conrelid=c.oid AND k.contype<>'n'))) END)
@@ -317,6 +335,7 @@ export async function captureSchema(
   target: Target,
   schema: string,
   triggerTables: ReadonlySet<string>,
+  extended?: (inventory: string, hex: string) => ReturnType<CatalogQuery>,
 ): Promise<SchemaSnapshot> {
   validName(schema);
   if (!target.version) throw new Error("Explicit database version required");
@@ -325,7 +344,7 @@ export async function captureSchema(
   ).join("");
   const pg = target.dialect === "postgresql";
   const inventory = pg
-    ? postgresCatalog(hex)
+    ? postgresCatalog(hex, !!extended)
     : `SELECT SUBSTRING_INDEX(VERSION(),'.',2) AS version,t.TABLE_NAME AS name,
       CASE WHEN EXISTS (SELECT 1 FROM information_schema.TRIGGERS tr
               WHERE tr.EVENT_OBJECT_SCHEMA=t.TABLE_SCHEMA AND tr.EVENT_OBJECT_TABLE=t.TABLE_NAME)
@@ -336,7 +355,7 @@ export async function captureSchema(
     LEFT JOIN information_schema.VIEWS v ON v.TABLE_SCHEMA=t.TABLE_SCHEMA AND v.TABLE_NAME=t.TABLE_NAME
     WHERE BINARY s.SCHEMA_NAME=UNHEX('${hex}') ORDER BY BINARY t.TABLE_NAME`;
   async function capture() {
-    const rows = await query(inventory);
+    const rows = await (extended ? extended(inventory, hex) : query(inventory));
     if (!rows.length) throw new Error("Schema not found or inaccessible");
     const parts: string[] = [];
     for (const row of rows) {

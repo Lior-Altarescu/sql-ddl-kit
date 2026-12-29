@@ -2,6 +2,7 @@ import { tsc } from "../../../scripts/tsc.mjs";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  readFileSync,
   copyFileSync,
   existsSync,
   mkdtempSync,
@@ -84,6 +85,37 @@ try {
     ],
     cwd,
   );
+  // Compile the examples independently against the installed declarations.
+  const readme = readFileSync(
+    join(cwd, "node_modules/sql-ddl-kit-types/README.md"),
+    "utf8",
+  );
+  const examples = [...readme.matchAll(/^```ts\n([\s\S]*?)^```$/gm)];
+  assert.equal(examples.length, 2);
+  for (const example of examples) {
+    const expected = readme
+      .slice(example.index + example[0].length)
+      .match(/^\s*```text\n([\s\S]*?)\n```/);
+    assert.ok(expected);
+    writeFileSync(join(cwd, "example.mts"), example[1]);
+    execFileSync(
+      process.execPath,
+      [
+        tsc,
+        "--strict",
+        "--module",
+        "NodeNext",
+        "--target",
+        "ES2022",
+        "example.mts",
+      ],
+      { cwd, stdio: "inherit" },
+    );
+    assert.equal(
+      execFileSync(process.execPath, ["example.mjs"], run).trim(),
+      expected[1],
+    );
+  }
   copyFileSync("test/package-consumer.ts", join(cwd, "app.ts"));
   copyFileSync("test/api-types.ts", join(cwd, "api-types.ts"));
   execFileSync(

@@ -47,6 +47,10 @@ probe() (
   if [[ ${PREFLIGHT_ONLY:-} == 1 ]]; then node test/preflight-live.js "$id" "$dialect" "$version"; exit 0; fi
   if [[ ${LARGE_ONLY:-} == 1 ]]; then node test/large.js "$id" "$dialect" "$version"; exit 0; fi
   if [[ ${INDEX_ONLY:-} == 1 ]]; then node test/index-live.js "$id" "$dialect" "$version"; exit 0; fi
+  if [[ $image == postgres:* && ${VERIFY_ONLY:-} != 1 ]]; then
+    node test/pg-convergence-live.js "$id" "$dialect" "$version"
+    node test/pg-catalog-live.js "$id" "$dialect" "$version"
+  fi
   if [[ $dialect == mysql && ${VERIFY_ONLY:-} != 1 ]]; then node test/mysql-programs-live.js "$id" "$dialect" "$version"; fi
   if [[ $image != pgvector/* && ${VERIFY_ONLY:-} != 1 ]]; then node test/index-live.js "$id" "$dialect" "$version"; fi
   if [[ $image != pgvector/* ]]; then node test/verify-live.js "$id" "$dialect" "$version"; fi

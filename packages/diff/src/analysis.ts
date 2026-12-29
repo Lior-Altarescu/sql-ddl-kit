@@ -159,10 +159,11 @@ function tableDiff(
   after: Schema,
   target?: Target,
   defaults?: Map<string, string>,
+  pgCatalog = false,
 ): Change[] {
   const a = target ? normalizeSchema(before, target, defaults) : before;
   const b = target ? normalizeSchema(after, target, defaults) : after;
-  return orderChanges(compareStructure(a, b, target), a, b, target);
+  return orderChanges(compareStructure(a, b, target, pgCatalog), a, b, target);
 }
 
 function analyze(
@@ -182,6 +183,10 @@ function analyze(
     if (options[key] !== undefined && typeof options[key] !== "boolean")
       throw new TypeError(key + " must be boolean");
   }
+  const pgCatalog =
+    sourceSnapshot &&
+    target.dialect === "postgresql" &&
+    typeof afterSql === "string";
   const rawMysql = target.dialect === "mysql" && typeof afterSql === "string";
   const defaults = charsetDefaults(
     target.dialect === "mysql"
@@ -234,6 +239,7 @@ function analyze(
     after,
     target,
     defaults,
+    pgCatalog,
   ).filter((c) => {
     // SHOW CREATE omits a reset. An omitted option in partial source SQL
     // does not prove that an explicit reset request has been satisfied.

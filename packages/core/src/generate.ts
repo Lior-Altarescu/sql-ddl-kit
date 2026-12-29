@@ -179,7 +179,8 @@ export function generate(
             ? expr(c.expression)
             : id(c.name) + (c.prefix ? "(" + c.prefix + ")" : "")) +
           (c.operatorClass ? " " + path(c.operatorClass) : "") +
-          opt(c.order),
+          opt(c.order) +
+          (c.nulls ? " NULLS " + c.nulls : ""),
       )
       .join(", ");
   }
@@ -537,6 +538,7 @@ export function generate(
           " (" +
           indexParts(s.columns) +
           ")" +
+          (s.include ? " INCLUDE " + keys(s.include) : "") +
           (s.mysqlBtree ? " USING BTREE" : "") +
           (s.indexComment ? " COMMENT " + s.indexComment : "") +
           (s.parser ? " WITH PARSER " + id(s.parser) : "") +

@@ -494,7 +494,11 @@ export type Statement =
 export type IndexPart = (
   | { name: string; expression?: never; prefix?: number }
   | { name: null; expression: Expression }
-) & { order: string | null; operatorClass?: string[] };
+) & {
+  order: string | null;
+  nulls?: "FIRST" | "LAST";
+  operatorClass?: string[];
+};
 export type CreateIndex = Node<"CreateIndex"> &
   DdlOptions & {
     only?: boolean;
@@ -516,6 +520,7 @@ export type CreateIndex = Node<"CreateIndex"> &
     /** MySQL assigned a name to an unnamed inline unique index. */
     inferredName?: boolean;
     columns: IndexPart[];
+    include?: string[];
     where?: Expression;
   };
 export type DropIndex = Node<"DropIndex"> &

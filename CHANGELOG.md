@@ -4,6 +4,14 @@ During the 0.x series, breaking API changes will be called out here and targeted
 
 See the [0.2 migration guide](docs/migration-0.2.md) for the new shared model and TypeScript changes.
 
+## Diff 0.3.2, Core 0.3.3, Types 0.2.3 and JSON Schema 0.4.3
+
+- Compare PostgreSQL 18 and 19 catalogs with `introspectPostgresCatalog` and `reviewPostgresCatalog`. Review routines, triggers, policies, permissions, sequences, custom types and extensions separately from the table preview.
+- Reduce repeated migrations for equivalent PostgreSQL defaults, checks, identity settings, serial columns, unnamed constraints and selected index expressions.
+- Parse and generate PostgreSQL covering indexes and explicit NULL ordering. Shared types expose `CreateIndex.include` and `IndexPart.nulls`.
+- Give each package standalone examples with verified output. See the [migration guide](docs/schema-diff.md) and [row conversion guide](docs/row-schemas.md).
+- Core requires Types 0.2.3 or later in the 0.2 series. Both plugins require Core 0.3.3 or later in the 0.3 series.
+
 ## Diff 0.3.1, Core 0.3.2, Types 0.2.2 and JSON Schema 0.4.2
 
 - Avoid repeated MySQL migrations for equivalent numeric defaults, CHECK expressions, generated columns and unnamed unique keys.

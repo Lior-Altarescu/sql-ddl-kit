@@ -1,5 +1,10 @@
 import { MigrationReviewError } from "./review-error.js";
 import { deferredForeignKeys, foreignId } from "./planning.js";
+import { alignPgIdentity } from "./pg-identity.js";
+import {
+  pgCatalogExpressions,
+  pgIndexExpressions,
+} from "./pg-catalog-expressions.js";
 import { specialReference } from "./normalize.js";
 import type {
   Column,
@@ -150,6 +155,7 @@ export function compareStructure(
   before: Schema,
   after: Schema,
   target?: Target,
+  pgCatalog = false,
 ): Change[] {
   for (const name of [
     "namespaces",
@@ -249,18 +255,24 @@ export function compareStructure(
         target?.dialect === "mysql" && hasPrimary(a) && hasPrimary(b);
       const left = project(a, newNames, replacingPrimary),
         right = project(b, oldNames, replacingPrimary);
-      // SHOW CREATE assigns symbols to checks and foreign keys. Match only
-      // equal expressions and never consume an explicitly requested name.
-      if (unique) {
+      if (pgCatalog) {
+        pgCatalogExpressions(left);
+        pgCatalogExpressions(right);
+      }
+      // PostgreSQL catalogs always supply constraint names. For raw requests
+      // reserve explicit names first, then consume exact definitions once.
+      if (unique || pgCatalog) {
         const named = new Set(right.constraints.map((c) => c.name));
         const generated = new Map<string, Constraint[]>();
         for (const c of left.constraints) {
           const prefix =
             table.at(-1)! + (c.kind === "Check" ? "_chk_" : "_ibfk_");
           if (
-            (c.kind !== "Check" && c.kind !== "ForeignKey") ||
-            !c.name?.startsWith(prefix) ||
-            !/^[1-9][0-9]*$/.test(c.name.slice(prefix.length)) ||
+            !c.name ||
+            (!pgCatalog &&
+              ((c.kind !== "Check" && c.kind !== "ForeignKey") ||
+                !c.name.startsWith(prefix) ||
+                !/^[1-9][0-9]*$/.test(c.name.slice(prefix.length)))) ||
             named.has(c.name)
           )
             continue;
@@ -271,7 +283,8 @@ export function compareStructure(
           generated.set(id, group);
         }
         right.constraints = right.constraints.map((c) =>
-          (c.kind === "Check" || c.kind === "ForeignKey") && !c.name
+          (pgCatalog || c.kind === "Check" || c.kind === "ForeignKey") &&
+          !c.name
             ? (generated.get(key(snapshot(c)))?.pop() ?? c)
             : c,
         );
@@ -308,10 +321,17 @@ export function compareStructure(
         left.columns,
         right.columns,
         (c) => c.name,
-        (x, y) => record("column", table, x, y, [(x ?? y)!.name]),
+        (x, y) => {
+          if (pgCatalog && x && y) alignPgIdentity(x, y);
+          record("column", table, x, y, [(x ?? y)!.name]);
+        },
       );
     },
   );
+  if (pgCatalog) {
+    pgIndexExpressions(before);
+    pgIndexExpressions(after);
+  }
   // MySQL may keep a preexisting supporting KEY instead of generating
   // one with the FK symbol. Consume one plain index per implicit definition.
   const implicit = new Set(

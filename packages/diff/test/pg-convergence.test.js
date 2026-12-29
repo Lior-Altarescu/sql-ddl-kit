@@ -1,0 +1,164 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { diffSchemas } from "../dist/index.js";
+
+for (const version of ["18", "19"]) {
+  const target = { dialect: "postgresql", version };
+  const ddl = (fields) => "CREATE TABLE t(" + fields + ");";
+  const compare = (old, next) =>
+    diffSchemas(
+      {
+        format: "sql-ddl-kit-diff/v1",
+        ...target,
+        schema: "public",
+        sql: ddl(old),
+      },
+      ddl(next),
+      target,
+    );
+
+  test(
+    "PostgreSQL " + version + " normalizes only compatible catalog coercions",
+    () => {
+      const v = "v varchar(8) CONSTRAINT ck CHECK ";
+      const stored =
+        v + "(v::text = ANY (ARRAY['a'::varchar,'b'::varchar]::text[]))";
+      assert.ok(compare(stored, v + "(v IN ('a','b'))").identical);
+      assert.match(
+        compare(stored, v + "(v IN ('a','c'))").sql,
+        /DROP CONSTRAINT/,
+      );
+      const t = "v text CONSTRAINT ck CHECK ";
+      assert.ok(
+        compare(
+          t + "(v = ANY(ARRAY['a'::text,'b'::text]))",
+          t + "(v IN ('a','b'))",
+        ).identical,
+      );
+      assert.ok(compare(t + "(v <> ''::text)", t + "(v <> '')").identical);
+      for (const expr of [
+        "v = ANY(ARRAY['abc'::varchar(1)])",
+        "v = ANY('{abc}'::text[])",
+        "upper(v) = 'abc'",
+        "v = ANY(ARRAY[upper('abc')])",
+        "v = ANY(ARRAY[]::text[])",
+        "v <> 'abc'::varchar(1)",
+      ]) {
+        assert.ok(
+          !compare(t + "(" + expr + ")", t + "(v IN ('abc','b'))").identical,
+        );
+      }
+      assert.ok(
+        compare("j jsonb default '{}'::jsonb", "j jsonb default '{}'")
+          .identical,
+      );
+      assert.ok(
+        !compare("j jsonb default '{}'::jsonb", "j jsonb default '[]'")
+          .identical,
+      );
+      assert.ok(
+        !compare("j text[] default '{}'::text[]", "j text[] default '{}'")
+          .identical,
+      );
+    },
+  );
+  test(
+    "PostgreSQL " +
+      version +
+      " matches named catalog constraints once and reserves requested names",
+    () => {
+      const cols = "id INT, n INT, ";
+      const key = "CONSTRAINT custom UNIQUE(id,n)";
+      assert.ok(compare(cols + key, cols + "UNIQUE(id,n)").identical);
+      assert.match(
+        compare(cols + key, cols + "UNIQUE(n,id)").sql,
+        /DROP CONSTRAINT/,
+      );
+      assert.match(
+        compare(cols + key, cols + "CONSTRAINT renamed UNIQUE(id,n)").sql,
+        /renamed/,
+      );
+      assert.match(
+        compare(
+          "n INT, CONSTRAINT positive CHECK(n>0)",
+          "n INT, CHECK(n>0), CONSTRAINT positive CHECK(n>0)",
+        ).sql,
+        /ADD CHECK/,
+      );
+      assert.match(
+        compare("n INT CONSTRAINT positive CHECK(n>0)", "n INT CHECK(n>1)").sql,
+        /DROP CONSTRAINT/,
+      );
+      assert.match(
+        compare(
+          "id INT PRIMARY KEY, pid INT CONSTRAINT fk REFERENCES t(id)",
+          "id INT PRIMARY KEY, pid INT REFERENCES t(id) ON DELETE CASCADE",
+        ).sql,
+        /CASCADE/,
+      );
+    },
+  );
+
+  test(
+    "PostgreSQL " + version + " distinguishes text changes from catalog casts",
+    () => {
+      for (const type of ["text", "varchar(30)"]) {
+        const col = "label " + type + " DEFAULT ";
+        const old =
+          col + "'bob'::" + (type === "text" ? "text" : "character varying");
+        assert.ok(compare(old, col + "'bob'").identical);
+        assert.match(compare(old, col + "'sam'").sql, /SET DEFAULT/);
+        assert.ok(compare(col + "'bob'", col + "'bob'").identical);
+      }
+      assert.ok(
+        !compare("n text default 'bob'::varchar(2)", "n text default 'bob'")
+          .identical,
+      );
+      assert.ok(
+        !compare("n text default upper('bob')::text", "n text default 'bob'")
+          .identical,
+      );
+      assert.ok(
+        !compare("n text default 'bob'::varchar", "n text default 'bob'")
+          .identical,
+      );
+      assert.ok(!compare("n int", "n bigint").identical);
+      assert.ok(
+        compare("n date default now()", "n date default now()").identical,
+      );
+    },
+  );
+
+  test(
+    "PostgreSQL " +
+      version +
+      " identity bounds follow type and increment without resetting live state",
+    () => {
+      const col = "id bigint GENERATED ALWAYS AS IDENTITY";
+      const old =
+        col +
+        " (START 3 MINVALUE 3 MAXVALUE 9223372036854775807 INCREMENT 1 CACHE 1 NO CYCLE)";
+      assert.ok(compare(old, col + " (MINVALUE 3 NO MAXVALUE)").identical);
+      assert.match(
+        compare(old, col + " (MINVALUE 3 CACHE 4)").sql,
+        /SET CACHE 4/,
+      );
+      assert.throws(() => compare(old, col), /review/);
+      assert.match(compare("id bigint", col).sql, /ADD GENERATED/);
+      assert.ok(compare(col, col).identical);
+      assert.throws(() => compare(col + " (SEQUENCE NAME s)", col), /review/);
+      assert.throws(() => compare(col, col + " (SEQUENCE NAME s)"), /review/);
+      const small = "id smallint GENERATED BY DEFAULT AS IDENTITY";
+      const sequence =
+        small +
+        " (START -2 MINVALUE -32768 MAXVALUE -2 INCREMENT -3 CACHE 1 NO CYCLE)";
+      assert.ok(
+        compare(sequence, small + " (INCREMENT -3 MAXVALUE -2)").identical,
+      );
+      assert.ok(
+        compare(sequence.replaceAll("-2", "-1"), small + " (INCREMENT -3)")
+          .identical,
+      );
+    },
+  );
+}

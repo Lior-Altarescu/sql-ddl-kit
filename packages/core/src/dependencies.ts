@@ -177,6 +177,7 @@ export function buildDependencies(
     for (const part of i.columns)
       if (part.name === null) trace(i.table, part.expression, id);
       else connect(lookup(i.table, part.name), id);
+    for (const name of i.include ?? []) connect(lookup(i.table, name), id);
     if (i.where) trace(i.table, i.where, id);
   }
   for (const i of implicit) {
