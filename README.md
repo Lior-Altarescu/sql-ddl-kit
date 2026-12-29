@@ -11,12 +11,12 @@
 
 ## Four packages, one schema model
 
-| What do you want to do? | Package |
-| --- | --- |
-| Parse DDL, validate definitions and trace dependencies | [sql-ddl-kit](https://www.npmjs.com/package/sql-ddl-kit) |
-| Preview SQL and review migration risks | [sql-ddl-kit-diff](https://www.npmjs.com/package/sql-ddl-kit-diff) |
-| Derive JSON Schema from table definitions | [sql-ddl-kit-json-schema](https://www.npmjs.com/package/sql-ddl-kit-json-schema) |
-| Build typed tools and plugins | [sql-ddl-kit-types](https://www.npmjs.com/package/sql-ddl-kit-types) |
+| What do you want to do? | Package | Registry |
+| --- | --- | --- |
+| Parse DDL, validate definitions and trace dependencies | [sql-ddl-kit](packages/core/README.md) | [npm](https://www.npmjs.com/package/sql-ddl-kit) |
+| Preview SQL and review migration risks | [sql-ddl-kit-diff](packages/diff/README.md) | [npm](https://www.npmjs.com/package/sql-ddl-kit-diff) |
+| Derive JSON Schema from table definitions | [sql-ddl-kit-json-schema](packages/json-schema/README.md) | [npm](https://www.npmjs.com/package/sql-ddl-kit-json-schema) |
+| Build typed tools and plugins | [sql-ddl-kit-types](packages/types/README.md) | [npm](https://www.npmjs.com/package/sql-ddl-kit-types) |
 
 **Node.js** 22+ · [**MySQL**](docs/mysql.md) 8.4, 9.7, 26.7, 26.10 · [**PostgreSQL**](docs/postgresql.md) 18, 19
 
