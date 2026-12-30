@@ -4,7 +4,7 @@
 
 [![sql-ddl-kit on npm](https://img.shields.io/npm/v/sql-ddl-kit?label=npm)](https://www.npmjs.com/package/sql-ddl-kit)
 
-[Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [API reference](https://lior-altarescu.github.io/sql-ddl-kit/guides/api.html)
+[Package guide](https://lior-altarescu.github.io/sql-ddl-kit/sql-ddl-parser/) · [Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [API reference](https://lior-altarescu.github.io/sql-ddl-kit/guides/api.html)
 
 Find the columns, expressions and indexes affected by a schema change. SQL DDL Kit parses MySQL and PostgreSQL DDL and builds a schema in memory. You can inspect a migration before connecting to a database.
 

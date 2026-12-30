@@ -21,7 +21,7 @@
     "directory": "packages/types"
   },
   "private": false,
-  "homepage": "https://lior-altarescu.github.io/sql-ddl-kit/",
+  "homepage": "https://lior-altarescu.github.io/sql-ddl-kit/typescript-sql-types/",
   "bugs": {
     "url": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues"
   },

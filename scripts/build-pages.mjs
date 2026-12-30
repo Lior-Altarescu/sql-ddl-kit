@@ -1,3 +1,4 @@
+import { buildDiscovery } from "./discovery.mjs";
 import { metadata } from "./pages-meta.mjs";
 import {
   cpSync,
@@ -70,7 +71,7 @@ const page = readFileSync(index, "utf8")
   .replace(
     /<title>.*?<\/title>/,
     metadata(
-      "SQL DDL Kit · MySQL and PostgreSQL schema tools",
+      "SQL DDL parser and schema tools for TypeScript · SQL DDL Kit",
       "Parse and validate MySQL and PostgreSQL DDL, compare schemas and generate migration SQL or JSON Schema in JavaScript and TypeScript. Try it in your browser.",
     ),
   )
@@ -78,4 +79,4 @@ const page = readFileSync(index, "utf8")
     /\{\{(sql-ddl-kit[\w-]*)\}\}/g,
     (_, name) => versions.get(name) ?? "local",
   );
-writeFileSync(index, page);
+writeFileSync(index, buildDiscovery(page));

@@ -1,0 +1,150 @@
+.detail {
+  padding: 40px 0 80px;
+  overflow-wrap: anywhere;
+}
+.lead,
+.detail article {
+  max-width: 760px;
+  margin: 0 auto 30px;
+}
+.lead strong {
+  font: 600 14px var(--mono);
+  color: var(--purple);
+}
+.lead h1 {
+  font-size: clamp(32px, 4vw, 52px);
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  margin: 14px 0;
+}
+.detail p {
+  font-size: 18px;
+  line-height: 1.65;
+  color: var(--muted);
+}
+.lab {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 15px 40px #3024870d;
+}
+.controls,
+.panes {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.controls {
+  background: #f4f2ff;
+  padding: 12px 20px;
+}
+.controls label {
+  margin-right: auto;
+  font-weight: 600;
+}
+.controls select {
+  color: var(--purple);
+  max-width: 100%;
+}
+.controls .primary {
+  padding: 10px 22px;
+  white-space: nowrap;
+}
+.panes {
+  align-items: stretch;
+  gap: 0;
+}
+.panes > * {
+  flex: 1;
+  min-width: 0;
+  padding: 20px;
+  font-weight: 650;
+  border-right: 1px solid var(--line);
+}
+.lab textarea,
+.detail pre {
+  display: block;
+  width: 100%;
+  font: 14px/1.65 var(--mono);
+  padding: 14px;
+  margin: 14px 0 0;
+  white-space: pre;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #faf9ff;
+  color: var(--ink);
+}
+.lab textarea,
+.lab pre {
+  height: 280px;
+  resize: vertical;
+}
+.lab pre,
+.detail article pre {
+  background: var(--ink);
+  color: #efecff;
+}
+.lab pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.lab #copy {
+  float: right;
+  color: var(--purple);
+  font-size: 14px;
+}
+.detail small {
+  display: block;
+  text-align: center;
+  color: var(--muted);
+  margin: 14px 0 48px;
+}
+.detail h2 {
+  margin: 32px 0 8px;
+  line-height: 1.2;
+}
+@media (max-width: 850px) {
+  .panes {
+    display: block;
+  }
+  .panes > * {
+    display: block;
+    padding: 12px;
+  }
+  .controls {
+    gap: 6px;
+    padding: 10px;
+  }
+  .controls .primary {
+    padding: 9px 12px;
+  }
+  .lab textarea,
+  .lab pre {
+    height: 200px;
+  }
+  .detail {
+    padding-top: 25px;
+  }
+}
+.lab textarea {
+  position: static;
+  caret-color: var(--ink);
+}
+.lab #output {
+  height: 280px;
+}
+@media (max-width: 850px) {
+  .lab #output {
+    height: 200px;
+  }
+}
+@media (max-width: 540px) {
+  .mast .brand {
+    width: 100%;
+  }
+  .mast nav {
+    gap: 10px 24px;
+  }
+}

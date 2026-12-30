@@ -1,3 +1,4 @@
+import { packages, routes, titles } from "./discovery.mjs";
 import { metadata } from "./pages-meta.mjs";
 // GitHub renders relative Markdown links. Pages serves HTML under /sql-ddl-kit/guides/.
 import assert from "node:assert/strict";
@@ -128,7 +129,7 @@ function finish() {
     const description = descriptions[href.slice(0, -5)];
     assert(description, href + " needs a search description");
     const tags = metadata(
-      href === "index.html" ? "SQL DDL Kit guides" : title + " · SQL DDL Kit",
+      (titles[href.slice(0, -5)] ?? title) + " · SQL DDL Kit",
       description,
       "guides/" + (href === "index.html" ? "" : href),
     );
@@ -138,6 +139,31 @@ function finish() {
     );
     assert(body.includes('rel="canonical"'), file);
     writeFileSync(file, body);
+  }
+  const paths = [
+    "",
+    ...routes.map((route) => route + "/"),
+    ...index.map(({ href }) => "guides/" + (href === "index.html" ? "" : href)),
+  ];
+  const urls = paths.map(
+    (p) =>
+      "<url><loc>https://lior-altarescu.github.io/sql-ddl-kit/" +
+      p +
+      "</loc></url>",
+  );
+  writeFileSync(
+    "dist/pages/sitemap.xml",
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
+      urls.join("\n") +
+      "\n</urlset>",
+  );
+}
+function addRoutes(files) {
+  for (const route of routes) {
+    files.set(
+      "/sql-ddl-kit/" + route + "/",
+      readFileSync("dist/pages/" + route + "/index.html", "utf8"),
+    );
   }
 }
 
@@ -157,6 +183,12 @@ function verify() {
     assert(body.includes('id="article"'), file + " missing guide layout");
   }
   files.set("/sql-ddl-kit/", readFileSync("dist/pages/index.html", "utf8"));
+  addRoutes(files);
+  const xml = readFileSync("dist/pages/sitemap.xml", "utf8");
+  const urls = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.equal(new Set(urls).size, files.size);
+  for (const body of files.values())
+    assert(urls.includes(body.match(/rel="canonical" href="([^"]+)"/)[1]));
   let count = 0;
   function check(file, href) {
     const link = new URL(href, new URL(file, site));
@@ -189,11 +221,13 @@ function verify() {
     const home = JSON.parse(
       readFileSync(path + "package.json", "utf8"),
     ).homepage;
-    assert.equal(home, new URL("../", site).href);
+    const base = new URL("../", site).href;
+    assert.equal(home, base + packages[dir][0] + "/");
     const readme = readFileSync(path + "README.md", "utf8");
     assert(
-      readme.includes(home + "#playground") &&
-        readme.includes(home + "guides/"),
+      readme.includes(home) &&
+        readme.includes(base + "#playground") &&
+        readme.includes(base + "guides/"),
       path + "missing Pages navigation",
     );
     assert(
