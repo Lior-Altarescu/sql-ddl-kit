@@ -4,7 +4,7 @@
 
 [![sql-ddl-kit-types on npm](https://img.shields.io/npm/v/sql-ddl-kit-types?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-types)
 
-[Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/compatibility.html)
+[Package guide](https://lior-altarescu.github.io/sql-ddl-kit/typescript-sql-types/) · [Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Compatibility](https://lior-altarescu.github.io/sql-ddl-kit/guides/compatibility.html)
 
 Share database settings, parsed statements and schema models across TypeScript tools. This package contains declarations only, with no runtime JavaScript or dependencies.
 

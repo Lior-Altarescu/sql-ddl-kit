@@ -7,6 +7,8 @@
 
 **Work with MySQL and PostgreSQL schemas in JavaScript and TypeScript.** Turn SQL into an inspectable model, preview migrations and generate JSON Schema without connecting to a database.
 
+[Online SQL tools](https://lior-altarescu.github.io/sql-ddl-kit/#tools) · [Node.js tutorials](https://lior-altarescu.github.io/sql-ddl-kit/#recipes)
+
 **[Try the playground](https://lior-altarescu.github.io/sql-ddl-kit/)** · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Inspect a schema](#inspect-a-schema) · [Validate DDL](#validate-ddl) · [Trace dependencies](#trace-dependencies) · [Preview a migration](#preview-a-migration) · [Generate JSON Schema](#generate-json-schema) · [Use TypeScript](#use-typescript)
 
 ## Four packages, one schema model

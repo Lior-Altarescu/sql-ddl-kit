@@ -4,7 +4,7 @@
 
 [![sql-ddl-kit-json-schema on npm](https://img.shields.io/npm/v/sql-ddl-kit-json-schema?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-json-schema)
 
-[Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Conversion guide](https://lior-altarescu.github.io/sql-ddl-kit/guides/row-schemas.html)
+[Package guide](https://lior-altarescu.github.io/sql-ddl-kit/sql-to-json-schema/) · [Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Conversion guide](https://lior-altarescu.github.io/sql-ddl-kit/guides/row-schemas.html)
 
 Generate JSON Schema Draft 2020-12 or Draft 7 from MySQL or PostgreSQL DDL. Each table becomes a schema for a complete row.
 

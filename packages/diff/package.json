@@ -67,7 +67,7 @@
     "migration",
     "typescript"
   ],
-  "homepage": "https://lior-altarescu.github.io/sql-ddl-kit/",
+  "homepage": "https://lior-altarescu.github.io/sql-ddl-kit/sql-schema-diff/",
   "bugs": {
     "url": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues"
   },

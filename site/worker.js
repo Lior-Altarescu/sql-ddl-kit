@@ -6,6 +6,8 @@ self.onmessage = ({ data: { current, desired, target, view } }) => {
   try {
     if (!desired.trim()) throw new Error("Enter a desired table definition.");
     if (view === "AST") return postMessage({ value: parse(desired, target) });
+    if (view === "Risk")
+      return postMessage({ value: diffSchemas(current, desired, target).risk });
     if (view === "Diff") {
       const plan = diffSchemas(current, desired, target);
       return postMessage({
@@ -31,6 +33,24 @@ self.onmessage = ({ data: { current, desired, target, view } }) => {
           .map((d) => d.code + " · " + d.message)
           .join("\n"),
       });
+    if (view === "Validate")
+      return postMessage({
+        value: report.diagnostics.length
+          ? report.diagnostics
+          : "Valid schema. No diagnostics.",
+      });
+    if (view === "Dependencies") {
+      const { nodes, edges } = buildSchema(desired, target).dependencyGraph;
+      const labels = new Map(
+        nodes.map((n) => [n.id, n.kind + " " + [...n.table, n.name].join(".")]),
+      );
+      return postMessage({
+        value:
+          edges
+            .map((e) => labels.get(e.from) + " → " + labels.get(e.to))
+            .join("\n") || "No dependency edges.",
+      });
+    }
     if (view === "JSON Schema")
       return postMessage({
         value: generateJsonSchema(desired, target).schemas,

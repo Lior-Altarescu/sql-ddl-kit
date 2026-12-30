@@ -2,7 +2,7 @@
   "name": "sql-ddl-kit-json-schema",
   "version": "1.0.0",
   "private": false,
-  "homepage": "https://lior-altarescu.github.io/sql-ddl-kit/",
+  "homepage": "https://lior-altarescu.github.io/sql-ddl-kit/sql-to-json-schema/",
   "bugs": "https://github.com/Lior-Altarescu/sql-ddl-kit/issues",
   "keywords": [
     "sql",

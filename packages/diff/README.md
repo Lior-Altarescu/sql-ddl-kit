@@ -4,7 +4,7 @@
 
 [![sql-ddl-kit-diff on npm](https://img.shields.io/npm/v/sql-ddl-kit-diff?label=npm)](https://www.npmjs.com/package/sql-ddl-kit-diff)
 
-[Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Migration guide](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html)
+[Package guide](https://lior-altarescu.github.io/sql-ddl-kit/sql-schema-diff/) · [Playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Migration guide](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html)
 
 Compare two MySQL or PostgreSQL schemas before deployment. Preview SQL, flag possible data loss and inspect rollback options. The planner leaves execution to you.
 
