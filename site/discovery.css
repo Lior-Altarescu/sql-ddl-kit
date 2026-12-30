@@ -128,3 +128,23 @@
     padding-top: 25px;
   }
 }
+.lab textarea {
+  position: static;
+  caret-color: var(--ink);
+}
+.lab #output {
+  height: 280px;
+}
+@media (max-width: 850px) {
+  .lab #output {
+    height: 200px;
+  }
+}
+@media (max-width: 540px) {
+  .mast .brand {
+    width: 100%;
+  }
+  .mast nav {
+    gap: 10px 24px;
+  }
+}
