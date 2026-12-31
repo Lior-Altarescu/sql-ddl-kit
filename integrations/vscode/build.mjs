@@ -23,4 +23,3 @@ for (const name of [
   "SQL-DDL-KIT-LICENSE.txt",
 ])
   copyFileSync("node_modules/mylitedb/" + name, "vscode/dist/MyLiteDB-" + name);
-copyFileSync("../LICENSE", "vscode/dist/LICENSE");
