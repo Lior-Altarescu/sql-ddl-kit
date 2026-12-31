@@ -12,18 +12,21 @@
   "scripts": {
     "build": "tsc",
     "start": "node dist/mcp.js",
-    "test": "npm run build && node --test test/*.test.mjs"
+    "test": "npm run build && npm run build:editor && node --test test/*.test.mjs",
+    "build:editor": "node vscode/build.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",
-    "zod": "4.6.7",
     "mylitedb": "1.9.0",
     "sql-ddl-kit": "1.2.0",
     "sql-ddl-kit-diff": "1.2.0",
-    "sql-ddl-kit-json-schema": "1.2.0"
+    "sql-ddl-kit-json-schema": "1.2.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/vscode": "^1.105.0",
+    "esbuild": "^0.28.2",
     "typescript": "7.1.2"
   }
 }

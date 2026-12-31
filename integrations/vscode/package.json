@@ -1,0 +1,188 @@
+{
+  "name": "sql-ddl-kit-vscode",
+  "displayName": "SQL DDL Kit",
+  "description": "Review MySQL and PostgreSQL schemas, trace column dependencies and run SQL in isolated MyLiteDB fixtures.",
+  "publisher": "sql-ddl-kit",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Lior-Altarescu/sql-ddl-kit.git"
+  },
+  "engines": {
+    "vscode": "^1.105.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Visualization"
+  ],
+  "activationEvents": [
+    "onLanguage:sql"
+  ],
+  "main": "./dist/extension.cjs",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "ddlKit.validate",
+        "title": "Validate Schema",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.dependencies",
+        "title": "Show Column Dependencies",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.json",
+        "title": "Generate JSON Schema",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.compare",
+        "title": "Compare with Baseline Schema",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.migration",
+        "title": "Preview Migration against Baseline",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.run",
+        "title": "Run SQL in MyLiteDB",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.fork",
+        "title": "Fork Active Database",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.select",
+        "title": "Switch Database",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.reset",
+        "title": "Reset Active Database",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.close",
+        "title": "Close Active Database",
+        "category": "SQL DDL Kit"
+      },
+      {
+        "command": "ddlKit.target",
+        "title": "Choose SQL Target",
+        "category": "SQL DDL Kit"
+      }
+    ],
+    "views": {
+      "explorer": [
+        {
+          "id": "ddlKit.schema",
+          "name": "SQL DDL Kit",
+          "when": "editorLangId == sql"
+        }
+      ]
+    },
+    "menus": {
+      "editor/context": [
+        {
+          "submenu": "ddlKit.tools",
+          "when": "editorLangId == sql",
+          "group": "navigation@9"
+        }
+      ],
+      "ddlKit.tools": [
+        {
+          "command": "ddlKit.validate",
+          "group": "1_schema@1"
+        },
+        {
+          "command": "ddlKit.dependencies",
+          "group": "1_schema@2"
+        },
+        {
+          "command": "ddlKit.json",
+          "group": "1_schema@3"
+        },
+        {
+          "command": "ddlKit.compare",
+          "group": "1_schema@4"
+        },
+        {
+          "command": "ddlKit.migration",
+          "group": "1_schema@5"
+        },
+        {
+          "command": "ddlKit.run",
+          "group": "2_database@6"
+        },
+        {
+          "command": "ddlKit.fork",
+          "group": "2_database@7"
+        },
+        {
+          "command": "ddlKit.select",
+          "group": "2_database@8"
+        },
+        {
+          "command": "ddlKit.reset",
+          "group": "2_database@9"
+        },
+        {
+          "command": "ddlKit.close",
+          "group": "2_database@10"
+        },
+        {
+          "command": "ddlKit.target",
+          "group": "2_database@11"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "ddlKit.dependencies",
+          "when": "view == ddlKit.schema && viewItem == column",
+          "group": "inline"
+        }
+      ]
+    },
+    "submenus": [
+      {
+        "id": "ddlKit.tools",
+        "label": "SQL DDL Kit"
+      }
+    ],
+    "configuration": {
+      "title": "SQL DDL Kit",
+      "properties": {
+        "ddlKit.target": {
+          "type": "string",
+          "enum": [
+            "mysql/8.4",
+            "mysql/9.7",
+            "mysql/26.7",
+            "mysql/26.10",
+            "postgresql/18",
+            "postgresql/19"
+          ],
+          "default": "mysql/8.4",
+          "description": "Dialect and server version for DDL analysis. MyLiteDB runs MySQL only."
+        },
+        "ddlKit.liveValidation": {
+          "type": "boolean",
+          "default": true,
+          "description": "Validate the active SQL document as a complete DDL schema after typing."
+        }
+      }
+    }
+  }
+}
