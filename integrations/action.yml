@@ -1,0 +1,39 @@
+name: SQL DDL Kit migration review
+description: Review MySQL and PostgreSQL DDL, annotate risk and optionally replay MySQL migrations locally
+branding:
+  icon: database
+  color: purple
+inputs:
+  schema:
+    description: Current complete schema SQL file relative to the workspace
+    required: true
+  migrations:
+    description: One pending SQL file or a directory of pending .sql files in lexical order
+    required: false
+  desired:
+    description: Complete desired schema SQL file instead of migrations
+    required: false
+  dialect:
+    description: mysql or postgresql
+    default: mysql
+  version:
+    description: MySQL 8.4, 9.7, 26.7, 26.10 or PostgreSQL 18, 19
+  fail-on:
+    description: Minimum blocking risk (low, medium, high, critical, never)
+    default: critical
+  replay:
+    description: Execute the pending MySQL DDL in a disposable MyLiteDB instance
+    default: 'false'
+outputs:
+  risk:
+    description: Highest detected severity or none
+  changes:
+    description: Number of logical changes across steps
+  blocked:
+    description: Whether policy blocked the review
+  sql:
+    description: Generated net SQL as a JSON string
+runs:
+  using: docker
+  image: Dockerfile
+
