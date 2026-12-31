@@ -23,3 +23,9 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npm test
+      - name: Exercise the Docker action on a disposable inventory
+        uses: ./integrations
+        with:
+          schema: integrations/test/action/current.sql
+          migrations: integrations/test/action/pending
+          replay: 'true'
