@@ -58,51 +58,71 @@ test("operational cost and possible data loss are independent", () => {
     null,
   );
 });
-test("combine only eligible adjacent MySQL actions", () => {
-  const a = table(
-    "i INT,k INT,PRIMARY KEY(i,k)",
-    "PARTITION BY HASH(k) PARTITIONS 2",
-  );
-  const b = table("i INT,PRIMARY KEY(i)");
-  const separate = diffSchemas(a, b, mysql, details);
-  assert.equal(separate.statements.length, 3);
-  assert.equal(separate.statements[0].risk.dataLoss, false);
-  const plan = diffSchemas(a, b, mysql, combine);
-  assert.equal(plan.statements.length, 1);
-  assert.equal(plan.statements[0].changes.length, 4);
-  assert.match(
-    plan.sql,
-    /DROP PRIMARY KEY, ADD PRIMARY KEY .* DROP COLUMN .* REMOVE PARTITIONING;/,
-  );
-  assert.equal(plan.risk.dataLoss, true);
-  assert.equal(plan.risk.algorithm, null);
-  const start = table("i INT"),
-    end = table("i INT,b INT,c INT NOT NULL");
-  assert.equal(diffSchemas(start, end, mysql, combine).statements.length, 1);
-  const catalog = table("i INT,b INT DEFAULT NULL,c INT DEFAULT NULL");
-  assert.equal(
-    diffSchemas(start, catalog, mysql, combine).statements.length,
-    1,
-  );
-  const multi = diffSchemas(
-    start,
-    end.replace("b INT", "b VARCHAR(10) DEFAULT 'a;b'"),
-    mysql,
-    combine,
-  );
-  assert.equal(multi.statements.length, 2);
-  assert.equal(multi.statements.map((s) => s.sql).join("\n"), multi.sql);
-  assert.deepEqual(
-    multi.statements.map((s) => s.changes[0].name),
-    ["b", "c"],
-  );
-  const rename = diffSchemas(start, table("j INT,b INT"), mysql, {
-    ...combine,
-    renames: [{ object: "column", table: ["trace"], from: "i", to: "j" }],
+for (const version of ["8.4", "9.7", "26.7", "26.10"]) {
+  test("combine only eligible adjacent MySQL actions on " + version, () => {
+    const mysql = { dialect: "mysql", version };
+    const a = table(
+      "i INT,k INT,PRIMARY KEY(i,k)",
+      "PARTITION BY HASH(k) PARTITIONS 2",
+    );
+    const b = table("i INT,PRIMARY KEY(i)");
+    const separate = diffSchemas(a, b, mysql, {
+      ...details,
+      combineCompatibleAlters: false,
+    });
+    assert.equal(separate.statements.length, 3);
+    assert.equal(separate.statements[0].risk.dataLoss, false);
+    const plan = diffSchemas(a, b, mysql, details);
+    assert.equal(plan.statements.length, 1);
+    assert.equal(plan.statements[0].changes.length, 4);
+    assert.match(
+      plan.sql,
+      /DROP PRIMARY KEY, ADD PRIMARY KEY .* DROP COLUMN .* REMOVE PARTITIONING;/,
+    );
+    assert.equal(plan.risk.dataLoss, true);
+    assert.equal(plan.risk.algorithm, null);
+    const start = table("i INT"),
+      end = table("i INT,b INT,c INT NOT NULL");
+    const grouped = diffSchemas(start, end, mysql, details);
+    assert.equal(grouped.statements.length, 1);
+    assert.deepEqual(
+      grouped.statements[0].changes.map((c) => c.name),
+      ["b", "c"],
+    );
+    assert.equal(diffSchemas(start, end, mysql).sql, grouped.sql);
+    assert.equal(diffSchemas(start, end, mysql, combine).sql, grouped.sql);
+    assert.equal(
+      diffSchemas(start, end, mysql, {
+        ...details,
+        combineCompatibleAlters: false,
+      }).statements.length,
+      2,
+    );
+    const catalog = table("i INT,b INT DEFAULT NULL,c INT DEFAULT NULL");
+    assert.equal(
+      diffSchemas(start, catalog, mysql, combine).statements.length,
+      1,
+    );
+    const multi = diffSchemas(
+      start,
+      end.replace("b INT", "b VARCHAR(10) DEFAULT 'a;b'"),
+      mysql,
+      details,
+    );
+    assert.equal(multi.statements.length, 2);
+    assert.equal(multi.statements.map((s) => s.sql).join("\n"), multi.sql);
+    assert.deepEqual(
+      multi.statements.map((s) => s.changes[0].name),
+      ["b", "c"],
+    );
+    const rename = diffSchemas(start, table("j INT,b INT"), mysql, {
+      ...combine,
+      renames: [{ object: "column", table: ["trace"], from: "i", to: "j" }],
+    });
+    assert.equal(rename.statements[0].changes[0].kind, "rename");
+    assert.equal(rename.statements[1].changes[0].kind, "add");
   });
-  assert.equal(rename.statements[0].changes[0].kind, "rename");
-  assert.equal(rename.statements[1].changes[0].kind, "add");
-});
+}
 test("typed review blockers and propagated review status", () => {
   const a = table("v VARCHAR(10)", "CHARSET=utf8mb4");
   const b = a.replace("mb4", "mb3") + "CREATE TABLE other(i INT);";

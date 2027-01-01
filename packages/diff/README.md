@@ -29,6 +29,21 @@ console.log(plan.sql); // => CREATE INDEX "email_search" ON "authors" (lower("em
 
 A regular PostgreSQL index build can block writes. Inspect `plan.risk.changes` and review the expected locks before scheduling it.
 
+## Add two MySQL columns in one statement
+
+The diff planner groups compatible changes by default on MySQL 8.4, 9.7, 26.7 and 26.10.
+
+```js
+import { diffSchemas } from "sql-ddl-kit-diff";
+
+const current = "CREATE TABLE books(id INT PRIMARY KEY);";
+const desired = "CREATE TABLE books(id INT PRIMARY KEY, pages INT, rating INT);";
+const target = { dialect: "mysql", version: "9.7" };
+console.log(diffSchemas(current, desired, target).sql); // => ALTER TABLE `books` ADD COLUMN `pages` INT, ADD COLUMN `rating` INT;
+```
+
+Pass `{ combineCompatibleAlters: false }` as the fourth argument to `diffSchemas` to keep these additions separate. Grouping only applies to [supported adjacent changes](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md) on the same table. PostgreSQL output is unchanged.
+
 ## Protect existing data during a rename
 
 If you replace `email` with `email_address`, matching by name produces a drop and an addition. That would discard stored addresses. After confirming the intent, supply an explicit mapping.

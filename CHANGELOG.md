@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0 · Diff
+
+- Diff now groups compatible MySQL ALTER TABLE operations by default. Set `combineCompatibleAlters: false` to retain the previous statement boundaries.
+
 ## 1.1.0 · Core, Types, Diff and JSON Schema
 
 - All four npm homepages and READMEs link to the [playground](https://lior-altarescu.github.io/sql-ddl-kit/#playground) and [guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/).

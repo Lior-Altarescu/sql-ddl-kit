@@ -120,7 +120,7 @@ The optional `Column.visibility` field records explicit `VISIBLE` or `INVISIBLE`
 
 Start with a populated disposable database. Capture its connection settings and full table definitions, including external parents. Compare raw requested DDL with the current definitions. Check the changes and preflight results, apply the reviewed statements and compare again. The second plan should be empty. Verify retained rows, generated values, the next ID, duplicate rejection and referential actions separately.
 
-An anonymous foreign key can match its server-generated symbol and an ordinary supporting index. Explicitly named constraints remain significant. With `combineCompatibleAlters`, adjacent foreign key drops and anonymous additions on one table can share an ALTER. Reusing a named symbol can require separate statements. Protect writes during that gap. The planner never needs to turn off foreign key checks for the anonymous replacement.
+An anonymous foreign key can match its server-generated symbol and an ordinary supporting index. Explicitly named constraints remain significant. By default, a foreign key drop and an adjacent anonymous addition on one table share an ALTER. Set `combineCompatibleAlters: false` to disable grouping. Reusing a named symbol can require separate statements. Protect writes during that gap. The planner never needs to turn off foreign key checks for the anonymous replacement.
 
 ### Replay private comparisons
 

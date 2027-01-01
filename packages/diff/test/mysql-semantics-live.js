@@ -9,7 +9,6 @@ const { target, options: defaults } = await readMysqlContext(db.query, {
 });
 const options = {
   structuredStatements: true,
-  combineCompatibleAlters: true,
   ...defaults,
 };
 const show = async (name) =>

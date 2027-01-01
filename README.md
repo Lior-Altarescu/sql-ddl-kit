@@ -123,6 +123,10 @@ Existing rows may violate the new NOT NULL requirement.
 
 For a populated table, add the column as nullable, backfill existing rows and then enforce the constraint. [Review a migration](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md)
 
+### Can two columns share one MySQL ALTER TABLE?
+
+Yes. On MySQL 8.4, 9.7, 26.7 and 26.10, the diff planner groups adjacent plain column additions on the same table by default. Pass `{ combineCompatibleAlters: false }` as the fourth argument to `diffSchemas` for separate statements. [See grouping rules](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md)
+
 ### Will MySQL keep generating the same migration?
 
 MySQL can show a Boolean default as a quoted number. Compare the stored definition against the original DDL to check whether another migration is needed.

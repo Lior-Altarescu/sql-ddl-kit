@@ -64,7 +64,7 @@ Pass options as the fourth argument to `diffSchemas(current, desired, config, op
 - `mysqlOmittedTableOptions` controls missing options on existing tables in raw MySQL requests. Choose `"preserve"` to keep current values, `"requireReview"` to reject omissions without a verified match, or `"resetToDefaults"` to request verified engine and encoding defaults, clear comments and reset row format and key block size. Unsupported resets and unsafe conversions still require review. Leave this option unset to keep the existing comparison policy. Explicit table settings and desired catalog snapshots retain their own meaning.
 - `ignoreColumnOrder` skips physical moves. Added, removed and changed columns still appear in the plan. Check consumers that depend on positional inserts or `SELECT *`.
 - `mysqlAlterIndexes` emits secondary index changes as ALTER TABLE clauses. Visibility-only changes always use ALTER INDEX. Primary key replacements retain per-column prefixes. The duplicate-key preflight groups prefixed values by their indexed length.
-- `combineCompatibleAlters` groups adjacent plain column additions on one table, including nullable columns that MySQL renders with `DEFAULT NULL`. It also combines partition removal, primary key replacement and a column drop when the planner emits that sequence for one table. It leaves other operations separate.
+- `combineCompatibleAlters` defaults to `true` for MySQL. The planner groups adjacent plain column additions on the same table (including `DEFAULT NULL`), a foreign key drop followed by an anonymous replacement, and partition removal followed by primary key replacement and a column drop. Set `combineCompatibleAlters: false` to skip this grouping step.
 - `structuredStatements` adds statement details and risk dimensions for MySQL table migrations. It compares intermediate schemas when needed, so large plans can take longer to generate.
 - `reviewOnly` returns SQL marked `reviewOnly: true` for human review. It permits supported utf8mb4 to utf8mb3 conversions and encoding changes involving generated columns. The former carry critical risk because four-byte characters cannot be represented. Check existing data, generated expressions, dependent indexes and server SQL mode before approval. Unsupported conversions, non-strict sessions, foreign keys, partitions and simultaneous structural edits on the converting table can still block rendering.
 
@@ -85,7 +85,6 @@ const current = "CREATE TABLE books(id INT) ENGINE=InnoDB ROW_FORMAT=COMPRESSED;
 const desired = "CREATE TABLE books(id INT, new_column INT NOT NULL) ENGINE=InnoDB ROW_FORMAT=COMPRESSED;";
 const result = diffSchemas(current, desired, { dialect: "mysql", version: "8.4" }, {
   structuredStatements: true,
-  combineCompatibleAlters: true,
 });
 const [statement] = result.statements;
 console.log(JSON.stringify(statement.risk, null, 2));

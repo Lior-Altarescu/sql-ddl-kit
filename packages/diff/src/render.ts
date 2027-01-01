@@ -1164,7 +1164,9 @@ export function renderChanges(
   }
   const ordered = [...statements, ...final];
   const steps =
-    mysql && options.combineCompatibleAlters ? combineAlters(ordered) : ordered;
+    mysql && options.combineCompatibleAlters !== false
+      ? combineAlters(ordered)
+      : ordered;
   if (mysql) checkPartitionSteps(before, steps, target);
   return [prefix, generate(steps, target), suffix].filter(Boolean).join("\n");
 }
