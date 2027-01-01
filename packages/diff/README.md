@@ -42,7 +42,7 @@ const target = { dialect: "mysql", version: "9.7" };
 console.log(diffSchemas(current, desired, target).sql); // => ALTER TABLE `books` ADD COLUMN `pages` INT, ADD COLUMN `rating` INT;
 ```
 
-Pass `{ combineCompatibleAlters: false }` as the fourth argument to `diffSchemas` to keep these additions separate. Grouping only applies to [supported adjacent changes](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/schema-diff.md) on the same table. PostgreSQL output is unchanged.
+Pass `{ combineCompatibleAlters: false }` as the fourth argument to `diffSchemas` to keep these additions separate. Grouping only applies to [supported adjacent changes](https://lior-altarescu.github.io/sql-ddl-kit/guides/schema-diff.html) on the same table. PostgreSQL output is unchanged.
 
 ## Protect existing data during a rename
 
