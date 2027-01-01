@@ -145,7 +145,7 @@ try {
     else assert.ok(output.endsWith(expected.value), output);
     outputs++;
   }
-  assert.equal(outputs, 13);
+  assert.equal(outputs, 14);
   console.log(
     snippets.length,
     "README and guide examples loaded and",

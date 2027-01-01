@@ -44,7 +44,11 @@ test("remove partitioning before replacing the key and dropping its column", () 
   const source =
     "CREATE TABLE t(id INT NOT NULL,c INT NOT NULL,PRIMARY KEY(id,c)) PARTITION BY HASH(c) PARTITIONS 2;";
   const desired = "CREATE TABLE t(id INT NOT NULL PRIMARY KEY);";
-  const { sql } = diffSchemas(source, desired, db);
+  const grouped = diffSchemas(source, desired, db).sql;
+  assert.equal(diffSchemas(source + grouped, desired, db).sql, "");
+  const { sql } = diffSchemas(source, desired, db, {
+    combineCompatibleAlters: false,
+  });
   assert.match(
     sql,
     /REMOVE PARTITIONING;.*DROP PRIMARY KEY.*ADD PRIMARY KEY.*DROP COLUMN `c`/s,

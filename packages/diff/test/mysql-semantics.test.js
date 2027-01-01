@@ -58,6 +58,7 @@ for (const version of ["8.4", "9.7", "26.7", "26.10"]) {
         ),
         { combineCompatibleAlters: true },
       );
+      assert.equal(changed, atomic);
       assert.match(atomic, /DROP FOREIGN KEY [^;]+, ADD FOREIGN KEY/);
       assert.match(changed, /ON DELETE CASCADE/);
       assert.doesNotMatch(changed, /DROP INDEX/);

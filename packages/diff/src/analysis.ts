@@ -105,7 +105,7 @@ export interface DiffOptions {
   ignoreColumnOrder?: boolean;
   /** Use ALTER TABLE for MySQL secondary index additions and drops. */
   mysqlAlterIndexes?: boolean;
-  /** Group selected adjacent MySQL ALTER TABLE operations. */
+  /** Group compatible adjacent MySQL ALTER TABLE operations by default. Set false to opt out. */
   combineCompatibleAlters?: boolean;
   /** Include MySQL table statement details and independent risk dimensions. */
   structuredStatements?: boolean;
