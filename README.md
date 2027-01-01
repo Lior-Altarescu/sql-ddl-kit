@@ -11,6 +11,17 @@
 
 **[Try the playground](https://lior-altarescu.github.io/sql-ddl-kit/)** · [Guides](https://lior-altarescu.github.io/sql-ddl-kit/guides/) · [Inspect a schema](#inspect-a-schema) · [Validate DDL](#validate-ddl) · [Trace dependencies](#trace-dependencies) · [Preview a migration](#preview-a-migration) · [Generate JSON Schema](#generate-json-schema) · [Use TypeScript](#use-typescript)
 
+## Would this change delete stock data?
+
+Suppose the next version of a bookstore schema accidentally omits the `stock` column. The [runnable review](examples/stock-review.test.mjs) compares both definitions offline with MySQL 8.4 as the target.
+
+| Desired schema | Review result |
+| --- | --- |
+| Keep `id` and `stock` | No migration |
+| Keep only `id` | **Critical** · `` ALTER TABLE `books` DROP COLUMN `stock`; `` |
+
+The example checks the generated SQL without executing it. [Run the two tests](CONTRIBUTING.md#first-contribution) or [try a database fork in MyLiteDB](https://lior-altarescu.github.io/mylitedb/tools/forks/).
+
 ## Four packages, one schema model
 
 | What do you want to do? | Package | Registry |
@@ -188,5 +199,7 @@ console.log(missing(db, "books", ["id", "status"]).join(", ")); // => status
 [Guides](docs/README.md) · [API](packages/core/API.md) · [Compatibility](docs/compatibility.md) · [Migration replay](docs/migrations.md) · [Dependency graph](docs/dependency-graph.md)
 
 SQL DDL Kit works with schema definitions. Verify migration plans against your server and data before applying them. For untrusted input, set `maxInputLength` and `maxTokens` and follow the [security guidance](SECURITY.md).
+
+To find these examples again, [star SQL DDL Kit on GitHub](https://github.com/Lior-Altarescu/sql-ddl-kit).
 
 [Benchmarks](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/docs/performance.md) · [Verification](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/packages/core/VERIFICATION.md) · [Contributing](https://github.com/Lior-Altarescu/sql-ddl-kit/blob/main/CONTRIBUTING.md)

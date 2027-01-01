@@ -2,6 +2,18 @@
 
 Start with a minimal SQL example and the target database version. For a behavior change, describe the result a developer would see through a public API. For security issues, use [private reporting](SECURITY.md).
 
+## First contribution
+
+Use Node 26 from the repository root. Try a small migration review before running the full suite.
+
+```sh
+npm ci --ignore-scripts
+npm run build:kit
+node --test examples/stock-review.test.mjs
+```
+
+Both tests should pass. The second prints a critical warning for dropping `books.stock`. Try adding a case that keeps `stock` and introduces a nullable `reserved` column. Check that the proposed SQL adds the new column and leaves the old one intact. Include both definitions and the test output in your PR.
+
 ## Automatic checks
 
 On public repositories, pushes to feature branches run [branch checks](.github/workflows/branch-checks.yml) for package integration, public types, JSON Schema coverage, README examples, dependency auditing and Docker tests. Pull requests and pushes to main run the broader [production matrix](.github/workflows/ci.yml). Successful main pushes release affected packages automatically. See the [release policy](RELEASING.md) for versioning and recovery.
