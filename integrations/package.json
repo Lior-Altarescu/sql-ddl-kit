@@ -1,0 +1,29 @@
+{
+  "name": "sql-ddl-kit-mcp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "sql-ddl-kit-mcp": "./dist/mcp.js"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/mcp.js",
+    "test": "npm run build && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "zod": "4.6.7",
+    "mylitedb": "1.9.0",
+    "sql-ddl-kit": "1.2.0",
+    "sql-ddl-kit-diff": "1.2.0",
+    "sql-ddl-kit-json-schema": "1.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "7.1.2"
+  }
+}
